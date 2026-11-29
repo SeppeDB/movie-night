@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '../src/state/useAuthStore';
 import { InputField } from '../src/components/primitives/InputField';
 import { StyledButton } from '../src/components/StyledButton';
@@ -18,6 +19,7 @@ export default function LoginScreen() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const { login, signUp, isLoading, isAuthenticated } = useAuthStore();
+  const insets = useSafeAreaInsets();
 
   if (isAuthenticated) return <Redirect href="/" />;
 
@@ -49,7 +51,12 @@ export default function LoginScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        { paddingTop: spacing.xl + insets.top, paddingBottom: spacing.xl + insets.bottom },
+      ]}
+    >
       <View style={styles.content}>
         <View>
           <Text size="display" font="display">Movie</Text>

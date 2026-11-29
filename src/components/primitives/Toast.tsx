@@ -6,13 +6,25 @@ interface ToastProps {
   message: string;
   variant?: 'default' | 'success' | 'error';
   visible: boolean;
+  bottomInset?: number;
 }
 
-export function Toast({ message, variant = 'default', visible }: ToastProps) {
+/**
+ * Short status message near the bottom of the screen.
+ *
+ * `bottomInset` lifts it above Android's navigation bar on screens without a
+ * tab bar (Story_001, AC5).
+ */
+export function Toast({ message, variant = 'default', visible, bottomInset = 0 }: ToastProps) {
   if (!visible) return null;
 
   return (
-    <View style={styles.wrap} accessibilityRole="alert" accessibilityLiveRegion="polite">
+    <View
+      style={[styles.wrap, { bottom: spacing.lg + bottomInset }]}
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+      testID="toast"
+    >
       <View style={[styles.base, styles[variant]]}>
         <Text size="md">{message}</Text>
       </View>

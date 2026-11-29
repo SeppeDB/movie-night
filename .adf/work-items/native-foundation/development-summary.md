@@ -1,0 +1,171 @@
+# Development Summary — native-foundation
+
+## Story_001 — Use the existing features in the Android app
+
+- **Status:** implementation complete; device checks M-1 … M-10 passed on the Samsung Galaxy S24 in Expo Go (reported by the developer, 2026-11-29).
+- **Date:** 2026-11-29
+- **ADRs followed:** ADR001 (native Expo app), ADR006 (Jest + jest-expo + React Native Testing Library)
+
+### What changed and why
+
+| Area | Change | Reason |
+| --- | --- | --- |
+| Supabase client | Removed the browser check and `window.localStorage`; native auth options (`persistSession: false`, `autoRefreshToken: true`, `detectSessionInUrl: false`); JSDoc with Story_001 reference | On React Native `window` exists but `localStorage` does not, so the old check picked a non-existent browser storage. Persisting the session is Story_002. |
+| Test setup | Added `jest`, `jest-expo`, `@testing-library/react-native`, `react-test-renderer` (pinned to `19.3.0` to match React) and `@types/jest`; `npm test` script; Jest config with the `jest-expo` preset | ADR006: an executable automated test suite for the development and testing agents. |
+| TypeScript | `tsconfig.json`: `"types": ["jest"]` | TypeScript 6 no longer loads `@types/*` packages automatically; test files need the Jest globals. |
+| Smoke tests | New login-screen tests | Story_001 test scenario "a smoke component test renders the login screen". |
+
+Existing screens, components and services needed no changes: the Android bundle compiles all of them (see verification). The browser-only invite share in the group page is only run when "Share invite" is tapped and is replaced in Story_005.
+
+### Changed files
+
+**Configuration**
+- `package.json` (dev dependencies, `test` script, `jest` config)
+- `package-lock.json`
+- `tsconfig.json`
+
+**Services**
+- `src/services/api.ts`
+
+**Tests**
+- `__tests__/screens/login.test.tsx` (new)
+
+### Traceability
+
+| Acceptance criterion | Covered by |
+| --- | --- |
+| AC1 login screen shown without errors on Android | Android bundle compiles (`expo export --platform android`); `login.test.tsx` "renders the login form natively"; device check M-1 |
+| AC2 log in shows groups | Device check M-2 (needs the real Supabase backend) |
+| AC3 existing group actions behave as today | Device checks M-3 … M-6 |
+| AC4 change display name | Device check M-7 |
+| AC5 widths 360/384/412, no horizontal scroll, 48 dp targets, nothing under the system bars | Device checks M-8, M-10; `safeArea.test.tsx` |
+| AC6 `npm test` and `npx tsc --noEmit` pass | Verification below |
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | Pass — 2 suites, 7 tests (after the safe-area fix) |
+| `npx expo export --platform android` | Pass — 1292 modules bundled into the Android (Hermes) bundle, no errors |
+
+### Manual verification (Samsung Galaxy S24, Expo Go)
+
+Run `npx expo start`, scan the QR code with Expo Go.
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-1 | Open the app | Login screen, no red error screen |
+| M-2 | Log in with the demo account | Groups tab with the demo groups |
+| M-3 | "+" → Start a group, then Join with a code | Group created / joined, group page opens |
+| M-4 | Open a group | Members, owner crown, "you" marker |
+| M-5 | ⋮ as owner: Rename, Invite friends (sheet opens; don't share yet), Make a new code, Make owner, Remove member | Each works with its dialog/toast |
+| M-6 | ⋮ as member: Leave; as owner: Delete | Group leaves the list |
+| M-7 | Profile: change display name, Save | Name saved, toast shown |
+| M-8 | Scroll every screen | No horizontal scrolling or cut-off text; buttons easy to tap |
+| M-9 | Wrong password; invalid invite code | Existing error messages |
+
+### Fix after device check: content under the status and navigation bars
+
+- **Found by:** developer on the Samsung Galaxy S24 (Expo Go): the app bar overlapped the status bar and the tab bar overlapped Android's navigation bar (AC5).
+- **Cause:** Android draws apps edge-to-edge (behind both system bars); the web version never needed safe-area handling, so no screen used the insets from `react-native-safe-area-context`.
+- **Change:** the runtime safe-area insets are applied where UI touches a screen edge:
+
+| Where | Change |
+| --- | --- |
+| `AppBar` | Extends under the status bar and pads its content by the top inset |
+| Tab bar (`(tabs)/_layout.tsx`) | Pads by the bottom inset, above the navigation bar |
+| Login screen | Pads top and bottom by the insets |
+| `BottomSheet`, `Dialog`, `Menu` | Modals draw edge-to-edge (`statusBarTranslucent`, `navigationBarTranslucent`) so the backdrop covers the system bars; the sheet pads its content by the bottom inset; the ⋮ menu is offset by the top inset to stay below the app bar |
+| Group page | Content and toast keep clear of the navigation bar (no tab bar on that screen) |
+| `Toast` | New optional `bottomInset` prop |
+
+- **Files:** `src/components/AppBar.tsx`, `src/components/BottomSheet.tsx`, `src/components/Dialog.tsx`, `src/components/primitives/Menu.tsx`, `src/components/primitives/Toast.tsx`, `app/(app)/(tabs)/_layout.tsx`, `app/login.tsx`, `app/(app)/group/[id].tsx`.
+- **Tests:** `src/components/safeArea.test.tsx` (new) checks the app bar, bottom sheet and toast against phone-like insets (top 40, bottom 24). `jest.setup.ts` (new) registers the library's Jest mock for safe areas; `package.json` Jest config adds it as setup file.
+- **Verification:** `npx tsc --noEmit` pass; `npm test` pass (2 suites, 7 tests); Android bundle pass.
+- **Extra device check M-10:** on every screen, nothing sits under the status bar or the navigation bar; open a bottom sheet, a dialog and the ⋮ menu: backdrop covers the whole screen, sheet buttons are above the navigation bar, the menu drops right below the app bar.
+
+### Technical assumptions
+
+- **TA-1:** Screen tests live in `__tests__/screens/` instead of next to the screen files (ADR006 says "next to the code"). Expo Router turns every file inside `app/` into a route, so a test file there would become a broken screen. Tests for code outside `app/` will live next to that code. No functional impact.
+- **TA-2:** `react-test-renderer` is pinned to exactly `19.3.0`; npm otherwise selects 19.3.1, which requires React 19.3.1 and breaks installation. No functional impact.
+
+### Known gaps / risks
+
+- Session is in memory only until Story_002: closing the app logs the user out (expected for this story).
+- R-3 (possible URL polyfill need for supabase-js on React Native) can only be confirmed on the device (M-2).
+- Testing Library 14 renders asynchronously; tests must `await render(...)` and `await fireEvent...`.
+
+---
+
+## Story_002 — Stay logged in after closing the app
+
+- **Status:** implementation complete; device checks M-11 … M-13 pending.
+- **Date:** 2026-11-29
+- **ADRs followed:** ADR002 (session in secure storage, foreground refresh)
+
+### What changed and why
+
+| Area | Change | Reason |
+| --- | --- | --- |
+| Secure session storage | New `secureSessionStorage` adapter on `expo-secure-store` (Android Keystore). Values are URL-encoded and stored as numbered chunks of at most 1800 characters plus a chunk count; leftover chunks of a previous longer value are removed; a missing chunk reads as "no session" | BR-SESSION-002, NFR-SEC-001. A Supabase session is often larger than one secure-storage value (2048-byte limit on Android). URL-encoding makes every character one byte, so names with accents or non-Latin letters cannot push a chunk over the byte limit. |
+| Supabase client | `storage: secureSessionStorage`, `persistSession: true` | BR-SESSION-001: the login survives app restarts until logout. |
+| Token renewal | New `watchAppStateForTokenRefresh()` in `authService`: starts Supabase auto-refresh when the app is active (also immediately if it already is), stops it in the background | ADR002; Supabase's recommended React Native setup; renewal resumes when the app returns. |
+| Auth store | `init()` also starts the refresh watcher and returns one cleanup for both listeners | Sign-in logic stays in `authService` / `useAuthStore` (AC5, C-5). A session rejected by the server arrives as a logout event, setting the user to `null`, which returns the app to the login screen (AC4). |
+| Dependency | `expo-secure-store` `~58.0.3` (installed with `npx expo install`; Expo added its config plugin to `app.json`) | ADR002 |
+
+### Changed files
+
+**Configuration**
+- `package.json`, `package-lock.json` (`expo-secure-store`)
+- `app.json` (`expo-secure-store` config plugin, added by Expo)
+
+**Services**
+- `src/services/secureSessionStorage.ts` (new)
+- `src/services/api.ts`
+- `src/services/authService.ts`
+
+**State**
+- `src/state/useAuthStore.ts`
+
+**Tests**
+- `src/services/secureSessionStorage.test.ts` (new, 8 tests)
+- `src/services/authService.test.ts` (new, 4 tests)
+
+### Traceability
+
+| Acceptance criterion | Covered by |
+| --- | --- |
+| AC1 close and reopen → still logged in | `api.ts` persistence; device check M-11 |
+| AC2 still logged in after several days | No time-based expiry on the phone; foreground refresh renews on return (`authService.test.ts`); device check M-12 (re-check after a few days) |
+| AC3 stored only in secure storage, also when larger than one value | `secureSessionStorage.test.ts`: large values split into chunks ≤ 1800 chars, non-Latin names within 2048 bytes |
+| AC4 rejected login → login screen | Supabase emits a logout event → `onAuthChange` sets user `null` → auth guard redirects; device check M-13 |
+| AC5 sign-in only through `authService` / `useAuthStore` | Refresh watcher lives in `authService`; screens unchanged |
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | Pass — 4 suites, 19 tests |
+| `npx expo export --platform android` | Pass — 1295 modules |
+
+### Manual verification (Samsung Galaxy S24, Expo Go)
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-11 | Log in, swipe the app away from recent apps (fully close), open it again | Groups tab, no login screen |
+| M-12 | Leave the app unused for a few days, then open it | Still logged in |
+| M-13 | While logged in on the phone, end the session elsewhere (Supabase dashboard → Authentication → Users → the user → sign out / or log out the same account via the API), then bring the app to the foreground | The app returns to the login screen |
+
+In Expo Go, "fully close" means swiping Expo Go away. Reopening the project from Expo Go's recent list counts as an app restart.
+
+### Technical assumptions
+
+- **TA-3:** Chunk size 1800 characters after URL-encoding (each character one byte), leaving margin below Android's 2048-byte warning threshold. No functional impact.
+- **TA-4:** Token renewal is paused while the app is in the background; on return it resumes and renews an expired access token with the stored refresh token. No functional impact (the user stays logged in, BR-SESSION-001).
+
+### Known gaps / risks
+
+- Clearing cached data when the session is rejected or on logout follows in Story_007 / Story_008 (no cache exists yet).
+- M-12 needs real elapsed time; it can be re-checked later and recorded by the testing step.

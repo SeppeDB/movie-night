@@ -1,3 +1,4 @@
+import { AppState } from "react-native";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { supabase } from "./api";
 import type { User } from "../types/User";
@@ -46,4 +47,25 @@ export function onAuthChange(callback: (user: User | null) => void): () => void 
     callback(session !== null ? toUser(session.user) : null);
   });
   return () => data.subscription.unsubscribe();
+}
+
+/**
+ * Keeps the login renewed only while the app is on screen (Story_002, ADR002, BR-SESSION-001).
+ *
+ * Supabase renews the access token in the background with a timer. On a phone that timer
+ * should only run while the app is active: it is started when the app comes to the
+ * foreground (and right away if it already is) and stopped when the app goes to the
+ * background. When the app returns, renewal resumes, so the user stays logged in.
+ *
+ * @returns A function that stops watching the app state.
+ */
+export function watchAppStateForTokenRefresh(): () => void {
+  const handleChange = (state: string | null | undefined) => {
+    if (state === "active") supabase.auth.startAutoRefresh();
+    else supabase.auth.stopAutoRefresh();
+  };
+
+  handleChange(AppState.currentState);
+  const subscription = AppState.addEventListener("change", handleChange);
+  return () => subscription.remove();
 }

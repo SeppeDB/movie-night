@@ -1,4 +1,5 @@
 import { Modal, View, Pressable, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { colors, layout, radius, spacing } from '../../theme';
 
@@ -14,11 +15,26 @@ interface MenuProps {
   onClose: () => void;
 }
 
+/**
+ * Overflow (⋮) menu that drops down from the right side of the app bar.
+ *
+ * Draws edge-to-edge on Android, so the menu is offset by the top safe-area inset
+ * to stay directly below the app bar (Story_001, AC5).
+ */
 export function Menu({ items, visible, onClose }: MenuProps) {
+  const insets = useSafeAreaInsets();
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+    >
       <Pressable onPress={onClose} style={styles.overlay} accessibilityLabel="Close menu" />
-      <View style={styles.anchor}>
+      <View style={[styles.anchor, { top: MENU_TOP + insets.top }]}>
         <View style={styles.menu} accessibilityRole="menu">
           {items.map((item) => (
             <Pressable
@@ -41,11 +57,13 @@ export function Menu({ items, visible, onClose }: MenuProps) {
   );
 }
 
+const MENU_TOP = layout.appBarHeight - 4;
+
 const styles = StyleSheet.create({
   overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   anchor: {
     position: 'absolute',
-    top: layout.appBarHeight - 4,
+    top: MENU_TOP,
     left: 0,
     right: 0,
     width: '100%',

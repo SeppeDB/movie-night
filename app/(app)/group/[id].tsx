@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
   deleteGroup,
@@ -36,6 +37,7 @@ type Confirm = 'none' | 'leave' | 'delete' | 'transfer' | 'remove';
 export default function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const currentUserId = useAuthStore((state) => state.user?.id);
+  const insets = useSafeAreaInsets();
   const [group, setGroup] = useState<GroupDetails | null>(null);
   const [error, setError] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -230,7 +232,7 @@ export default function GroupScreen() {
         }
       />
       <Screen padding="lg">
-        <View style={styles.content}>
+        <View style={[styles.content, { paddingBottom: spacing.xl + insets.bottom }]}>
           {error !== '' ? (
             <Text color={colors.danger}>{error}</Text>
           ) : group === null ? (
@@ -346,7 +348,7 @@ export default function GroupScreen() {
         onCancel={() => setConfirm('none')}
       />
 
-      <Toast visible={toast !== ''} message={toast} />
+      <Toast visible={toast !== ''} message={toast} bottomInset={insets.bottom} />
     </View>
   );
 }

@@ -2,8 +2,8 @@
 
 | LineId | StoryId | Title | Epic | Status |
 | ---: | --- | --- | --- | --- |
-| 1 | Story_001 | Use the existing features in the Android app | E1 — Movie Night on the phone | ToDo |
-| 2 | Story_002 | Stay logged in after closing the app | E2 — Stay signed in | ToDo |
+| 1 | Story_001 | Use the existing features in the Android app | E1 — Movie Night on the phone | Done |
+| 2 | Story_002 | Stay logged in after closing the app | E2 — Stay signed in | Done |
 | 3 | Story_003 | Recognise Movie Night on the phone | E1 — Movie Night on the phone | ToDo |
 | 4 | Story_004 | See the familiar film-grain look | E1 — Movie Night on the phone | ToDo |
 | 5 | Story_005 | Share a group invite through my phone's apps | E4 — Invite friends from the phone | ToDo |
