@@ -1,0 +1,32 @@
+# ADR007 — Invite sharing through the React Native Share API only
+
+- **Status:** Accepted
+- **Date:** 2026-11-29
+- **Work item:** `native-foundation`
+- **Traceability:** CAP-004, BR-INVITE-001, AF-INVITE-001, AF-INVITE-002, DEC-004
+
+## Context
+
+`shareInvite` in `app/(app)/group/[id].tsx` builds a website link from `window.location` and falls back to `navigator.clipboard`. Both are browser-only, and the website is retired. The invite now contains only the group name and code (DEC-004).
+
+## Decision
+
+- Use React Native's **`Share.share({ message })`**, which opens the Android share sheet.
+- Message format (single source of truth, in one helper function): `Join "<group name>" on Movie Night with code <INVITE CODE>`.
+- Result handling:
+  - `dismissedAction` / user cancels → no change (AF-INVITE-001);
+  - an error → show a toast with the invite code so it can be passed on manually (AF-INVITE-002).
+- No clipboard dependency is added: the invite code is already visible in the invite sheet.
+
+## Alternatives considered
+
+| Option | Why not |
+| --- | --- |
+| `expo-sharing` | Shares *files*, not text messages. |
+| `expo-clipboard` fallback | Extra dependency for a rare case; the code is already on screen. |
+| Share a deep link | Out of scope (no deep links / App Links in this work item). |
+
+## Consequences
+
+- No new dependency.
+- The message builder is a pure function and gets a unit test.

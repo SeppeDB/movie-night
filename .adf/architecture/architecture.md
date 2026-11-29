@@ -1,0 +1,147 @@
+# Architecture — Movie Night
+
+- **Last updated:** 2026-11-29
+- **Covers work items:** `native-foundation`
+- **Inputs:** `.adf/project-context.md`, `.adf/work-items/native-foundation/analysis.md`
+
+## 1. Overview
+
+Movie Night is a native **Android app** built with **Expo (React Native)** that talks directly to **Supabase** (Auth + PostgreSQL with Row Level Security and SQL functions). There is no custom backend server. The earlier web/PWA delivery is retired (ADR001).
+
+```text
+Member (Android phone)
+   │
+   ▼
+Movie Night app (Expo / React Native)
+   ├── Android secure storage (Keystore)   ← login session        (ADR002)
+   ├── App storage (AsyncStorage)          ← read-only data cache (ADR003)
+   ├── Android share sheet                 ← invites              (ADR007)
+   └── HTTPS → Supabase Auth + Database (RLS, SQL functions)
+Developer → EAS Build → APK → GitHub Release → Evaluator   (ADR004)
+```
+
+Diagrams (draw.io, C4):
+
+- `C4-1-system-context.drawio` — people and external systems
+- `C4-2-containers.drawio` — app, Supabase services, build and distribution
+- `C4-3-app-components.drawio` — inside the app: screens, stores, services, storage
+
+## 2. Architecture decisions
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [ADR001](ADR001-native-android-app-with-expo.md) | Native Android app with Expo (managed, generated native projects); web build retired | Accepted |
+| [ADR002](ADR002-session-in-secure-storage.md) | Supabase session in `expo-secure-store` (chunked), auto-refresh tied to app lifecycle, logout with local fallback | Accepted |
+| [ADR003](ADR003-offline-cache-and-connectivity.md) | NetInfo connectivity store, offline banner, read-through cache in AsyncStorage per user, no offline writes | Accepted |
+| [ADR004](ADR004-app-identity-and-apk-distribution.md) | App identity in `app.json` (package `be.ucll.movienight`); APK via EAS Build `preview` profile, published as a GitHub Release | Accepted |
+| [ADR005](ADR005-native-film-grain-overlay.md) | Film grain as a tiled PNG overlay in the root layout | Accepted |
+| [ADR006](ADR006-testing-strategy.md) | Jest (`jest-expo`) + React Native Testing Library; manual device checks; CI runs type check and tests | Accepted |
+| [ADR007](ADR007-native-invite-sharing.md) | Invite sharing via React Native `Share` with a text-only message | Accepted |
+
+## 3. Technology stack (after `native-foundation`)
+
+| Area | Choice | Change |
+| --- | --- | --- |
+| Platform | Expo SDK 58, React Native 0.88, React 19.3 | — |
+| Navigation | Expo Router 58 (Stack + headless Tabs) | Web static output removed |
+| State | Zustand 5: `useAuthStore`, **`useConnectivityStore`** | + connectivity store |
+| Backend | Supabase JS 2.118 (Auth, PostgREST, RPC) | Native auth storage |
+| Secure storage | **`expo-secure-store`** | New |
+| Cache storage | **`@react-native-async-storage/async-storage`** | New |
+| Connectivity | **`@react-native-community/netinfo`** | New |
+| Splash | **`expo-splash-screen`** | New |
+| Build/distribution | **EAS Build** (`eas-cli` via `npx`), GitHub Releases | New |
+| Tests | **Jest + `jest-expo` + `@testing-library/react-native`** | New (Cypress removed) |
+| Storybook | Storybook 10 + `react-native-web` (component workbench only) | — |
+
+All new runtime modules are installed with `npx expo install` (versions matched to SDK 58) and are available in Expo Go.
+
+## 4. Solution baseline
+
+### 4.1 Layers inside the app
+
+```text
+app/ (screens, Expo Router)  →  src/state (Zustand stores)  →  src/services (Supabase + device APIs)
+        ↑ src/components (UI)                                       ↓
+                                              Supabase · SecureStore · AsyncStorage · NetInfo · Share
+```
+
+Rules:
+
+- Screens never call Supabase or device storage directly; they use services and stores.
+- All authentication goes through `authService` and `useAuthStore` (prepares for 2FA/OAuth, C-5).
+- Services own the online/offline behaviour: reads are read-through cached; writes require `isOnline`.
+
+### 4.2 Impacted components (`native-foundation`)
+
+| Component | Change | ADR |
+| --- | --- | --- |
+| `app.json`, `eas.json` | Identity, package name, scheme, adaptive icon, splash; remove web settings; `preview` APK profile | ADR001, ADR004 |
+| `src/services/api.ts` | Native auth options with the secure storage adapter; AppState auto-refresh | ADR002 |
+| `src/services/secureSessionStorage.ts` (new) | Chunked SecureStore adapter | ADR002 |
+| `src/services/authService.ts`, `src/state/useAuthStore.ts` | Logout with local fallback; clear cache on logout / rejected session | ADR002, ADR003 |
+| `src/services/cache.ts` (new) | Per-user JSON snapshots; `clearUserCache` | ADR003 |
+| `src/services/groupService.ts` | Read-through caching for reads; `OfflineError` for writes | ADR003 |
+| `src/state/useConnectivityStore.ts` (new) | NetInfo-backed `isOnline` | ADR003 |
+| `src/components/OfflineBanner.tsx` (new) | "You're offline" banner | ADR003 |
+| `app/_layout.tsx` | Init connectivity + auto-refresh; render offline banner and grain overlay | ADR002, ADR003, ADR005 |
+| Screens (`(tabs)/index.tsx`, `(tabs)/profile.tsx`, `group/[id].tsx`) | Cached/offline states; disable mutating actions offline | ADR003 |
+| `app/(app)/group/[id].tsx` | Share via `Share.share` with text-only message | ADR007 |
+| `app/+html.tsx`, `public/sw.js`, `public/manifest.json`, `.github/workflows/deploy.yml`, `cypress/`, `cypress.config.js` | Removed | ADR001, ADR006 |
+| `.github/workflows/ci.yml` (new) | Type check + Jest on push / PR | ADR006 |
+| `assets/` (new) | App icon, adaptive icon foreground, splash image, grain texture | ADR004, ADR005 |
+| `README.md` | Android install instructions, APK link, demo login (no PWA content) | ADR004 |
+
+### 4.3 Interfaces
+
+| Interface | Direction | Notes |
+| --- | --- | --- |
+| Supabase Auth | App ↔ Supabase | Email + password today; session stored via the SecureStore adapter |
+| Supabase Database (PostgREST + RPC) | App ↔ Supabase | Unchanged schema and SQL functions (C-4) |
+| Android Keystore (`expo-secure-store`) | App → device | Session only |
+| AsyncStorage | App → device | Non-secret cache only, namespaced per user |
+| NetInfo | Device → app | Connectivity events |
+| Android share sheet | App → device | Text message only |
+| EAS Build → GitHub Releases | Developer → evaluator | APK distribution |
+
+## 5. Constraints
+
+- Android only (C-1); Expo managed workflow, no custom native code (ADR001).
+- Backend schema and rules unchanged in this work item (C-4).
+- Tokens only in secure storage (C-3); cached data contains no secrets.
+- Future 2FA/OAuth must stay possible (C-5): central auth service, fixed app scheme `movienight`.
+- Existing UI conventions (C-6): dark poster theme, Android patterns, tap targets ≥ 48 dp, `StyleSheet` at the bottom of each file.
+
+## 6. Security validation (non-negotiables)
+
+| Check | Result |
+| --- | --- |
+| No secret/service-role key in the app | ✅ Only the publishable key (ADR004, NFR-SEC-002) |
+| Tokens stored in Keystore-backed storage, not AsyncStorage | ✅ ADR002 |
+| Session revoked on logout; local logout when offline | ✅ ADR002 |
+| Data access enforced server-side (RLS + SQL functions) | ✅ Unchanged from `001`/`002` |
+| Cached data limited to the logged-in user and wiped at logout | ✅ ADR003 |
+| Transport encrypted | ✅ Supabase over HTTPS |
+| Permissions requested only when needed | ✅ None needed in this work item (no camera/location/notifications yet) |
+
+## 7. Guideline compliance
+
+| Guideline | Status |
+| --- | --- |
+| Course lesson 7 (secure storage, silent refresh, logout revoke, offline handling, app links later) | Covered by ADR002/ADR003; app links prepared by the fixed scheme (ADR004), implemented in a later work item. |
+| Course requirement 3 (develop + test with agents) | ADR006 gives the testing agent an executable test suite. |
+| ADF development agent: in-code documentation for every method with logic, referencing the story ID | **Adopted** (developer decision, 2026-11-29): JSDoc on every function/component with logic, explaining what and why, with the `Story_###` reference. Replaces the earlier minimal-comment convention. |
+| Project conventions (`.adf/project-context.md`) | Followed. |
+
+## 8. Risks and unresolved technical questions
+
+| ID | Risk / question | Mitigation |
+| --- | --- | --- |
+| R-1 | Supabase session larger than SecureStore's per-value limit | Chunked adapter (ADR002), unit-tested with large values. |
+| R-2 | Expo Go may not support SDK 58 at some point (Expo Go tracks the latest SDK) | Development can switch to an EAS development build; APK builds are unaffected. |
+| R-3 | supabase-js on React Native may need a URL polyfill depending on the Hermes/RN version | Verify on device during development; add `react-native-url-polyfill` only if Auth/URL errors appear. |
+| R-4 | `EXPO_PUBLIC_*` values missing in cloud builds | Configure EAS environment variables before the first build (ADR004). |
+| R-5 | Grain overlay could block touches or dim text | `pointerEvents: 'none'`, tuned opacity, checked on device (ADR005). |
+| R-6 | The ADF development agent requires doc comments with story IDs on every method with logic, while the project so far kept comments minimal | Resolved: the developer chose to follow ADF; JSDoc with story IDs is now the convention. |
+| R-7 | Package name is permanent once installed | Resolved: `be.ucll.movienight` confirmed by the developer (ADR004). |
+| R-8 | Removing Cypress and the web build removes the only existing automated test | Replaced by Jest + RNTL suite in the same work item (ADR006). |
