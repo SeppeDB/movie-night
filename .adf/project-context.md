@@ -1,14 +1,14 @@
 # Project Context — Movie Night
 
-Last updated: 2026-11-29 (target changed from PWA to native app)
+Last updated: 2026-12-01 (web/PWA support required again for browser E2E; conventions refreshed)
 
 ## Business context
 
-- **Product:** Movie Night, a native Android app (built with Expo / React Native) that helps a group of people pick a film for a movie night together: create a group, suggest films, vote by swiping, see the winner.
+- **Product:** Movie Night, a native Android app that also runs in the browser as a PWA (one Expo / React Native codebase), that helps a group of people pick a film for a movie night together: create a group, suggest films, vote by swiping, see the winner.
 - **Why:** choosing a film in a group is slow and unfair ("I don't mind, you pick"); the app makes it a quick, shared decision.
 - **Audience:** friend groups, roommates, couples/families and film clubs, roughly 18–35, who plan evenings in a group chat. See the README "The idea" section for audience, roadmap and competitors.
 - **Setting:** a school project for a mobile development course (UCLL, 2026–2027). Built and maintained by one student developer.
-- **Current assignment:** a native mobile app. The earlier assignment (a PWA hosted on GitHub Pages) is finished; the PWA/web version is **no longer a goal**.
+- **Current assignment:** a native mobile app. The web/PWA version (first assignment, GitHub Pages) **must keep working for all non-native features**: the course requires end-to-end tests with a browser tool such as Cypress (confirmed with the teacher, 2026-12-01). Native-only features get a simple web alternative.
 - **Course requirements (current):**
   1. A working application.
   2. Login functionality, with a demo login shared in the README.
@@ -34,7 +34,7 @@ Implemented today:
 - **Groups:** list your groups; create a group (gets a 6-character invite code); join a group with an invite code; view members.
 - **Group management:** each group has one owner (crown icon). The owner can rename the group, make a new invite code, transfer ownership, remove members and delete the group. Any member can invite friends (share sheet) and leave. When the owner leaves, ownership moves to the member who joined earliest; when the last member leaves, the group is deleted.
 - **Profile:** change display name, see email, log out.
-- **Legacy PWA:** the app was first delivered as a PWA (manifest, icons, service worker, GitHub Pages). This is no longer a goal; see "Web-only code" below.
+- **Web/PWA:** installable PWA (manifest, icons, service worker) on GitHub Pages; same features except native-only ones. See "Platform-specific code" below.
 
 Planned (see README roadmap and `TODO.md`):
 
@@ -56,9 +56,9 @@ Domain terms in use: **group** (the people, with members, an owner and an invite
 | State | Zustand 5 (`src/state/useAuthStore.ts` for the logged-in user); screen data in local component state |
 | Backend | Supabase: Auth + PostgreSQL with Row Level Security; mutations through `security definer` SQL functions (RPC) |
 | Fonts / icons | `@expo-google-fonts/fraunces` (headings), `@expo-google-fonts/dm-sans` (body), `@expo/vector-icons` (Ionicons; MaterialCommunityIcons for the crown) |
-| Target platform | **Native Android app** (Expo). iOS/iPhone-specific work is out of scope. Web is no longer a target. |
-| Native build | No native folders (`android/`, `ios/`) and no Android package name yet; `eas.json` from the starter exists. How the app is built and distributed for testing (Expo Go, development build, EAS APK) is not decided yet. |
-| Legacy hosting | GitHub Pages at `https://seppedb.github.io/movie-night/` (PWA from the first assignment) |
+| Target platforms | **Native Android app** (Expo) and the **web/PWA** build of the same code. iOS/iPhone-specific work is out of scope. |
+| Native build | Generated at build time from `app.json` (no committed `android/`); package `be.ucll.movienight`; APK via EAS Build for evaluation (see ADR004). Development in Expo Go. |
+| Web hosting | GitHub Pages at `https://seppedb.github.io/movie-night/` (base path `/movie-night`) |
 
 ### Project structure
 
@@ -77,7 +77,8 @@ src/
   state/                 Zustand stores
   types/                 Domain types (User, Group, GroupDetails, GroupMember)
   theme.ts               Colours, fonts, spacing, radius, layout sizes
-public/                  Legacy PWA files (manifest.json, sw.js) and the app icons
+public/                  PWA files (manifest.json, sw.js, web icons)
+assets/                  Native app icons, splash image, grain texture
 supabase/                SQL scripts, run in order in the Supabase SQL Editor (001_groups.sql, 002_group_management.sql)
 ```
 
@@ -92,38 +93,40 @@ supabase/                SQL scripts, run in order in the Supabase SQL Editor (0
 ### Configuration and build
 
 - Env vars (`.env`, not committed): `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`. In CI they come from GitHub repository variables.
-- `app.json`: name "Movie Night", but `slug` (`ucll-mobile-starter`) and `scheme` (`ucllstarter`) are still the starter's; `userInterfaceStyle` is `dark`; the Android adaptive icon points at the PWA icon.
-- Local dev so far: `npx expo start --web`. Running on an Android device/emulator has not been set up yet.
-- Legacy web deploy: GitHub Actions (`.github/workflows/deploy.yml`) on push to `main` exports the web build and publishes it to GitHub Pages.
+- `app.json`: name "Movie Night", slug `movie-night`, scheme `movienight`, package `be.ucll.movienight`, dark interface style, native icons and splash from `assets/`; `web` block and `baseUrl` for the PWA build.
+- Local dev: `npx expo start` (Android via Expo Go on the S24) and `npx expo start --web` (browser; the dev server does not apply the `/movie-night` base path).
+- Web deploy: GitHub Actions (`.github/workflows/deploy.yml`) on push to `main` exports the web build and publishes it to GitHub Pages.
 - Type check: `npx tsc --noEmit`.
 - A scheduled external workflow pings Supabase daily so the free project is not paused.
 
-### Web-only code (needs a native replacement or removal)
+### Platform-specific code
 
-- `src/services/api.ts`: Supabase auth session is stored in `window.localStorage`; on native there is no session storage, so users would be logged out on every app start. Needs native secure storage; the course requires tokens in secure storage (e.g. `expo-secure-store`), not AsyncStorage.
-- `app/(app)/group/[id].tsx`: invite share builds the link from `window.location` and falls back to `navigator.clipboard`.
-- `app/+html.tsx`, `public/sw.js`, `public/manifest.json`: web/PWA only (service worker registration, manifest, film-grain CSS overlay, `interactive-widget` viewport setting for the keyboard).
-- `.github/workflows/deploy.yml`: deploys the web build.
+- `src/services/secureSessionStorage.ts`: Supabase session in `expo-secure-store` (Android Keystore). `expo-secure-store` has **no web implementation**, so the web build cannot keep a login yet; a web variant is needed.
+- `app/(app)/group/[id].tsx`: invite share still builds a link from `window.location` and falls back to `navigator.clipboard` (browser-only; reworked in Story_005).
+- `app/+html.tsx`, `public/sw.js`, `public/manifest.json`: web/PWA only (HTML template, service worker registration, manifest, `interactive-widget` viewport setting). `+html.tsx` still has a CSS film grain, which now duplicates the native `GrainOverlay` on the web.
+- `.github/workflows/deploy.yml`: deploys the web/PWA build.
 
 ### Testing
 
-- **No unit/component test framework** is set up yet.
-- Cypress 13 end-to-end: one spec `cypress/e2e/login.cy.ts` (uses placeholder credentials; `baseUrl` `http://localhost:8081`).
+- **Jest** (`jest-expo` preset) with **React Native Testing Library 14** (`await render(...)`); run with `npm test`. Tests live next to the code (`*.test.ts(x)`); screen tests in `__tests__/screens/` because every file in `app/` becomes a route.
+- **Cypress 13** end-to-end in the browser (course requirement, confirmed with the teacher): currently one outdated spec `cypress/e2e/login.cy.ts` with placeholder credentials; `baseUrl` `http://localhost:8081`.
 - Storybook 10 (Vite) with stories for the primitives.
-- Manual testing so far on a Samsung Galaxy S24 (browser) and in browser device emulation at 360 / 384 / 412 px widths. Native testing on the S24 is the target from now on.
+- Manual testing on a Samsung Galaxy S24 (Expo Go) and in browser device emulation at 360 / 384 / 412 px widths.
 
 ### Development conventions
 
 - Styling: React Native `StyleSheet.create` blocks at the **bottom** of each file; inline styles only for runtime values (e.g. a `color` prop). All colours, fonts and sizes come from `src/theme.ts`.
 - UI style: dark "late-night poster" look — near-black background, warm off-white text, single popcorn-yellow accent, Fraunces serif headlines ending in a yellow full stop, underline inputs, nearly square corners, film-grain overlay.
-- Android interaction patterns: top app bar, bottom tab bar, floating "+" button, bottom sheets, ⋮ overflow menu, confirmation dialogs (stacked buttons), toasts, Android share sheet; tap targets ≥ 48 px. The film-grain overlay is web-only (CSS).
-- In-code documentation follows the ADF development rules (decided 2026-11-29): JSDoc on every function/component with logic, explaining what and why, with a `Story_###` reference. Older code written before ADF has minimal comments.
-- Git: feature branches merged into `main`; `main` deploys automatically.
+- Android interaction patterns: top app bar, bottom tab bar, floating "+" button, bottom sheets, ⋮ overflow menu, confirmation dialogs (stacked buttons), toasts, Android share sheet; tap targets ≥ 48 dp. Content stays clear of Android's status and navigation bars (safe-area insets). The film grain is a native tiled-image overlay (`GrainOverlay`).
+- **Reusable UI parts live in their own component** under `src/components/` (app components) or `src/components/primitives/` (design primitives), one component per file, with its own tests. Screens compose these components instead of repeating inline UI; reusable logic (e.g. toast timing) goes in a hook. One-off layout that appears on a single screen may stay in that screen.
+- **UI copy is short:** concise dialog texts (e.g. "Delete Roommates? This can't be undone."), no decorative flavour text.
+- **Icons instead of text labels** where the icon is clear (e.g. a crown for the group owner, an icon-only back arrow).
+- **Prefer the simpler solution:** when a fix becomes elaborate, choose the simpler approach that is good enough (e.g. a fixed title size with a word joiner instead of measuring text).
+- **README is simple and focused:** plain Markdown, no logo or table of contents; overview, install/test instructions, demo login, native feature, and the idea (audience, roadmap, competitors).
+- In-code documentation follows the ADF development rules (decided 2026-11-29): JSDoc on every function/component with logic, explaining what and why, with a `Story_###` reference (or `REF-###` for refactors that implement a convention rather than a story). Older code written before ADF has minimal comments.
+- Git: feature branches merged into `main`; pushing `main` deploys the web/PWA build.
 
 ## Open context gaps
 
-- How the app is built and installed for development and for the teacher (Expo Go, development build, EAS-built APK).
-- What to do with the legacy web/PWA code and the GitHub Pages deploy (keep, or remove).
-- Which native feature(s) to implement for course requirement 4.
 - What the settings screen should contain beyond profile (requirement 6).
-- Which test framework and test levels to adopt for automated tests.
+- Confirmation that QR-code group joining counts as the camera native feature (requirement 4).

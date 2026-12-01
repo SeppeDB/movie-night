@@ -7,6 +7,7 @@ import { InputField } from '../src/components/primitives/InputField';
 import { StyledButton } from '../src/components/StyledButton';
 import { Stack } from '../src/components/primitives/Stack';
 import { Text } from '../src/components/primitives/Text';
+import { PosterTitle } from '../src/components/PosterTitle';
 import { colors, fonts, spacing } from '../src/theme';
 
 type Mode = 'login' | 'signup';
@@ -65,13 +66,7 @@ export default function LoginScreen() {
       ]}
     >
       <View style={styles.content}>
-        <View>
-          <Text size="display" font="display">Movie</Text>
-          <Text size="display" font="display">
-            Night<Text size="display" font="display" color={colors.primary}>.</Text>
-          </Text>
-          <View style={styles.rule} />
-        </View>
+        <PosterTitle lines={['Movie', 'Night']} style={styles.title} />
 
         <Stack gap="lg">
           {mode === 'signup' && (
@@ -125,7 +120,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   content: { width: '100%', maxWidth: 420, gap: spacing.xl + 8 },
-  rule: { width: 48, height: 3, backgroundColor: colors.primary, marginTop: spacing.lg, marginBottom: spacing.md },
+  title: { paddingBottom: spacing.md },
   italic: { fontFamily: fonts.displayItalic, fontSize: 20 },
   underline: { textDecorationLine: 'underline' },
   toggle: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },

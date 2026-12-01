@@ -130,7 +130,7 @@ Rules:
 | --- | --- |
 | Course lesson 7 (secure storage, silent refresh, logout revoke, offline handling, app links later) | Covered by ADR002/ADR003; app links prepared by the fixed scheme (ADR004), implemented in a later work item. |
 | Course requirement 3 (develop + test with agents) | ADR006 gives the testing agent an executable test suite. |
-| ADF development agent: in-code documentation for every method with logic, referencing the story ID | **Adopted** (developer decision, 2026-11-29): JSDoc on every function/component with logic, explaining what and why, with the `Story_###` reference. Replaces the earlier minimal-comment convention. |
+| ADF development agent: in-code documentation for every method with logic, referencing the story ID | **Adopted** (developer decision, 2026-11-29): JSDoc on every function/component with logic, explaining what and why, with the `Story_###` reference (or `REF-###` for convention-driven refactors). Replaces the earlier minimal-comment convention. |
 | Project conventions (`.adf/project-context.md`) | Followed. |
 
 ## 8. Risks and unresolved technical questions

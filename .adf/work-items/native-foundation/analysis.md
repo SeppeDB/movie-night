@@ -15,7 +15,9 @@ Project domain terms (see `.adf/project-context.md`): **group**, **member**, **o
 
 ### 1.1 Purpose
 
-Movie Night was first delivered as a Progressive Web App. The course assignment now requires an actual mobile app. This work item turns the existing functionality into a dependable native Android app: users stay logged in on their phone, everything that already exists keeps working, the app behaves sensibly without internet, it has its own identity, and an evaluator can install it. The web version is retired.
+Movie Night was first delivered as a Progressive Web App. The course assignment now requires an actual mobile app. This work item turns the existing functionality into a dependable native Android app: users stay logged in on their phone, everything that already exists keeps working, the app behaves sensibly without internet, it has its own identity, and an evaluator can install it.
+
+**Change request (2026-12-01):** the web/PWA version is **not** retired. The course requires browser-based end-to-end tests (e.g. Cypress), so the same app must keep working in the browser for all non-native features (confirmed with the teacher). `CAP-008` is superseded by `CAP-009`, and browser E2E testing is added as `NFR-TEST-001`.
 
 No new end-user features are introduced; later work items (settings screen, native feature, movie search) build on this foundation.
 
@@ -35,7 +37,9 @@ No new end-user features are introduced; later work items (settings screen, nati
 - Offline behaviour: an offline banner, previously loaded information stays readable, changes are unavailable (`CAP-005`).
 - App identity: the app presents itself as Movie Night with its own icon and app name (`CAP-006`).
 - Installation for evaluation: a downloadable Android installation file (APK) with instructions and the demo login in the README (`CAP-007`).
-- Retiring the web version: the web/PWA delivery and its public website are discontinued (`CAP-008`).
+- ~~Retiring the web version (`CAP-008`)~~ — superseded by the change request.
+- Using Movie Night in the browser as a PWA with the same non-native features, staying logged in until logout (`CAP-009`).
+- Browser-based end-to-end tests with Cypress against a dedicated test account (`NFR-TEST-001`).
 - Visual parity, including the subtle film-grain texture on the dark background (`CAP-003`, `DEC-008`).
 
 ### 1.4 Out of Scope
@@ -56,21 +60,24 @@ No new end-user features are introduced; later work items (settings screen, nati
 | Visitor | Person using the app while not logged in; can sign up or log in. |
 | Member (`MEMBER`) | Logged-in user; sees and uses the groups they belong to. |
 | Owner (`OWNER`) | Member who manages a group (existing rules, unchanged). |
-| Evaluator (teacher) | Installs the app from the README link and logs in with the demo account to assess the course requirements. |
+| Evaluator (teacher) | Installs the app from the README link (or opens the web version) and logs in with the demo account to assess the course requirements; runs or reviews the browser E2E tests. |
 | Developer (student) | Builds and publishes the installation file and maintains the backend. |
 
 ### 1.6 Assumptions
 
 - A-1: The demo account referenced in the README exists and is a member of at least one group, so the evaluator has data to see.
+- A-2: A dedicated E2E test account exists in the Supabase project, separate from the demo account, so automated tests never change the evaluator's demo data.
 
 ### 1.7 Constraints
 
-- C-1: Android only; phones at common widths (~360–412 dp). iOS is out of scope.
+- C-1: Android (native) and modern browsers (web/PWA build of the same code); phones at common widths (~360–412 dp). iOS is out of scope.
 - C-2: The existing technology stack stays (Expo / React Native, Supabase Auth and database); see `.adf/project-context.md`.
-- C-3: Course guidance: login tokens are kept in the phone's secure storage (Android Keystore-backed), **not** in plain app storage (AsyncStorage).
+- C-3: Course guidance: on Android, login tokens are kept in the phone's secure storage (Android Keystore-backed), **not** in plain app storage (AsyncStorage). Browsers have no Keystore; the web build uses the browser's own storage (`DEC-013`).
 - C-4: The existing backend rules (schema scripts `001_groups.sql`, `002_group_management.sql`) are not changed by this work item.
 - C-5: Future user-management features (2FA, OAuth, email verification links) are expected; nothing in this work item may assume email + password is the only sign-in method.
 - C-6: Existing UI conventions apply (dark poster style, Android patterns, tap targets ≥ 48 dp, styles in `StyleSheet` at the bottom of each file).
+- C-7: The web/PWA build must keep working for every non-native feature; native-only features get a simple web alternative (`DEC-012`, `DEC-016`).
+- C-8: End-to-end tests use a browser-based tool such as Cypress (course requirement, confirmed with the teacher).
 
 ### 1.8 Dependencies
 
@@ -78,14 +85,17 @@ No new end-user features are introduced; later work items (settings screen, nati
 - An Expo account for building the installation file (developer's account).
 - The demo account (A-1).
 - Later work items (settings, QR join, movie search) depend on this work item.
+- GitHub Pages hosting for the web/PWA build.
+- The E2E test account (A-2).
 
 ### 1.9 Source Material
 
 - Course requirements as provided by the developer on 2026-11-29 (working app, login + README credentials, committed ADF, ≥ 1 native feature, consistent UX/UI, settings screen).
 - Course lesson 7 slides, "User management, login & user settings" (secure storage, long-lived sessions, silent token refresh, offline, settings and permissions).
-- `.adf/project-context.md` (current functionality, web-only code inventory).
+- `.adf/project-context.md` (current functionality, platform-specific code inventory).
+- Teacher's confirmation (via the developer, 2026-12-01) that E2E tests run in the browser with a tool like Cypress, so the web/PWA version must keep supporting non-native features.
 - Existing behaviour of the app (README "Screens" section, `supabase/*.sql`).
-- Developer decisions recorded in section 9 (`DEC-001` … `DEC-011`).
+- Developer decisions recorded in section 9 (`DEC-001` … `DEC-016`).
 
 ---
 
@@ -471,7 +481,9 @@ BR-APP-003
 The README states how to install the app and the demo login credentials. (course requirement 2)
 ```
 
-### 3.8 `CAP-008` RetireWebVersion
+### 3.8 `CAP-008` RetireWebVersion — SUPERSEDED
+
+> Superseded on 2026-12-01 by `CAP-009` (change request: browser E2E tests require the web/PWA version). Kept for traceability; not to be implemented.
 
 #### Objective
 
@@ -485,9 +497,61 @@ Stop delivering Movie Night as a website so only the Android app is maintained.
 #### Business Rules
 
 ```text
-BR-APP-004
+BR-APP-004 — SUPERSEDED by BR-WEB-001
 After this work item, Movie Night is delivered only as an Android app. (DEC-001)
 ```
+
+### 3.9 `CAP-009` UseAppInBrowser
+
+#### Objective
+
+Movie Night keeps working in the browser (installable PWA on GitHub Pages) for all non-native features, so it can be used and tested end-to-end in a browser.
+
+#### Capability Trigger
+
+A user opens the web address, or the installed PWA.
+
+#### Actors
+
+Visitor, `MEMBER`, `OWNER`, Evaluator.
+
+#### Authorization
+
+As in the Android app.
+
+#### Functional Flow
+
+1. The user opens `https://seppedb.github.io/movie-night/` (or the installed PWA).
+2. They sign up or log in; the login is kept in the browser until they log out (`DEC-013`).
+3. Every non-native capability works as in the Android app: groups, group management, profile, invites, offline banner and cached reading, logout.
+4. The web version can still be installed as a PWA.
+
+#### Alternative Flows
+
+```text
+AF-WEB-001 — Browser cannot share
+When the browser has no share function, the invite code is shown so the user can pass it on manually (same as AF-INVITE-002).
+
+AF-WEB-002 — Native-only feature
+Where a feature needs the phone (e.g. scanning a QR code in a later work item), the web version offers a simple alternative instead (e.g. typing the invite code). (DEC-016)
+```
+
+#### Business Rules
+
+```text
+BR-WEB-001
+Movie Night is delivered as a native Android app and as a web/PWA build of the same code; every non-native feature is available in both. (DEC-012)
+
+BR-WEB-002
+On the web, a login is kept in the browser until the user logs out, and logging out removes it and all cached data from the browser. (DEC-013, BR-SESSION-003)
+
+BR-WEB-003
+A native-only feature has a simple web alternative. (DEC-016)
+```
+
+#### Postconditions
+
+- The same account and data are available on Android and in the browser.
 
 ---
 
@@ -604,13 +668,26 @@ Login tokens are stored only in the phone's secure (Keystore-backed) storage. (C
 
 NFR-SEC-002
 No secret server key is included in the app; only the public (publishable) Supabase key.
+
+NFR-SEC-003
+In the web build, the login is stored in the browser's own storage (there is no Keystore in a browser); it is removed at logout. (DEC-013)
+```
+
+### 8.8 Testability
+
+```text
+NFR-TEST-001
+The core flows of the existing features (log in and out, start and join a group, group management, profile name) are covered by end-to-end tests that run in a browser with Cypress against the real Supabase project, using a dedicated test account (A-2). Tests clean up the data they create. (C-8, DEC-014)
+
+NFR-TEST-002
+The end-to-end tests are run locally by the developer with one command; they are not part of CI. (DEC-015)
 ```
 
 ### 8.9 Additional Quality Requirements
 
 ```text
 NFR-COMP-001
-The app runs on Android phones and its screens work at widths of 360, 384 and 412 dp without horizontal scrolling or cut-off text.
+The app runs on Android phones and in the browser (web/PWA), and its screens work at widths of 360, 384 and 412 dp without horizontal scrolling or cut-off text.
 
 NFR-USAB-001
 All tappable elements have a touch area of at least 48 × 48 dp. (C-6)
@@ -625,7 +702,7 @@ The visual style matches the current Movie Night design (colours, fonts, compone
 
 | ID | Question / Decision | Status | Decision / Answer | Owner |
 | --- | --- | --- | --- | --- |
-| DEC-001 | Keep or remove the website (PWA) version? | RESOLVED | Remove it; the app is the product. | Developer |
+| DEC-001 | Keep or remove the website (PWA) version? | SUPERSEDED | Was: remove it. Superseded by DEC-012 on 2026-12-01. | Developer |
 | DEC-002 | How does the evaluator install the app? | RESOLVED | A downloadable APK, link in the README. | Developer |
 | DEC-003 | How long does a login last on the phone? | RESOLVED | Until the user logs out. | Developer |
 | DEC-004 | What does the shared invite contain without a website? | RESOLVED | Group name + invite code, no link. | Developer |
@@ -635,7 +712,12 @@ The visual style matches the current Movie Night design (colours, fonts, compone
 | DEC-008 | Film-grain texture on native? | RESOLVED | Recreate it natively. | Developer |
 | DEC-009 | Remove cached data at logout? | RESOLVED | Yes, wipe all cached data. | Developer |
 | DEC-010 | Log out while offline? | RESOLVED | Log out on the phone anyway; never blocked. | Developer |
-| DEC-011 | What happens to the old website address? | RESOLVED | Nothing; the website is taken offline. | Developer |
+| DEC-011 | What happens to the old website address? | SUPERSEDED | Was: take the website offline. Superseded by DEC-012: the website stays and keeps working. | Developer |
+| DEC-012 | Keep the web/PWA version after all? | RESOLVED | Yes: it must keep working for all non-native features, because E2E tests run in the browser (Cypress). Confirmed with the teacher. | Developer / Teacher |
+| DEC-013 | How long does a login last on the web? | RESOLVED | Until the user logs out, stored in the browser's own storage. | Developer |
+| DEC-014 | What do E2E tests run against? | RESOLVED | The real Supabase project, with a dedicated test account; tests clean up what they create. | Developer |
+| DEC-015 | Where do E2E tests run? | RESOLVED | Locally, by the developer; not in CI. | Developer |
+| DEC-016 | What do web users get for native-only features? | RESOLVED | A simple alternative (e.g. typing an invite code instead of scanning it). | Developer |
 | OQ-001 | Does QR-code scanning satisfy the course's "Camera/photo upload" native-feature option? | DEFERRED | To confirm with the teacher before the QR work item. | Developer / Teacher |
 
 ---
@@ -651,6 +733,9 @@ The visual style matches the current Movie Night design (colours, fonts, compone
 | CAP-005 UseAppOffline | Lesson 7 (connectivity); DEC-006, DEC-007 | — | — | — |
 | CAP-006 PresentAppIdentity | Course req. 1, 5 | — | — | — |
 | CAP-007 InstallForEvaluation | Course req. 1, 2; DEC-002 | — | — | — |
-| CAP-008 RetireWebVersion | DEC-001, DEC-011 | — | — | — |
+| CAP-008 RetireWebVersion (superseded) | DEC-001, DEC-011 | — | — | — |
+| CAP-009 UseAppInBrowser | Course E2E requirement (teacher); DEC-012, DEC-013, DEC-016; C-7 | — | — | — |
+| NFR-TEST-001, NFR-TEST-002 | Course E2E requirement (teacher); C-8; DEC-014, DEC-015 | — | — | — |
+| NFR-SEC-003 | DEC-013 | — | — | — |
 | NFR-SEC-001 | Lesson 7 (secure storage); C-3 | — | — | — |
 | NFR-COMP-001, NFR-USAB-001, NFR-USAB-002 | Course req. 5; C-1, C-6 | — | — | — |

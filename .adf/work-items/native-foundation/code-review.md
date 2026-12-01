@@ -113,3 +113,37 @@ Convention checks applied to code written in these stories: JSDoc with `Story_##
 **Overall recommendation: rework-required** — limited to Story_002 R-05 (detecting a server-rejected session on start/foreground, AC4), or an agreed AC4/M-13 clarification. R-06 is recommended alongside it because it touches the same startup path. All other findings are non-blocking and can be handled opportunistically. The security constraint (tokens only in secure storage) is met; no use of AsyncStorage or browser storage remains.
 
 **Next action:** development agent addresses R-05 (and ideally R-06), adds the related unit tests, updates `development-summary.md`; then hand over to the testing agent for `npm test`, `npx tsc --noEmit` and device checks M-11 … M-13 and M-17 … M-19.
+
+---
+
+## REF-001 — Extract reusable UI into components
+
+**Type:** refactor (no user story, no intended behaviour change), convention of 2026-12-01. Reviewed on 2026-12-01 against the uncommitted working tree (`git diff` of the screens; new files read directly).
+
+**Files reviewed:** `app/login.tsx`, `app/(app)/(tabs)/index.tsx`, `app/(app)/(tabs)/profile.tsx`, `app/(app)/group/[id].tsx`, `src/components/PosterTitle.tsx`, `src/components/LoadingState.tsx`, `src/components/ErrorState.tsx`, `src/components/List.tsx`, `src/components/ListRow.tsx`, `src/components/primitives/EmptyState.tsx`, `src/hooks/useToast.ts`, `src/components/PosterTitle.test.tsx`, `src/components/states.test.tsx`, `src/components/ListRow.test.tsx`, `src/hooks/useToast.test.ts`, `.adf/project-context.md`
+
+**Positive signals**
+- Old vs new compared style by style: headline sizes (72/88 display, 44/54 title), rule (48×3, `marginTop: spacing.lg`; login keeps its extra `spacing.md` below via `paddingBottom`), group row padding (`spacing.md + 4`), member row (`minHeight: 56`, `paddingVertical: spacing.sm`), title 26/32 serif, list top border, pressed background, empty-state italic serif + muted text, spinner padding — all identical.
+- Behaviour preserved: test IDs (`group-*`, `member-*`, `owner-crown`, `group-title`) kept; member rows tappable only for an owner on other members (`disabled` + `accessibilityRole` exactly as before); "you" label and chevron stay separate row children through a fragment, so the row `gap` is unchanged; Groups keeps "Try again", the group page still has none (TA-9); toast timing (2.5 s, replace restarts timer, cleared on unmount) moved unchanged into `useToast`.
+- Sensible cuts: each part is one file with a small API; reusable logic in a hook; one-off layout (profile header, invite code) stays in the screen. No reusable UI pattern remains inline in the four screens apart from the layout container noted in R-15.
+- Layering (architecture §4.1) respected: the new components and the hook import only primitives and the theme, no services or stores.
+- Conventions: JSDoc with `REF-001` on every new component, the hook and the touched screens; `StyleSheet.create` at the bottom; only runtime inline styles remain (`insets.bottom`). `ErrorState` needs no stylesheet.
+- Each new component/hook has focused tests (rendering, tappable vs. plain row, retry vs. no retry, word joiner, timer restart).
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-13 | Non-blocking | `src/components/ListRow.tsx:45` | Small behaviour change: group rows on the Groups tab now get `accessibilityRole="button"` (before: no role). It is an accessibility improvement, but it contradicts "no behaviour change" and is not mentioned in the summary. | Keep it, and note it in the REF-001 summary (TalkBack now announces group rows as buttons). |
+| R-14 | Non-blocking | `src/components/PosterTitle.tsx:34-36` | The word joiner is now also added to the login and Groups headlines ("Night⁠.", "groups⁠."). Invisible and harmless, but the text content changes; a future `getByText('Night.')` would fail. | No change needed; mention it in the summary or the JSDoc of `PosterTitle`. |
+| R-15 | Non-blocking | `app/(app)/(tabs)/index.tsx:166-172`, `app/(app)/(tabs)/profile.tsx:93-100`, `app/(app)/group/[id].tsx:351-358` | The page wrapper (`page: { flex: 1 }` + centred `content` with `maxWidth`, `gap: spacing.xl + 8`, `paddingBottom`) is repeated in all three app screens. This is repeated layout, which the new convention aims to remove. | Optional: extract a small `PageContent` component (or a `content` option on `Screen`) in a later change; not required for REF-001. |
+| R-16 | Non-blocking | `app/(app)/(tabs)/index.tsx:107`, `app/(app)/group/[id].tsx:247` | "N member(s)" pluralisation is duplicated in two screens (logic, not UI). | Optional: a tiny `formatMemberCount(n)` helper in `src/utils` when Stories 005–007 touch these lines. |
+| R-17 | Non-blocking | `src/components/ListRow.tsx:53` | `font={titleFont === 'display' ? 'display' : 'body'}` is equivalent to `font={titleFont}`. | Simplify (prefer-simpler convention). |
+| R-18 | Non-blocking | `app/(app)/group/[id].tsx:243` | `testID="group-title"` moved from the `Text` to the wrapping `View` of `PosterTitle`. `toHaveTextContent` still works, but `getByTestId('group-title').props.children` or style checks on it would not. No current test depends on it. | None now; keep in mind when writing group-page tests in Story_005+. |
+| R-19 | Non-blocking | `src/components/PosterTitle.test.tsx:7-13`, `src/components/states.test.tsx:8-12` | Some tests are thinner than their names: the PosterTitle test "puts every line on its own line" never checks the second line (`groups`); the LoadingState test only checks the test ID, not the spinner. | Add `getByText(/groups/)` and an `ActivityIndicator`/spinner check (one line each). |
+| R-20 | Non-blocking | `__tests__/screens/` | Only the login screen has a screen test, so "no behaviour change" on Groups, Profile and the group page rests on component tests plus manual check M-20. | Keep M-20 mandatory before Story_005; optionally add a Groups screen test (loading → list / empty / error with retry) since Stories 005–007 change these screens. |
+| R-21 | Non-blocking | `.adf/project-context.md` (Development conventions, JSDoc line) and `.adf/architecture/architecture.md` §7 | Both still say JSDoc carries a `Story_###` reference; REF-001 code uses `REF-001`. | Add "or `REF-###` for refactors" to the convention text. |
+
+**Behaviour / visual check:** no blocking differences found in spacing, text, test IDs, tappable rows, retry, toast timing, crown, "you" label or chevrons. Only R-13 and R-14 are (minor, invisible) changes. Visual confirmation M-20 is still pending.
+
+**Recommendation: pass-with-notes** (0 blocking, 9 non-blocking; M-20 to be recorded by the testing step)
+
+**Next action:** optionally apply the one-line fixes R-17 and R-19 and note R-13/R-14 in the development summary; then hand REF-001 to the testing agent for `npm test`, `npx tsc --noEmit` and M-20 before starting Story_005.

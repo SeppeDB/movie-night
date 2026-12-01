@@ -353,3 +353,90 @@ The website's CSS grain in `app/+html.tsx` still exists until the website is rem
 | --- | --- | --- |
 | M-13 (updated) | While logged in on the phone, run in the Supabase SQL Editor: `delete from auth.sessions where user_id = (select id from auth.users where email = '<account>');`. Then send the app to the background and bring it back (or fully close and reopen it), with internet | The login screen appears right away (no waiting for the access token to expire) |
 | M-13b | Same, but with airplane mode on when bringing the app back | Still logged in (offline start is not treated as a rejected login) |
+
+---
+
+## REF-001 — Extract reusable UI into components (convention)
+
+- **Type:** refactor, no behaviour change. Not a user story: required by the project convention added on 2026-12-01 ("reusable UI parts live in their own component", `.adf/project-context.md` → Development conventions). Done before Story_005 because Stories 005–007 change the same screens.
+- **Date:** 2026-12-01
+- **Status:** implementation complete; visual check M-20 pending; goes through code review and testing like a story.
+
+### What changed
+
+| Reusable part | Was repeated in | Now |
+| --- | --- | --- |
+| Poster headline with yellow full stop and yellow rule | login, Groups, group page | `src/components/PosterTitle.tsx` (`lines`, `size: display \| title`) |
+| Centred loading spinner | Groups, group page | `src/components/LoadingState.tsx` |
+| Error message with optional "Try again" | Groups (with retry), group page (without) | `src/components/ErrorState.tsx` |
+| Empty message (italic serif title + muted text) | Groups; starter `EmptyState` primitive was unused and centred | `src/components/primitives/EmptyState.tsx` restyled to the poster look and used |
+| List with separator lines | Group list, member list, both sheet option lists | `src/components/List.tsx` |
+| List row (leading, title + accessory, subtitle, trailing; tappable only with an action) | Group rows, member rows | `src/components/ListRow.tsx` (`size: large \| regular`) |
+| Toast show/auto-hide timing | Profile, group page | `src/hooks/useToast.ts` |
+
+Screens now compose these parts; their own styles only keep one-off layout. Spacing is unchanged (the login headline keeps its extra 16 dp below the rule through a container style).
+
+### Changed files
+
+**Screens**
+- `app/login.tsx`
+- `app/(app)/(tabs)/index.tsx`
+- `app/(app)/(tabs)/profile.tsx`
+- `app/(app)/group/[id].tsx`
+
+**Components / hooks** (new unless noted)
+- `src/components/PosterTitle.tsx`
+- `src/components/LoadingState.tsx`
+- `src/components/ErrorState.tsx`
+- `src/components/List.tsx`
+- `src/components/ListRow.tsx`
+- `src/components/primitives/EmptyState.tsx` (restyled)
+- `src/hooks/useToast.ts`
+
+**Tests** (new)
+- `src/components/PosterTitle.test.tsx` (3)
+- `src/components/states.test.tsx` (LoadingState, ErrorState, EmptyState: 4)
+- `src/components/ListRow.test.tsx` (3)
+- `src/hooks/useToast.test.ts` (2)
+
+**ADF**
+- `.adf/project-context.md` (context refresh: new conventions — reusable components, short UI copy, icons over labels, prefer the simpler solution, simple README; stale lines about the grain, tests and deploy corrected; open gaps updated)
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | Pass — 11 suites, 52 tests (all earlier tests unchanged and passing) |
+| `npx expo export --platform android` | Pass — 1304 modules |
+
+### Manual verification
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-20 | Compare login, Groups (with groups, empty, and after pulling the connection for the error), Profile (save a name → toast) and a group page (members, crown, "you", chevrons, member sheet, rename → toast) with before | Looks and behaves exactly as before |
+
+### Technical assumptions
+
+- **TA-8:** `LoadingState`, `ErrorState` and `EmptyState` tests share one file (`states.test.tsx`) because each is a few lines; every component still has its own tests.
+- **TA-9:** The group page's error keeps no retry button (unchanged behaviour); `ErrorState` only shows "Try again" when a retry action is passed.
+
+### REF-001 — Review resolutions
+
+Source: `code-review.md` → "REF-001 — Extract reusable UI into components": *pass-with-notes*, 0 blocking, 9 non-blocking.
+
+| Finding | Resolution |
+| --- | --- |
+| R-13 group rows now announced as buttons | **Noted:** intentional small accessibility improvement — tappable `ListRow`s get `accessibilityRole="button"` (member rows only when tappable, as before). |
+| R-14 word joiner in login/Groups headlines | **Noted:** invisible; only the text content differs. |
+| R-15 page/content wrapper repeated in 3 screens | **Fixed:** new `src/components/PageContent.tsx` (`bottomSpace` for the "+" button clearance and the navigation-bar inset); Groups, Profile and group page use it; the content width rule now lives in one place. |
+| R-16 member-count text duplicated | **Fixed:** `memberCountLabel()` in `src/utils/format.ts`, used on Groups and the group page. |
+| R-17 redundant font ternary in `ListRow` | **Fixed:** `font={titleFont}`. |
+| R-18 `group-title` testID on the wrapper | **Noted** for later tests (the ID is on the `PosterTitle` container). |
+| R-19 two tests checked less than their names | **Fixed:** `PosterTitle` test also asserts the second line and that the full stop is only on the last line; `LoadingState` test checks the large accent spinner (new optional `testID` on the `Spinner` primitive). |
+| R-20 only login has a screen test | **Noted:** M-20 stays mandatory; a Groups screen test can follow with Story_006/007. |
+| R-21 JSDoc convention mentioned `Story_###` only | **Fixed** in `.adf/project-context.md` and `.adf/architecture/architecture.md` §7: "or `REF-###` for convention-driven refactors". |
+
+Extra files: `src/components/PageContent.tsx` (+ test, 2), `src/utils/format.ts` (+ test, 2), `src/components/primitives/Spinner.tsx` (optional `testID`).
+
+Verification after resolutions: `npx tsc --noEmit` pass; `npm test` pass — 13 suites, 56 tests; Android bundle pass.
