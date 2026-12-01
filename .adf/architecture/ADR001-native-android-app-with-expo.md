@@ -1,9 +1,11 @@
 # ADR001 — Native Android app with Expo; retire the web build
 
-- **Status:** Accepted
+- **Status:** Accepted, partly superseded by [ADR008](ADR008-universal-app-web-and-cypress-e2e.md) (2026-12-01)
 - **Date:** 2026-11-29
 - **Work item:** `native-foundation`
 - **Traceability:** CAP-003, CAP-008, DEC-001, DEC-011, C-1, C-2
+
+> **Superseded in part (2026-12-01):** decision 2 (remove web delivery) and decision 3 (web only for Storybook) no longer apply. The web/PWA build stays as a second delivery target for all non-native features, because end-to-end tests run in the browser (DEC-012). See ADR008. Decision 1 (Expo managed workflow, generated native projects) still applies.
 
 ## Context
 

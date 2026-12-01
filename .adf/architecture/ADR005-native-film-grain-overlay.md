@@ -5,6 +5,8 @@
 - **Work item:** `native-foundation`
 - **Traceability:** CAP-003, NFR-USAB-002, DEC-008
 
+> **Amended (2026-12-01):** `app/+html.tsx` is not removed (ADR008). `GrainOverlay` also renders in the browser through React Native Web, so the old CSS grain in `+html.tsx` is removed to avoid a double grain. See ADR008 §4.
+
 ## Context
 
 The film grain was a CSS `body::after` layer with an SVG noise filter in `app/+html.tsx`. That file is web-only and is removed (ADR001). The grain must be recreated natively (DEC-008).

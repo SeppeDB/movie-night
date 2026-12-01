@@ -5,6 +5,8 @@
 - **Work item:** `native-foundation`
 - **Traceability:** CAP-004, BR-INVITE-001, AF-INVITE-001, AF-INVITE-002, DEC-004
 
+> **Amended (2026-12-01):** in the browser `Share.share` uses the Web Share API where available; where it is missing it rejects and the existing error path shows the invite code (AF-WEB-001). See ADR008 §5.
+
 ## Context
 
 `shareInvite` in `app/(app)/group/[id].tsx` builds a website link from `window.location` and falls back to `navigator.clipboard`. Both are browser-only, and the website is retired. The invite now contains only the group name and code (DEC-004).

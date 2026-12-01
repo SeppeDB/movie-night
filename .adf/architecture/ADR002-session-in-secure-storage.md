@@ -5,6 +5,8 @@
 - **Work item:** `native-foundation`
 - **Traceability:** CAP-001, CAP-002, BR-SESSION-001…004, NFR-SEC-001, C-3, C-5, DEC-003, DEC-009, DEC-010
 
+> **Amended (2026-12-01):** on the web there is no Keystore; `secureSessionStorage.web.ts` stores the session in the browser's `localStorage` with the same interface, kept until logout (DEC-013, NFR-SEC-003). See ADR008 §3.
+
 ## Context
 
 - Users must stay logged in until they log out (DEC-003).

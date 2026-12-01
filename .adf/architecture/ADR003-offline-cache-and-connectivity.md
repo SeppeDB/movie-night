@@ -5,6 +5,8 @@
 - **Work item:** `native-foundation`
 - **Traceability:** CAP-005, CAP-002, BR-OFFLINE-001…004, INV-OFFLINE-001, INV-OFFLINE-002, DEC-006, DEC-007, DEC-009
 
+> **Note (2026-12-01):** this decision also applies to the web build unchanged: AsyncStorage is backed by `localStorage` and NetInfo by `navigator.onLine` in the browser (ADR008).
+
 ## Context
 
 - While offline: a banner at the top, all read-only screens show the last loaded data, actions that change data are unavailable, nothing is queued (DEC-006, DEC-007).

@@ -1,9 +1,11 @@
 # ADR006 — Testing with Jest (jest-expo) and React Native Testing Library
 
-- **Status:** Accepted
+- **Status:** Accepted, partly superseded by [ADR008](ADR008-universal-app-web-and-cypress-e2e.md) (2026-12-01)
 - **Date:** 2026-11-29
 - **Work item:** `native-foundation` (applies to all following work items)
 - **Traceability:** ADF development and testing agents ("tests for every non-trivial change"); course requirement 3 ("develop" and "test")
+
+> **Superseded in part (2026-12-01):** Cypress is **not** removed; it is the end-to-end tool against the web build (C-8, NFR-TEST-001). The CI workflow is added *next to* the Pages deploy, not instead of it. Jest + React Native Testing Library and the manual device checks still apply. See ADR008 §6–7.
 
 ## Context
 
