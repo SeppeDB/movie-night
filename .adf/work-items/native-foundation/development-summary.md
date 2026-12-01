@@ -235,3 +235,63 @@ The `web` section (favicon in `public/icons/`) is left untouched; the website is
 
 - **TA-5:** Splash image width 180 dp on the dark background (Expo's recommended range is roughly 150–200 dp). Visual only.
 - **TA-6:** The launcher icon mark spans ~62 % of the icon width; adaptive foreground ~46 %; splash mark ~86 % of its image. Visual only, tuned to match the previous web icon.
+
+---
+
+## Story_004 — See the familiar film-grain look
+
+- **Status:** implementation complete; device checks M-17 … M-19 pending (visible in Expo Go).
+- **Date:** 2026-12-01
+- **ADRs followed:** ADR005 (film grain as a tiled image overlay)
+
+### What changed and why
+
+| Area | Change | Reason |
+| --- | --- | --- |
+| Grain texture | `assets/grain.png` (160 px), `grain@2x.png` (320 px), `grain@3x.png` (480 px): greyscale noise with independent pixels, so the tile repeats without visible seams | Recreates the website's 160 px SVG noise tile (DEC-008). Density variants keep the grain as fine as on the web; Android picks the matching one (the S24 uses @3x). Greyscale keeps the files small (26 / 103 / 231 KB). |
+| `GrainOverlay` component | Full-screen `Image` with `resizeMode="repeat"`, `opacity: 0.07` (same as the website), `pointerEvents: 'none'`, hidden from screen readers | AC1–AC3: visible texture, taps pass through, text stays readable; decorative only, so not announced by TalkBack. |
+| Root layout | `GrainOverlay` rendered once above all screens | One overlay for the whole app (ADR005). Sheets, dialogs and menus open in their own window and stay uncovered, as on the website. |
+
+The website's CSS grain in `app/+html.tsx` still exists until the website is removed in Story_009.
+
+### Changed files
+
+**Screens**
+- `app/_layout.tsx`
+
+**Components**
+- `src/components/GrainOverlay.tsx` (new)
+
+**Assets** (new)
+- `assets/grain.png`, `assets/grain@2x.png`, `assets/grain@3x.png`
+
+**Tests**
+- `src/components/GrainOverlay.test.tsx` (new, 4 tests)
+
+### Traceability
+
+| Acceptance criterion | Covered by |
+| --- | --- |
+| AC1 subtle grain visible on every screen | Overlay in the root layout, tiled full-screen (`GrainOverlay.test.tsx`); device check M-17 |
+| AC2 every tap reaches the element underneath | `pointerEvents: 'none'` (`GrainOverlay.test.tsx`); device check M-18 |
+| AC3 text as readable as without grain | Opacity 0.07, same as the website (`GrainOverlay.test.tsx` caps it at 0.08); device check M-19 |
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | Pass — 6 suites, 28 tests |
+| `npx expo export --platform android` | Pass — 1297 modules; `grain.png` bundled with 3 density variations |
+
+### Manual verification (Samsung Galaxy S24, Expo Go)
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-17 | Open Groups, Profile, a group page and the login screen | A faint grain over the dark background on each, similar to the website |
+| M-18 | On the Groups tab, tap a group row, the "+" button and both tabs; in a group, tap ⋮ and the back arrow | Every tap works as before |
+| M-19 | Read the headings, member names and small muted text | Readable, no noticeable dimming |
+
+### Technical assumptions
+
+- **TA-7:** Texture made with Pillow's Gaussian noise (σ 64 around mid-grey) rather than the SVG `feTurbulence` filter; at 7 % opacity the two look alike. Visual only.
