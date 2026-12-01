@@ -169,3 +169,69 @@ In Expo Go, "fully close" means swiping Expo Go away. Reopening the project from
 
 - Clearing cached data when the session is rejected or on logout follows in Story_007 / Story_008 (no cache exists yet).
 - M-12 needs real elapsed time; it can be re-checked later and recorded by the testing step.
+
+---
+
+## Story_003 — Recognise Movie Night on the phone
+
+- **Status:** implementation complete; launcher/splash checks M-14 … M-16 wait for the first APK (Story_010), because Expo Go always shows its own name and icon.
+- **Date:** 2026-12-01
+- **ADRs followed:** ADR004 (app identity)
+
+### What changed and why
+
+| Area | Change | Reason |
+| --- | --- | --- |
+| App identity (`app.json`) | `slug: movie-night`, `scheme: movienight`, `android.package: be.ucll.movienight` (name "Movie Night" and dark interface style were already set) | ADR004; BR-APP-002. The scheme prepares future OAuth and email-verification links (C-5). |
+| Launcher icon | `assets/icon.png` (1024 × 1024): the serif "M." with yellow dot on `#0B0B0C` | Replaces the web icon reference. |
+| Adaptive icon | `assets/adaptive-icon.png`: the "M." on a **transparent** layer, background colour `#0B0B0C` | Previously the full dark icon sat on a **white** background layer, which Android shows as a dark square inside a white shape. The mark spans 43 % of the width; its farthest corner is ~265 px from the centre, inside Android's ~338 px safe-zone circle, so round and squircle masks don't cut it (measured when generated). |
+| Splash screen | `expo-splash-screen` config plugin: `assets/splash-icon.png` (mark only), `imageWidth: 180`, background `#0B0B0C` | AC3: dark Movie Night splash instead of a white screen. |
+| Dependency | `expo-splash-screen ~58.0.15` (via `npx expo install`) | ADR004 |
+
+The `web` section (favicon in `public/icons/`) is left untouched; the website is removed in Story_009.
+
+### Changed files
+
+**Configuration**
+- `app.json`
+- `package.json`, `package-lock.json` (`expo-splash-screen`)
+
+**Assets** (new)
+- `assets/icon.png`
+- `assets/adaptive-icon.png`
+- `assets/splash-icon.png`
+
+**Tests**
+- `__tests__/config/appIdentity.test.ts` (new, 5 tests)
+
+### Traceability
+
+| Acceptance criterion | Covered by |
+| --- | --- |
+| AC1 listed as "Movie Night" with its icon | Generated native project: `app_name` = "Movie Night", launcher mipmaps present; `appIdentity.test.ts`; device check M-14 (APK) |
+| AC2 "M." fully visible under round/squircle masks | Safe-zone measurement at generation (round-mask preview checked); device check M-15 (APK) |
+| AC3 dark splash instead of white | Generated `splashscreen_background` = `#0B0B0C`; `appIdentity.test.ts`; device check M-16 (APK) |
+| AC4 "Movie Night" in Settings → Apps | Generated `app_name`; device check M-14 (APK) |
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `npx expo config --type public` | Pass — config resolves with all plugins |
+| `npx expo prebuild --platform android --no-install` (temporary, `android/` deleted afterwards, `package.json` unchanged) | `app_name` "Movie Night"; `applicationId`/`namespace` `be.ucll.movienight`; `movienight://` intent filter; launcher mipmaps for all densities and `mipmap-anydpi-v26` adaptive icon; `iconBackground` and `splashscreen_background` `#0B0B0C` |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | Pass — 5 suites, 24 tests |
+| `npx expo export --platform android` | Pass — 1295 modules |
+
+### Manual verification (installed APK, after Story_010)
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-14 | Look at the home screen, app drawer and Settings → Apps | "Movie Night" with the "M." icon |
+| M-15 | Use a launcher / icon shape with round icons | The whole "M." and dot are visible |
+| M-16 | Cold-start the app | Dark splash with the "M." mark, no white flash |
+
+### Technical assumptions
+
+- **TA-5:** Splash image width 180 dp on the dark background (Expo's recommended range is roughly 150–200 dp). Visual only.
+- **TA-6:** The launcher icon mark spans ~62 % of the icon width; adaptive foreground ~46 %; splash mark ~86 % of its image. Visual only, tuned to match the previous web icon.
