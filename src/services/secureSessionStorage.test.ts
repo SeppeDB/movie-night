@@ -87,6 +87,20 @@ describe('secureSessionStorage (Story_002, ADR002)', () => {
     expect(await secureSessionStorage.getItem(KEY)).toBeNull();
   });
 
+  it('reads as not stored when secure storage fails (code review R-06)', async () => {
+    const SecureStore = jest.requireMock('expo-secure-store');
+    SecureStore.getItemAsync.mockRejectedValueOnce(new Error('Keystore unavailable'));
+
+    expect(await secureSessionStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('reads as not stored when the stored value is corrupted (code review R-06)', async () => {
+    mockStore.set(`${KEY}.count`, '1');
+    mockStore.set(`${KEY}.0`, '%E0%A4%A');
+
+    expect(await secureSessionStorage.getItem(KEY)).toBeNull();
+  });
+
   it('produces one empty chunk for an empty value', () => {
     expect(splitIntoChunks('')).toEqual(['']);
   });

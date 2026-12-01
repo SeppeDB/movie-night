@@ -34,6 +34,13 @@ import { colors, layout, spacing } from '../../../src/theme';
 type Sheet = 'none' | 'invite' | 'rename' | 'member';
 type Confirm = 'none' | 'leave' | 'delete' | 'transfer' | 'remove';
 
+/**
+ * Group page: members with the owner's crown, the ⋮ menu (invite, rename, leave, delete),
+ * member management sheets, confirmation dialogs and toasts.
+ *
+ * Content and toasts keep clear of Android's navigation bar using the bottom safe-area
+ * inset, because this screen has no tab bar (Story_001, AC5).
+ */
 export default function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const currentUserId = useAuthStore((state) => state.user?.id);

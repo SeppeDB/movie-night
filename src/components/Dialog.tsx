@@ -15,6 +15,12 @@ interface DialogProps {
   onCancel: () => void;
 }
 
+/**
+ * Confirmation dialog over a dimmed backdrop, with a confirm button above Cancel.
+ *
+ * Draws edge-to-edge on Android so the backdrop also covers the status and navigation
+ * bars (Story_001, AC5).
+ */
 export function Dialog({
   visible,
   title,

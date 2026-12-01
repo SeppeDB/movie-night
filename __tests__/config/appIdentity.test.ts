@@ -36,7 +36,7 @@ describe('App identity (Story_003, ADR004)', () => {
     expect(size.width).toBeGreaterThanOrEqual(1024);
   });
 
-  it('uses a transparent adaptive icon foreground on the dark background colour', () => {
+  it('uses an adaptive icon foreground with an alpha channel on the dark background colour', () => {
     expect(existsSync(assetPath(expo.android.adaptiveIcon.foregroundImage))).toBe(true);
     expect(expo.android.adaptiveIcon.backgroundColor).toBe('#0B0B0C');
 

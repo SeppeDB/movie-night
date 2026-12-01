@@ -78,24 +78,34 @@ export const secureSessionStorage = {
   /**
    * Reads and joins a stored value.
    *
-   * @returns The value, or `null` when nothing is stored or a chunk is missing
-   *   (a partly written value is treated as no value, so the user simply logs in again).
+   * @returns The value, or `null` when nothing is stored, a chunk is missing, or the
+   *   value cannot be read or decoded (Keystore error, corrupted data; code review R-06).
+   *   In all these cases the user is treated as logged out and simply logs in again,
+   *   instead of the app hanging at start.
    */
   async getItem(key: string): Promise<string | null> {
-    const count = await readChunkCount(key);
-    if (count === 0) return null;
+    try {
+      const count = await readChunkCount(key);
+      if (count === 0) return null;
 
-    const chunks: string[] = [];
-    for (let index = 0; index < count; index += 1) {
-      const chunk = await SecureStore.getItemAsync(chunkKey(key, index));
-      if (chunk === null) return null;
-      chunks.push(chunk);
+      const chunks: string[] = [];
+      for (let index = 0; index < count; index += 1) {
+        const chunk = await SecureStore.getItemAsync(chunkKey(key, index));
+        if (chunk === null) return null;
+        chunks.push(chunk);
+      }
+      return decodeURIComponent(chunks.join(''));
+    } catch {
+      return null;
     }
-    return decodeURIComponent(chunks.join(''));
   },
 
   /**
    * Stores a value as chunks, then removes chunks left over from a previous, longer value.
+   *
+   * Writing is not atomic (code review R-07): if the app is killed halfway, old and new
+   * chunks can be mixed. Reading such a value fails to decode or yields an invalid
+   * session, which Supabase discards, so the worst case is that the user logs in again.
    */
   async setItem(key: string, value: string): Promise<void> {
     const previousCount = await readChunkCount(key);

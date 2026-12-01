@@ -295,3 +295,61 @@ The website's CSS grain in `app/+html.tsx` still exists until the website is rem
 ### Technical assumptions
 
 - **TA-7:** Texture made with Pillow's Gaussian noise (σ 64 around mid-grey) rather than the SVG `feTurbulence` filter; at 7 % opacity the two look alike. Visual only.
+
+---
+
+## Rework after code review (Story_001 – Story_004)
+
+- **Date:** 2026-12-01
+- **Source:** `code-review.md` (combined review of Story_001–004): overall *rework-required* because of blocking finding R-05.
+
+| Finding | Story | Severity | Resolution |
+| --- | --- | --- | --- |
+| R-05 | 002 | Blocking | **Fixed.** `getCurrentUser()` no longer trusts the stored session alone: when one exists, `confirmSessionWithServer()` calls `supabase.auth.getUser()`. Accepted → keep; server not reachable (`isAuthRetryableFetchError`, i.e. offline) → keep the stored login so offline start keeps working; rejected → `signOut({ scope: 'local' })`, which emits a logout event and returns the app to the login screen. The same check runs whenever the app returns to the foreground (`watchAppStateForTokenRefresh` → `revalidateStoredLogin`, which swallows unexpected errors because it runs in the background). AC4 is now met at app start and on return, without waiting for the access token to expire. |
+| R-06 | 002 | Non-blocking | **Fixed.** `secureSessionStorage.getItem` returns `null` when reading or decoding fails (Keystore error, corrupted value); `useAuthStore.init` catches a failed restore and still finishes starting up, logged out. |
+| R-07 | 002 | Non-blocking | **Documented** in the JSDoc of `setItem`: writes are not atomic; a value mixed by a crash mid-write is discarded, worst case the user logs in again. |
+| R-08 | 002 | Non-blocking | **Addressed:** Story_002 was set back to *Doing* for the rework; device evidence M-11 … M-13 remains pending and is tracked for the testing step. |
+| R-01 | 001 | Non-blocking | **Fixed.** JSDoc with Story_001 reference added to `Dialog`, `LoginScreen`, `GroupScreen`. |
+| R-02 | 001 | Non-blocking | **Fixed.** Removed the overridden `paddingVertical` from the login container style. |
+| R-11 | 004 | Non-blocking | **Fixed.** JSDoc on `RootLayout` (Story_002, Story_004, ADR005). |
+| R-09 | 003 | Non-blocking | **Fixed** by renaming the test to what it checks ("foreground with an alpha channel"); real transparency is verified by the safe-zone measurement at generation. |
+| R-04 | 001 | Non-blocking | **Deferred to Story_009** (removing the web settings is that story's scope). |
+| R-03 | 001 | Non-blocking | **Accepted, not changed:** the non-owner menu remains covered by device check M-5. |
+| R-10 | 003 | Non-blocking | **Accepted, not changed:** fonts are not gated behind the splash; a short font swap on first start is acceptable for now. |
+| R-12 | 004 | Non-blocking | **Accepted, not changed:** overlay presence in the root layout is covered by device check M-17. |
+
+### Changed files
+
+**Services**
+- `src/services/authService.ts` (R-05)
+- `src/services/secureSessionStorage.ts` (R-06, R-07)
+
+**State**
+- `src/state/useAuthStore.ts` (R-06)
+
+**Screens / components**
+- `app/login.tsx` (R-01, R-02)
+- `app/(app)/group/[id].tsx` (R-01)
+- `app/_layout.tsx` (R-11)
+- `src/components/Dialog.tsx` (R-01)
+
+**Tests**
+- `src/services/authService.test.ts` (+8 tests: start with no / accepted / rejected / unreachable login, foreground re-check)
+- `src/services/secureSessionStorage.test.ts` (+2 tests: Keystore failure, corrupted value)
+- `src/state/useAuthStore.test.ts` (new, 2 tests: restore succeeds / fails)
+- `__tests__/config/appIdentity.test.ts` (R-09 rename)
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | Pass — 7 suites, 40 tests |
+| `npx expo export --platform android` | Pass — 1297 modules |
+
+### Updated device check
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-13 (updated) | While logged in on the phone, run in the Supabase SQL Editor: `delete from auth.sessions where user_id = (select id from auth.users where email = '<account>');`. Then send the app to the background and bring it back (or fully close and reopen it), with internet | The login screen appears right away (no waiting for the access token to expire) |
+| M-13b | Same, but with airplane mode on when bringing the app back | Still logged in (offline start is not treated as a rejected login) |

@@ -11,6 +11,13 @@ import { colors, fonts, spacing } from '../src/theme';
 
 type Mode = 'login' | 'signup';
 
+/**
+ * Login and sign-up screen; switches between both modes and validates that all fields
+ * are filled in before calling the auth store.
+ *
+ * Pads its content by the top and bottom safe-area insets so nothing sits under Android's
+ * status or navigation bar (Story_001, AC5).
+ */
 export default function LoginScreen() {
   const [mode, setMode] = useState<Mode>('login');
   const [name, setName] = useState('');
@@ -115,7 +122,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xl,
     backgroundColor: colors.background,
   },
   content: { width: '100%', maxWidth: 420, gap: spacing.xl + 8 },
