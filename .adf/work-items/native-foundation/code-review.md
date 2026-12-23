@@ -177,3 +177,38 @@ Reviewed on 2026-12-23 against the uncommitted working tree (`git diff` and the 
 **Recommendation: pass-with-notes** (0 blocking, 3 non-blocking)
 
 **Next action:** optionally handle R-22 and R-24 before committing; check the PWA installation after the deploy.
+
+---
+
+## Story_012 — Test the main flows in a browser with one command
+
+Reviewed on 2026-12-23 against the uncommitted working tree (`git diff HEAD` and the new files).
+
+**Files reviewed:** `cypress/e2e/auth.cy.ts`, `cypress/e2e/groups.cy.ts`, `cypress/e2e/profile.cy.ts`, `cypress/support/commands.ts`, `cypress/support/testData.ts`, `cypress/support/e2e.ts`, `cypress/tsconfig.json`, `cypress.config.mjs`, `cypress.env.example.json`, `package.json`, `package-lock.json`, `.gitignore`, `README.md`, `src/components/TabButton.tsx`, `src/components/primitives/Menu.tsx`, `app/(app)/(tabs)/_layout.tsx`, `app/(app)/group/[id].tsx`, the changed ADF documents; for context the four screens, `AppBar`, `PosterTitle`, `useToast`, `authService.ts`, `groupService.ts`, the SQL scripts, `.github/workflows/deploy.yml` and the installed `start-server-and-test` 3.0.13 and Cypress 13.17.0
+
+**Positive signals**
+- Cleanup is safe: it only opens rows whose text starts with `E2E `, always from a freshly loaded Groups tab, and waits for the list to load. The server only lets an owner delete a group, so a member can only leave. A failed delete stays on the group page and fails the run instead of being hidden.
+- Leftovers are handled before and after the group tests for both accounts; the profile test restores the name in `afterEach`, also when the test fails.
+- Login details: `cypress.env.json` is git-ignored and was never committed, the example file is empty, the password is typed with `log: false` in a masked field, and videos are off. Session names contain only `owner` / `member`.
+- Logging out ends all sessions of the owner account, but logins are not shared between spec files, so the other specs are not affected.
+- The change from ADR008 is justified and noted in the ADR: no new server package, and the tests now also cover the `/movie-night` path.
+- Deployment: the workflow does not run Cypress or the new scripts. The lock file only gains packages, is consistent with `package.json`, and Node 24 meets the engine requirement of the new package.
+- The app changes only add `testID`s; roles, labels and behaviour are the same.
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-25 | Non-blocking | `cypress/e2e/groups.cy.ts:23` | The selector `[data-testid^="group-"]` also matches `group-title` on the group page, which shows the same name. If the back button does nothing, the check still passes on the page title, so "shows it on the Groups tab" is not really tested. | First check that the group page is gone, e.g. `cy.getByTestId('group-title').should('not.exist')`, or that the path no longer contains `/group/`. |
+| R-26 | Non-blocking | `package.json:13-14` | A run can pass on an old build. If `npm run e2e:web` is still open in another terminal (the README suggests this for watching), port 4173 already answers, so Cypress starts before the new build is ready. `start-server-and-test` stops watching its own server from then on, so a failed build or the `--strictPort` error no longer fails the run. | Build before starting the server: `"e2e": "expo export --platform web && start-server-and-test …"`, with only `vite preview` as the server command. A failed build then stops the run, and an open preview serves the new `dist/`. |
+| R-27 | Non-blocking | `cypress/e2e/profile.cy.ts:13`, `:33`, `:47-49` | Race after an aborted run: `beforeEach` first restores the name, and its "Name saved" toast stays for 2.5 seconds. The test then saves again and can see the old toast, after which `cy.reload()` can cancel the request that is still running. The test then fails although the app works. | Let `saveName` wait until the toast is gone before clicking Save, or reopen the profile after restoring. |
+| R-28 | Non-blocking | `cypress/e2e/profile.cy.ts:32` | `replace(' E2E', '')` removes the first match anywhere in the name. An account called "Owner E2E" or "My E2E owner" is permanently renamed to "Owner" or "My owner", which breaks AC3. The current account is not affected (M-24). | Use a more distinctive suffix and only remove it at the end of the name. |
+| R-29 | Non-blocking | `cypress/support/commands.ts:43`, `cypress/e2e/profile.cy.ts:11` | `type()` treats text between curly braces as a special key. With a password such as `ab{c1}d` the login fails, and the Cypress error prints the part between the braces in the terminal and the screenshot, despite `log: false`. A display name with braces can't be restored either. | Add `parseSpecialCharSequences: false` to both calls. |
+| R-30 | Non-blocking | `README.md:118`, `src/services/authService.ts:7-8` | The README does not say what the test accounts need. The limit of 36 characters (TA-12) is only in the development summary. An account made in the Supabase dashboard has no name, so the app shows its email address; the profile test then saves that address as the name other members see, instead of the original one. | Add one sentence: create the accounts through the app's sign-up screen, with a name of at most 36 characters. |
+| R-31 | Non-blocking | `.adf/architecture/architecture.md:106`, `.adf/architecture/C4-2-containers.drawio` | Not updated with the rest: the first still names `cypress.config.js`, the diagram still says the tests run against the web dev server. | Update both texts. |
+
+**AC coverage:** AC1 from the scripts and M-24 (R-26 is about a second server being open); AC2 from the `before` / `after` hooks and M-24; AC3 from `afterEach` and M-24, except for names that contain ` E2E` (R-28); AC4 from `.gitignore`, the empty example file and the Git history of `cypress.env.json`; AC5 from `groups.cy.ts` and `profile.cy.ts`. All happy and negative scenarios of the story have a test. Story_013 can reuse the commands and the cleanup.
+
+**Checks run in this review:** `npx tsc --noEmit` pass; `npx tsc --noEmit -p cypress` pass; `npx jest` pass (16 suites, 69 tests); `npm ls --all --package-lock-only` without errors. Not run, because it logs in to the real database: `npm run e2e`. Its results, the broken-on-purpose check and M-24 are taken from the development summary. R-25 to R-29 come from reading the code, not from a run. `cypress.env.json` and `.env` were not opened.
+
+**Recommendation: pass-with-notes** (0 blocking, 7 non-blocking)
+
+**Next action:** preferably fix R-25 and R-26 before committing, because they can hide a broken app; R-27 to R-29 are small fixes in the same files. Then run `npm run e2e` once more.

@@ -212,10 +212,10 @@ export default function GroupScreen() {
   const dialog = confirm !== 'none' ? dialogs[confirm] : null;
 
   const menuItems = [
-    { label: 'Invite friends', onPress: openInvite },
-    ...(isOwner ? [{ label: 'Rename group', onPress: openRename }] : []),
-    { label: 'Leave group', variant: 'danger' as const, onPress: () => setConfirm('leave') },
-    ...(isOwner ? [{ label: 'Delete group', variant: 'danger' as const, onPress: () => setConfirm('delete') }] : []),
+    { label: 'Invite friends', onPress: openInvite, testID: 'menu-invite' },
+    ...(isOwner ? [{ label: 'Rename group', onPress: openRename, testID: 'menu-rename' }] : []),
+    { label: 'Leave group', variant: 'danger' as const, onPress: () => setConfirm('leave'), testID: 'menu-leave' },
+    ...(isOwner ? [{ label: 'Delete group', variant: 'danger' as const, onPress: () => setConfirm('delete'), testID: 'menu-delete' }] : []),
   ];
 
   return (

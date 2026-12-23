@@ -541,3 +541,89 @@ Source: `test-results.md`, 0 blocking and 4 low-severity defects.
 | ID | Step | Expected |
 | --- | --- | --- |
 | M-23 | On the phone: log in with the confirm key of the keyboard; open the "+" sheet and close it | You are logged in; the sheet slides away without changing — **Passed** (reported by the developer, 2026-12-23) |
+
+## Story_012 — Test the main flows in a browser with one command
+
+- **Status:** implementation complete; all tests pass against an imitated Supabase and, with the two test accounts, against the real one (M-24, reported by the developer, 2026-12-23).
+- **Date:** 2026-12-23
+- **ADRs followed:** ADR008 §6, with one change (see below)
+
+### What changed and why
+
+| Area | Change | Reason |
+| --- | --- | --- |
+| Command | `npm run e2e` builds the web app, serves it, runs Cypress and stops the server | One command (AC1) |
+| Tests | `auth`, `groups` and `profile` specs replace the outdated `login.cy.ts` | NFR-TEST-001 |
+| Login details | Read from the git-ignored `cypress.env.json`; `cypress.env.example.json` shows the keys; a clear message when they are missing | No passwords in the repository (AC4) |
+| Test data | Groups start with `E2E ` and are removed before and after the group tests; the profile test logs in fresh and restores the name, also after a failure or an aborted run | AC2, AC3 |
+| App | `testID`s on the tabs and the group menu items | The tests need fixed names to find them |
+
+### Deviation from ADR008
+
+The ADR chose the dev server. It gave server errors and ran out of memory after about two minutes, because it renders every page again for each visit. The tests now use the built web app, served with the already installed Vite. This is also closer to the deployed website, including its `/movie-night` path (risk R-12). ADR008 has a note about it.
+
+### Changed files
+
+**Tests**
+- `cypress/e2e/auth.cy.ts`, `cypress/e2e/groups.cy.ts`, `cypress/e2e/profile.cy.ts` (new); `cypress/e2e/login.cy.ts` (removed)
+- `cypress/support/commands.ts`, `cypress/support/testData.ts` (new), `cypress/support/e2e.ts`, `cypress/tsconfig.json`
+
+**Configuration**
+- `cypress.config.mjs` (replaces `cypress.config.js`), `cypress.env.example.json` (new), `.gitignore`, `package.json`, `package-lock.json`
+
+**App**
+- `src/components/TabButton.tsx`, `src/components/primitives/Menu.tsx`, `app/(app)/(tabs)/_layout.tsx`, `app/(app)/group/[id].tsx`
+
+**Documentation**
+- `README.md`, `.adf/project-context.md`, `.adf/architecture/architecture.md`, `.adf/architecture/ADR008-universal-app-web-and-cypress-e2e.md`
+
+### Traceability
+
+| Acceptance criterion | Covered by |
+| --- | --- |
+| 1 — One command, all tests pass | `npm run e2e` with an imitated Supabase; M-24 with the real project |
+| 2 — No `E2E ` groups left, leftovers removed | Run started with a leftover group that both accounts were in: gone afterwards |
+| 3 — Original name restored | Run started with a leftover test name: restored afterwards |
+| 4 — No passwords in the repository | `cypress.env.json` is git-ignored; the example file has empty values |
+| 5 — Both tabs covered | `groups.cy.ts`, `profile.cy.ts` |
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` and `npx tsc --noEmit -p cypress` | Pass |
+| `npm test` | Pass — 16 suites, 69 tests |
+| `npm run e2e` with an imitated Supabase, twice in a row | Pass — 3 specs, 8 tests, about 45 seconds; the server stops afterwards |
+| Broken on purpose (log out does nothing) | The run fails on the logout test |
+| Empty login details | The run fails with an explanation |
+
+### Manual verification
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-24 | Fill in `cypress.env.json` with two new test accounts and run `npm run e2e` | All 8 tests pass; the accounts have no `E2E ` groups left and the owner account still has its own name — **Passed** (reported by the developer, 2026-12-23) |
+
+### Technical assumptions
+
+- **TA-11:** `start-server-and-test` 3 is used, because version 2 can't stop the server on Windows 11 (`wmic` was removed). npm warns that Node 23 isn't supported by it and other packages; it works, and the README asks for Node 24.
+- **TA-12:** the display name of the owner test account is at most 34 characters, so that ` [E2E]` fits after it.
+
+### Story_012 — Review resolutions
+
+Source: `code-review.md` → Story_012: *pass-with-notes*, 0 blocking, 7 non-blocking.
+
+| Finding | Resolution |
+| --- | --- |
+| R-25 the Groups tab check also passed on the group page | **Fixed:** the test first checks that the group page is gone. Proved by breaking the back button on purpose: the test now fails. |
+| R-26 the tests could run on an old build | **Fixed:** `npm run e2e` finishes the build before it starts the server. With another server still open it stops with "Port 4173 is already in use". |
+| R-27 an earlier "Name saved" message could count for the next save | **Fixed:** the test waits until the message is gone. |
+| R-28 " E2E" in an account's own name was removed | **Fixed:** the suffix is now ` [E2E]` and is only removed at the end of the name. |
+| R-29 `{}` in a password | **Fixed:** typed as normal text. |
+| R-30 README on test accounts | **Fixed.** |
+| R-31 outdated architecture texts | **Fixed** in `architecture.md` and `C4-2-containers.drawio`. |
+
+Verification after resolutions, with an imitated Supabase: all 8 tests pass, starting with a leftover group and name, an account called "Owner E2E" and a password with `{}`. `npx tsc --noEmit` (app and Cypress) and `npm test` (16 suites, 69 tests) pass. The run with the real test accounts passed as well (M-25).
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-25 | Run `npm run e2e` again after the review fixes | All 8 tests pass — **Passed** (reported by the developer, 2026-12-23) |

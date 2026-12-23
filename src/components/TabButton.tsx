@@ -11,15 +11,17 @@ type TabButtonProps = TabTriggerSlotProps & {
   icon: IconName;
   activeIcon: IconName;
   label: string;
+  testID?: string;
 };
 
-export function TabButton({ icon, activeIcon, label, isFocused = false, onPress }: TabButtonProps) {
+export function TabButton({ icon, activeIcon, label, isFocused = false, onPress, testID }: TabButtonProps) {
   const color = isFocused ? colors.primary : colors.textMuted;
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="tab"
+      testID={testID}
       accessibilityState={{ selected: isFocused }}
       style={({ pressed }) => [styles.base, pressed && styles.pressed]}
     >

@@ -10,6 +10,9 @@
     "build-storybook": "storybook build",
     "cypress:open": "cypress open",
     "cypress:run": "cypress run",
+    "e2e": "expo export --platform web && start-server-and-test e2e:serve http://localhost:4173/movie-night/ cypress:run",
+    "e2e:web": "expo export --platform web && npm run e2e:serve",
+    "e2e:serve": "vite preview --outDir dist --base /movie-night/ --port 4173 --strictPort",
     "test": "jest"
   },
   "dependencies": {
@@ -48,6 +51,7 @@
     "jest": "~30.5.2",
     "jest-expo": "~58.0.16",
     "react-test-renderer": "19.3.0",
+    "start-server-and-test": "^3.0.13",
     "storybook": "^10.5.10",
     "typescript": "~6.0.3",
     "vite": "^5.4.11"

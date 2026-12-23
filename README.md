@@ -108,6 +108,17 @@ Movie Night fills the gap between these: a small, focused tool for the **decisio
    npx expo start --web
    ```
 
+### Tests
+
+| Command | What it does |
+|---|---|
+| `npm test` | Unit and component tests (Jest) |
+| `npm run e2e` | Builds the web version and clicks through it in a browser (Cypress) |
+
+The browser tests need two accounts that are only used for testing. Create them in the app itself, with a name of at most 34 characters. Copy `cypress.env.example.json` to `cypress.env.json` and fill in their email addresses and passwords. Git ignores that file.
+
+To watch the tests, run `npm run e2e:web` in one terminal and `npm run cypress:open` in another.
+
 ### Deployment
 
 Every push to `main` builds the web version (`npx expo export --platform web`) and publishes it to GitHub Pages. See [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).
@@ -129,6 +140,7 @@ src/
   services/           Supabase calls (auth, groups)
   state/              Zustand store for the logged-in user
   theme.ts            Colours, fonts and spacing
+cypress/              Browser tests (end-to-end)
 public/
   manifest.json       PWA manifest
   sw.js               Service worker (offline caching)

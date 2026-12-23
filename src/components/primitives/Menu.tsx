@@ -7,6 +7,7 @@ interface MenuItem {
   label: string;
   onPress: () => void;
   variant?: 'default' | 'danger';
+  testID?: string;
 }
 
 interface MenuProps {
@@ -44,6 +45,7 @@ export function Menu({ items, visible, onClose }: MenuProps) {
                 item.onPress();
               }}
               accessibilityRole="menuitem"
+              testID={item.testID}
               style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
             >
               <Text size="md" weight="medium" color={item.variant === 'danger' ? colors.danger : colors.text}>

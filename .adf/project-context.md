@@ -118,7 +118,7 @@ supabase/                SQL scripts, run in order in the Supabase SQL Editor (0
 ### Testing
 
 - **Jest** (`jest-expo` preset) with **React Native Testing Library 14** (`await render(...)`); run with `npm test`. Tests live next to the code (`*.test.ts(x)`); screen tests in `__tests__/screens/` because every file in `app/` becomes a route.
-- **Cypress 13** end-to-end in the browser (course requirement, confirmed with the teacher): currently one outdated spec `cypress/e2e/login.cy.ts` with placeholder credentials; `baseUrl` `http://localhost:8081`.
+- **Cypress 13** end-to-end in the browser (course requirement, confirmed with the teacher): `npm run e2e` builds the web app, serves it with `vite preview` on `http://localhost:4173/movie-night/` and runs `cypress/e2e/*.cy.ts`. Uses two test accounts from the git-ignored `cypress.env.json`; groups made by tests start with `E2E `.
 - Storybook 10 (Vite) with stories for the primitives.
 - Manual testing on a Samsung Galaxy S24 (Expo Go or a release APK), an Android emulator (`x86_64`) and in browser device emulation at 360 / 384 / 412 px widths.
 

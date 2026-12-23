@@ -7,7 +7,7 @@
 | 3 | Story_003 | Recognise Movie Night on the phone | E1 — Movie Night on the phone | Done |
 | 4 | Story_004 | See the familiar film-grain look | E1 — Movie Night on the phone | Done |
 | 5 | Story_011 | Log in and stay logged in in the browser | E6 — Movie Night in the browser | Done |
-| 6 | Story_012 | Test the main flows in a browser with one command | E6 — Movie Night in the browser | ToDo |
+| 6 | Story_012 | Test the main flows in a browser with one command | E6 — Movie Night in the browser | Done |
 | 7 | Story_006 | Know when I'm offline | E3 — Use the app offline | ToDo |
 | 8 | Story_007 | Read my groups while offline | E3 — Use the app offline | ToDo |
 | 9 | Story_008 | Log out of the app | E2 — Stay signed in | ToDo |

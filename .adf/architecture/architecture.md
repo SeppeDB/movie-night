@@ -21,7 +21,7 @@ Movie Night app (Expo / React Native, same code on both)
 Database (voting starts) → Expo Push Service → FCM → members' phones  (ADR011)
 Developer → EAS Build → APK → GitHub Release → Evaluator          (ADR004)
 Developer → push main → GitHub Actions → GitHub Pages (PWA)       (ADR008)
-Developer → npm run e2e → Cypress → web dev server → Supabase     (ADR008)
+Developer → npm run e2e → Cypress → built web app → Supabase     (ADR008)
 ```
 
 Diagrams (draw.io, C4):
@@ -103,7 +103,7 @@ Rules:
 | `app/(app)/group/[id].tsx` | Share via `Share.share` with text-only message | ADR007 |
 | `app/+html.tsx` | Kept; CSS grain removed (only `GrainOverlay`) | ADR005, ADR008 |
 | `public/sw.js`, `public/manifest.json`, `public/icons/`, `.github/workflows/deploy.yml` | Kept (web/PWA delivery) | ADR008 |
-| `cypress/`, `cypress.config.js`, `cypress.env.example.json` (new), `package.json` scripts (`e2e`), `.gitignore` (`cypress.env.json`) | E2E setup reworked: login command, data cleanup, specs per feature area | ADR008 |
+| `cypress/`, `cypress.config.mjs`, `cypress.env.example.json` (new), `package.json` scripts (`e2e`), `.gitignore` (`cypress.env.json`) | E2E setup reworked: login command, data cleanup, specs per feature area | ADR008 |
 | Screens and components | Stable `testID`s for elements used by E2E tests | ADR008 |
 | `.github/workflows/ci.yml` (new) | Type check + Jest on push / PR (next to the deploy workflow; no Cypress) | ADR006, ADR008 |
 | `assets/` (new) | App icon, adaptive icon foreground, splash image, grain texture | ADR004, ADR005 |
@@ -146,7 +146,7 @@ Rules:
 | Android share sheet / Web Share API | App → device / browser | Text message only; no Web Share → show code |
 | EAS Build → GitHub Releases | Developer → evaluator | APK distribution |
 | GitHub Actions → GitHub Pages | Developer → users | Web/PWA hosting on push to `main` |
-| Cypress → web dev server | Developer machine | E2E tests against `localhost:8081` and the real Supabase project |
+| Cypress → built web app | Developer machine | E2E tests against `localhost:4173/movie-night` (`vite preview`) and the real Supabase project |
 
 ## 5. Constraints
 
@@ -203,7 +203,7 @@ Rules:
 | R-9 | Web login token in `localStorage` can be read by injected scripts (XSS), and by scripts of any other GitHub Pages project on `seppedb.github.io`, because browsers share storage per domain | No third-party scripts, no `dangerouslySetInnerHTML` with user data, React escaping; no untrusted scripts on the account's other Pages sites; accepted (NFR-SEC-003). |
 | R-10 | E2E against the real Supabase project can be flaky (network, auth rate limits) and leave test data behind | Two dedicated accounts, `cy.session` to limit logins, `E2E ` name prefix with cleanup before each run. |
 | R-11 | New native features break the web build unnoticed | Platform-file rule (ADR008 §2); development and review check the web (C-7); Cypress run before each work item ends. |
-| R-12 | E2E runs against the dev server without the `/movie-night` base path, so base-path issues on Pages are not tested | Manual smoke test of the deployed site after merging to `main`. |
+| R-12 | ~~E2E runs without the `/movie-night` base path~~ Solved in Story_012: E2E uses the built app with the base path. GitHub Pages itself is not tested | Manual smoke test of the deployed site after merging to `main`. |
 | R-13 | Sending from the database with `pg_net` is not a documented Expo or Supabase recipe | Try it first in the notification story, with one real phone. Fallback: database webhook with an Edge Function (ADR011). |
 | R-14 | Notifications can't be tested in Expo Go or with Cypress | Android build or emulator with Google Play services, plus manual checks; the database side is testable separately. |
 | R-15 | A phone that logged out offline still gets notifications for a while | Removed as soon as the app opens online; the message only contains the group's name (ADR011). |

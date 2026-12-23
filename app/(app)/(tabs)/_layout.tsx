@@ -18,10 +18,10 @@ export default function TabsLayout() {
       <TabSlot style={styles.slot} />
       <TabList style={[styles.tabBar, { paddingBottom: insets.bottom }]}>
         <TabTrigger name="index" href="/" asChild>
-          <TabButton icon="people-outline" activeIcon="people" label="Groups" />
+          <TabButton icon="people-outline" activeIcon="people" label="Groups" testID="tab-groups" />
         </TabTrigger>
         <TabTrigger name="profile" href="/profile" asChild>
-          <TabButton icon="person-outline" activeIcon="person" label="Profile" />
+          <TabButton icon="person-outline" activeIcon="person" label="Profile" testID="tab-profile" />
         </TabTrigger>
       </TabList>
     </Tabs>
