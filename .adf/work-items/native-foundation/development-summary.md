@@ -254,6 +254,13 @@ The `web` section (favicon in `public/icons/`) is left untouched; the website is
 
 The website's CSS grain in `app/+html.tsx` still exists until the website is removed in Story_009.
 
+### Fix (2026-12-23) — overlay blocked all taps on Android
+
+- **Found:** installing the release APK on a phone; no button on the login screen responded (AC2 not met, the case M-18 checks for).
+- **Cause:** `pointerEvents: "none"` was set on the `Image`. React Native on Android only honours it on a `View`, so the overlay received every tap. The unit test only checked that the style was present.
+- **Change:** `GrainOverlay` wraps the `Image` in a full-screen `View` with `pointerEvents: "none"`; the test now requires it to be on a `View`.
+- **Verified:** `npm test` (56 tests) and `npx tsc --noEmit` pass. Release build on an Android emulator: "Log in" with empty fields shows the validation message, and "Create an account" opens the sign-up form. M-17 to M-19 on the phone are still pending.
+
 ### Changed files
 
 **Screens**

@@ -6,6 +6,8 @@
 - **Traceability:** CAP-003, NFR-USAB-002, DEC-008
 
 > **Amended (2026-12-01):** `app/+html.tsx` is not removed (ADR008). `GrainOverlay` also renders in the browser through React Native Web, so the old CSS grain in `+html.tsx` is removed to avoid a double grain. See ADR008 §4.
+>
+> **Corrected (2026-12-23):** `pointerEvents: "none"` goes on a full-screen `View` around the `Image`, not on the `Image` itself. Android only honours it on a `View`; on the `Image` the overlay swallowed every tap in the app.
 
 ## Context
 
