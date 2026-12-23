@@ -9,6 +9,7 @@ import { InputField } from '../../../src/components/primitives/InputField';
 import { Toast } from '../../../src/components/primitives/Toast';
 import { StyledButton } from '../../../src/components/StyledButton';
 import { AppBar } from '../../../src/components/AppBar';
+import { FilmSourceNotice } from '../../../src/components/FilmSourceNotice';
 import { PageContent } from '../../../src/components/PageContent';
 import { colors, spacing } from '../../../src/theme';
 
@@ -80,6 +81,11 @@ export default function ProfileScreen() {
         </Stack>
 
         <StyledButton label="Log out" variant="secondary" onPress={logout} testID="logout-button" />
+
+        <Stack gap="sm">
+          <Text size="sm" weight="medium" color={colors.textMuted}>about</Text>
+          <FilmSourceNotice />
+        </Stack>
       </PageContent>
 
       <Toast visible={toast !== ''} message={toast} variant="success" />

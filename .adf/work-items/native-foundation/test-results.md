@@ -4,6 +4,7 @@
 - **Date:** 2026-12-23
 - **Scope, first round:** Story_011 (uncommitted, after the review fixes), and Story_001, 002, 003, 004 and REF-001 (first test record). Tested on commit `21392d3` plus the uncommitted changes of Story_011.
 - **Scope, second round:** Story_012 (uncommitted, after the review fixes), the fixes of D-1, D-3 and D-4, and the open checks of the earlier stories. Tested on commit `9149078` plus the uncommitted changes of Story_012.
+- **Update, 2026-12-23:** retest of D-5 and the missing test of Story_012, together with Story_015 on commit `bed6f18`. See "Story_012 — Retest".
 - **Not in scope:** Stories 005–008, 010, 013, 014 and 029 (not built), Story_009 (superseded).
 
 ## Result
@@ -16,9 +17,9 @@
 | Story_004 | Pass | — |
 | REF-001 | Pass | — |
 | Story_011 | Pass | — |
-| Story_012 | Pass with open checks | AC2 and AC3 are met when the tests pass, but not always when a test fails (D-5) |
+| Story_012 | Pass | — (D-5 is fixed, see the retest) |
 
-No blocking defects. Open: D-5 (medium) and D-2 (low, deferred). D-1, D-3 and D-4 are fixed. This is test evidence, not a release approval.
+No blocking defects. Open: D-2 (low, deferred). D-1, D-3, D-4 and D-5 are fixed. This is test evidence, not a release approval.
 
 ## Kinds of evidence
 
@@ -139,6 +140,19 @@ Yes. Each run below had one or two deliberate mistakes in the app, which were re
 
 Reported by the developer, not repeated: logging out and the back button broken on purpose, and empty login details.
 
+### Story_012 — Retest (2026-12-23)
+
+The results above are from before the fix of D-5. The fix is described in `development-summary.md`, "Story_012 — Test resolutions".
+
+| Check | Result |
+| --- | --- |
+| AC2 — No `E2E ` group left, also after a failed test | **Pass.** Automated: joining was broken on purpose. The join test failed, the cleanup passed and no `E2E ` group was left |
+| AC3 — Original name restored, also after a failed test | **Pass.** Automated: the name was not saved for other members on purpose. The profile test failed, the cleanup passed and the name was "Owner E2E" again |
+| The name other members see is tested | **Pass.** Automated: the same run shows that the profile test now notices this mistake |
+| All browser tests with the unchanged app | **Pass.** Automated: 13 of 13, including the 3 of Story_015; a leftover group and name were cleaned up. Reported: M-26 with the real Supabase (10 of 10) |
+
+In the retest the mistakes were made in the imitated Supabase, not in the app.
+
 ## Defects
 
 D-1 to D-4 were found in the first round; D-5 comes from Story_012.
@@ -149,11 +163,11 @@ D-1 to D-4 were found in the first round; D-5 comes from Story_012.
 | D-2 | Low | 001; belongs with Story_006/007 | Without a connection to the server, Groups shows the technical text "TypeError: Failed to fetch". "Try again" works | Log in, make Supabase unreachable, refresh the Groups tab | Open, deferred to Story_006/007 |
 | D-3 | Low | No AC | Enter in the password field does not log in; only the button does | Fill in email and password in the browser and press Enter | **Fixed.** Automated: `login.test.tsx`, `InputField.test.tsx`. Reported: M-23 |
 | D-4 | Low (visual) | No AC | While the "+" sheet closes, its content changes to the "Join with a code" form. Seen in the page content and the code, not in the animation itself | Tap "+", start a group and watch the sheet close (`app/(app)/(tabs)/index.tsx`) | **Fixed.** Automated: `groups.test.tsx`. Reported: M-23 |
-| D-5 | Medium | 012 (AC2, AC3) | When the last test of a spec fails, the cleanup after it fails too. `E2E ` groups or the name with ` [E2E]` stay in the account until the next run, which does remove them. The cleanup seems to stop at once instead of waiting until the page has loaded; the exact cause is not known | Groups: let `joinGroup` in `groupService.ts` send `code.slice(1)`. Name: let `getCurrentUser` in `authService.ts` return another name. Run `npm run e2e` with an imitated Supabase and look at the groups and names afterwards. Groups happened in 2 of 2 runs, the name in 1 of 1 | Open |
+| D-5 | Medium | 012 (AC2, AC3) | When the last test of a spec fails, the cleanup after it fails too. `E2E ` groups or the name with ` [E2E]` stay in the account until the next run, which does remove them. The cleanup seems to stop at once instead of waiting until the page has loaded; the exact cause is not known | Groups: let `joinGroup` in `groupService.ts` send `code.slice(1)`. Name: let `getCurrentUser` in `authService.ts` return another name. Run `npm run e2e` with an imitated Supabase and look at the groups and names afterwards. Groups happened in 2 of 2 runs, the name in 1 of 1 | **Fixed.** The cause was Cypress, which doesn't wait for anything in a hook after a failed test; the cleanup is now the last test of each spec. Automated: see the retest. Reported: M-26 |
 
 ## Missing tests
 
-- **The name that other members see:** `updateName` saves the name in two places. The profile test only checks the one shown on the Profile tab. Opening a group after the change and checking the member name would cover the other.
+- **The name that other members see:** `updateName` saves the name in two places. The profile test only checks the one shown on the Profile tab. Opening a group after the change and checking the member name would cover the other. **Added** and retested (2026-12-23).
 
 ## What the tests do not prove
 
@@ -161,7 +175,7 @@ D-1 to D-4 were found in the first round; D-5 comes from Story_012.
 - **The login screen test** covers showing the form, switching to sign-up and empty fields. Logging in and a wrong password are covered by the browser tests of Story_012.
 - **Rejected login:** no automated test checks that the screens return to login. For logging out, the browser tests do.
 - **Group management** (rename, new code, make owner, remove, leave) has no automated test yet; Story_013 plans these. The browser tests only delete and leave groups as cleanup.
-- **The browser tests** ran here against an imitated Supabase. Only M-24 and M-25, reported by the developer, show that they pass with the real one.
+- **The browser tests** ran here against an imitated Supabase. Only M-24, M-25 and M-26, reported by the developer, show that they pass with the real one.
 - **The grain test** would not notice if the overlay disappeared from the root layout.
 
 ## Still to do
@@ -169,7 +183,7 @@ D-1 to D-4 were found in the first round; D-5 comes from Story_012.
 | Check | When |
 | --- | --- |
 | M-12: still logged in after a few days without opening the app | After a few days |
-| D-5: let the cleanup also work after a failed test | Preferably before Story_013, which reuses this cleanup |
+| D-5: let the cleanup also work after a failed test | Done (2026-12-23) |
 | D-2: a clear message without internet | Story_006/007 |
-| Profile test: also check the name in a group | Optional, for example with Story_013 |
+| Profile test: also check the name in a group | Done (2026-12-23) |
 | Open the installed web app once offline (not reported separately, no AC) | Optional |

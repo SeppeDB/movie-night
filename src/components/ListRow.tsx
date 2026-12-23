@@ -6,6 +6,7 @@ import { colors, spacing } from '../theme';
 interface ListRowProps {
   title: string;
   titleFont?: 'display' | 'body';
+  titleLines?: number;
   titleAccessory?: ReactNode;
   subtitle?: string;
   leading?: ReactNode;
@@ -16,18 +17,20 @@ interface ListRowProps {
 }
 
 /**
- * One row of a `List`: optional leading element (e.g. an avatar), a one-line title with an
+ * One row of a `List`: optional leading element (e.g. an avatar), a title with an
  * optional accessory next to it (e.g. the owner's crown), an optional subtitle, and optional
  * trailing content (e.g. a chevron) (REF-001, reusable component convention).
  *
  * The row is tappable only when `onPress` is given; otherwise it is plain content.
  *
  * @param titleFont `display` for serif titles such as group names, `body` for names in a list.
+ * @param titleLines Number of lines before a long title is cut off; 1 by default.
  * @param size `large` for roomy rows (group list), `regular` for compact rows (member list).
  */
 export function ListRow({
   title,
   titleFont = 'body',
+  titleLines = 1,
   titleAccessory,
   subtitle,
   leading,
@@ -53,7 +56,7 @@ export function ListRow({
             font={titleFont}
             size={titleFont === 'body' ? 'lg' : undefined}
             style={[styles.titleText, titleFont === 'display' && styles.displayTitle]}
-            numberOfLines={1}
+            numberOfLines={titleLines}
           >
             {title}
           </Text>

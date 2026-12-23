@@ -16,7 +16,7 @@
 2. **Login check:** the handler is wrapped in Supabase's `withSupabase({ auth: 'user' })`, with JWT verification left on. This helper also handles browser CORS. It needs asymmetric signing keys, which this project already uses (checked: ES256).
 3. **Token:** TMDB's API Read Access Token is stored as the Edge Function secret `TMDB_TOKEN`.
 4. **In the app:** `src/services/filmService.ts` calls the function. The search screen waits until typing pauses and needs at least 2 characters.
-5. **Missing data:** a missing year, poster or synopsis is allowed. A film without a poster gets a placeholder with its title.
+5. **Missing data:** a missing year, poster or synopsis is allowed. A film without a poster gets a placeholder; the title stands next to it.
 6. **Posters** load straight from `https://image.tmdb.org/t/p/<size>` with React Native's `Image`. The poster size is chosen from TMDB's `/configuration` list during development.
 7. **Naming the source (C-11):** a short "About" block on the Profile tab shows an approved TMDB logo and the required notice. The settings work item can move it to the settings screen. The README names TMDB too.
 
@@ -32,6 +32,8 @@
 ## Consequences
 
 - The developer creates a free TMDB account and token, sets `TMDB_TOKEN`, and deploys the function (Supabase dashboard or `npx supabase functions deploy search-films`).
-- Edge Functions run on Deno. `supabase/functions` is excluded from the app's `tsconfig.json` and from Jest.
+- Edge Functions run on Deno. `supabase/functions` is excluded from the app's `tsconfig.json`. Jest tests the function's own code with an imitated TMDB and login check.
 - TMDB is free for non-commercial use and has a limit of around 40 requests per second. A refusal is shown as "search unavailable" (AF-SUGGEST-004).
 - A phone that shows posters contacts TMDB's image server directly.
+
+**Changed during Story_015 (2026-12-23):** the placeholder shows a film icon instead of the title, which already stands next to it (Decision 5); the function is tested with Jest after all (Consequences).

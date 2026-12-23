@@ -9,6 +9,12 @@ describe('InputField', () => {
     expect(StyleSheet.flatten(screen.getByTestId('field').props.style).minHeight).toBeGreaterThanOrEqual(48);
   });
 
+  it('has its label for screen readers (Story_015, AC7)', async () => {
+    await render(<InputField label="Email" value="" onChangeText={() => {}} testID="field" />);
+
+    expect(screen.getByLabelText('Email')).toBe(screen.getByTestId('field'));
+  });
+
   it('reports Enter through onSubmit (D-3)', async () => {
     const onSubmit = jest.fn();
     await render(<InputField label="Email" value="" onChangeText={() => {}} onSubmit={onSubmit} testID="field" />);

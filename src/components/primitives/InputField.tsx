@@ -9,6 +9,7 @@ interface InputFieldProps {
   onChangeText: (text: string) => void;
   onSubmit?: () => void;
   placeholder?: string;
+  maxLength?: number;
   secureTextEntry?: boolean;
   error?: string;
   testID?: string;
@@ -18,6 +19,7 @@ interface InputFieldProps {
  * Labelled text field with an underline, focus colour and optional error message.
  *
  * The field is at least 48 dp high, so it is easy to tap (Story_001 AC5, test defect D-1).
+ * Screen readers read the label when the field gets focus (Story_015, AC7).
  *
  * @param onSubmit Called when the user presses Enter, or the confirm key of the phone's
  *   keyboard (test defect D-3).
@@ -28,6 +30,7 @@ export function InputField({
   onChangeText,
   onSubmit,
   placeholder,
+  maxLength,
   secureTextEntry = false,
   error,
   testID,
@@ -44,11 +47,13 @@ export function InputField({
         onChangeText={onChangeText}
         onSubmitEditing={onSubmit}
         placeholder={placeholder}
+        maxLength={maxLength}
         placeholderTextColor={colors.placeholder}
         secureTextEntry={secureTextEntry}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={[styles.input, focused && styles.inputFocused, error !== undefined && styles.inputError]}
+        accessibilityLabel={label}
         testID={testID}
         autoCapitalize="none"
       />

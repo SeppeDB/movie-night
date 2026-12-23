@@ -7,6 +7,12 @@ interface ScreenProps {
   scrollable?: boolean;
 }
 
+/**
+ * Page background with padding, scrollable by default.
+ *
+ * With the keyboard open, a tap on a button works right away instead of only closing the
+ * keyboard (Story_015, code review R-32).
+ */
 export function Screen({ children, padding = 'md', scrollable = true }: ScreenProps) {
   if (!scrollable) {
     return (
@@ -17,7 +23,12 @@ export function Screen({ children, padding = 'md', scrollable = true }: ScreenPr
   }
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, styles[padding]]}>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={[styles.content, styles[padding]]}
+      keyboardShouldPersistTaps="handled"
+      testID="screen-scroll"
+    >
       {children}
     </ScrollView>
   );

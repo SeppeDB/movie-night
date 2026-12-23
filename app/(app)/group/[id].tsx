@@ -242,6 +242,12 @@ export default function GroupScreen() {
           <>
             <PosterTitle lines={[group.name]} size="title" testID="group-title" />
 
+            <StyledButton
+              label="Find a film"
+              onPress={() => router.push({ pathname: '/group/[id]/suggest', params: { id } })}
+              testID="find-film-button"
+            />
+
             <Stack gap="sm">
               <Text size="sm" weight="medium" color={colors.textMuted}>
                 {memberCountLabel(group.memberCount)}

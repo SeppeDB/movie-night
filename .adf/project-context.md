@@ -39,12 +39,12 @@ Implemented today:
 - **Authentication:** email + password sign-up and login (Supabase Auth). Email confirmation is currently turned off. Display name is set at sign-up.
 - **Groups:** list your groups; create a group (gets a 6-character invite code); join a group with an invite code; view members.
 - **Group management:** each group has one owner (crown icon). The owner can rename the group, make a new invite code, transfer ownership, remove members and delete the group. Any member can invite friends (share sheet) and leave. When the owner leaves, ownership moves to the member who joined earliest; when the last member leaves, the group is deleted.
+- **Film search:** find a film by title from the group page, with poster and year from TMDB (Story_015). Adding it to a night is planned.
 - **Profile:** change display name, see email, log out.
 - **Web/PWA:** installable PWA (manifest, icons, service worker) on GitHub Pages; same features except native-only ones. See "Platform-specific code" below.
 
 Planned (see README roadmap and `TODO.md`):
 
-- Movie search via the TMDB API (through a Supabase Edge Function so the key stays secret).
 - Movie nights inside a group: suggest films → swipe-vote → ranked results → start a new night.
 - **Notifications (the chosen native feature, requirement 4; decided 2026-12-23):** group members get a notification on their phone when the group owner starts the voting, also when the app is closed. Depends on movie nights. Replaces joining by QR code as the native feature.
 - Settings screen for profile and app settings (requirement 6).
@@ -78,16 +78,18 @@ app/                     Expo Router screens
   (app)/_layout.tsx      Auth guard (redirect to /login) + Stack navigator
   (app)/(tabs)/          Bottom-tab screens: index.tsx (Groups), profile.tsx (Profile)
   (app)/group/[id].tsx   Group detail (members, ⋮ menu, sheets, dialogs)
+  (app)/group/[id]/suggest.tsx  Find a film
 src/
   components/            App components: AppBar, BottomSheet, Dialog, Fab, IconButton, SheetOption, StyledButton, TabButton
   components/primitives/ Starter design primitives (Text, Stack, Screen, InputField, Menu, Toast, Avatar, …) with Storybook stories
-  services/              Supabase access: api.ts (client), authService.ts, groupService.ts
+  services/              Supabase access: api.ts (client), authService.ts, groupService.ts, filmService.ts
   state/                 Zustand stores
-  types/                 Domain types (User, Group, GroupDetails, GroupMember)
+  types/                 Domain types (User, Group, GroupDetails, GroupMember, Film)
   theme.ts               Colours, fonts, spacing, radius, layout sizes
 public/                  PWA files (manifest.json, sw.js, web icons)
 assets/                  Native app icons, splash image, grain texture
 supabase/                SQL scripts, run in order in the Supabase SQL Editor (001_groups.sql, 002_group_management.sql)
+supabase/functions/      Edge Functions (Deno), deployed by the developer: search-films
 ```
 
 ### Data and security
@@ -96,6 +98,7 @@ supabase/                SQL scripts, run in order in the Supabase SQL Editor (0
 - Writes to groups and memberships go only through SQL functions: `create_group`, `join_group`, `leave_group`, `delete_group`, `rename_group`, `transfer_ownership`, `remove_member`, `new_invite_code`. Each checks the caller (`auth.uid()`) and ownership itself.
 - Profiles are created by a trigger on sign-up; display name updates write both auth metadata and `profiles`.
 - The Supabase publishable (anon) key is public by design (bundled in the web app); the service-role key must never be used client-side.
+- Film search goes through the Edge Function `search-films`, only for logged-in users. The TMDB token is the Supabase secret `TMDB_TOKEN` and must never be in the app, the web build or the repository.
 - Schema changes are new numbered SQL files in `supabase/`, applied manually by the developer.
 
 ### Configuration and build
@@ -117,7 +120,7 @@ supabase/                SQL scripts, run in order in the Supabase SQL Editor (0
 
 ### Testing
 
-- **Jest** (`jest-expo` preset) with **React Native Testing Library 14** (`await render(...)`); run with `npm test`. Tests live next to the code (`*.test.ts(x)`); screen tests in `__tests__/screens/` because every file in `app/` becomes a route.
+- **Jest** (`jest-expo` preset) with **React Native Testing Library 14** (`await render(...)`); run with `npm test`. Tests live next to the code (`*.test.ts(x)`); screen tests in `__tests__/screens/` because every file in `app/` becomes a route, tests of Edge Functions in `__tests__/functions/`.
 - **Cypress 13** end-to-end in the browser (course requirement, confirmed with the teacher): `npm run e2e` builds the web app, serves it with `vite preview` on `http://localhost:4173/movie-night/` and runs `cypress/e2e/*.cy.ts`. Uses two test accounts from the git-ignored `cypress.env.json`; groups made by tests start with `E2E `.
 - Storybook 10 (Vite) with stories for the primitives.
 - Manual testing on a Samsung Galaxy S24 (Expo Go or a release APK), an Android emulator (`x86_64`) and in browser device emulation at 360 / 384 / 412 px widths.

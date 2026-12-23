@@ -38,6 +38,7 @@ You can also create your own account with **Create an account** on the login scr
 | Login | `/login` | Log in or create an account |
 | Groups | `/` | See your groups. Tap **+** to start a group or join one with an invite code. |
 | Group | `/group/<id>` | See the members; the owner has a crown. Use **⋮** to invite friends or leave. The owner can also rename or delete the group, and tap a member to make them owner or remove them. |
+| Find a film | `/group/<id>/suggest` | Search for a film by title |
 | Profile | `/profile` | Change your display name or log out |
 
 Switch between *Groups* and *Profile* with the tab bar at the bottom.
@@ -63,7 +64,7 @@ Typical user: 18–35, watches through several streaming services, and plans the
 - [x] Group management: owner role, rename, delete, new invite code, transfer ownership, remove members
 - [x] Profile: change your display name
 - [x] Android-style layout: bottom tab bar, floating + button, menus and the share sheet for invites
-- [ ] Movie search through the TMDB API, via a Supabase Edge Function so the API key stays secret
+- [x] Movie search through the TMDB API, via a Supabase Edge Function so the API key stays secret
 - [ ] Movie nights: each group runs one night at a time (suggesting → voting → results)
 - [ ] Suggest films for the current night, with poster, year and synopsis
 - [ ] Swipe voting: one card per film, swipe right for yes and left for no
@@ -103,7 +104,11 @@ Movie Night fills the gap between these: a small, focused tool for the **decisio
    EXPO_PUBLIC_SUPABASE_ANON_KEY=your-publishable-key
    ```
 3. In the Supabase dashboard, open the **SQL Editor** and run the files in [`supabase/`](supabase/) in order: `001_groups.sql`, then `002_group_management.sql`. They create the tables, security rules and functions.
-4. Start the app in the browser:
+4. Set up the film search:
+   - Create a free [TMDB](https://www.themoviedb.org) account and copy the **API Read Access Token** from **Settings → API**.
+   - In Supabase, open **Edge Functions → Secrets** and save the token as `TMDB_TOKEN`. Don't put it in `.env`.
+   - Open **Edge Functions → Deploy a new function → Via Editor**, name it `search-films`, paste [`supabase/functions/search-films/index.ts`](supabase/functions/search-films/index.ts) and deploy it.
+5. Start the app in the browser:
    ```sh
    npx expo start --web
    ```
@@ -134,10 +139,11 @@ app/                  Screens (Expo Router: every file is a route)
       index.tsx       Groups: list, create and join groups
       profile.tsx     Profile: display name and log out
     group/[id].tsx    One group: members, invite, leave
+    group/[id]/suggest.tsx  Find a film
   +html.tsx           HTML template: PWA manifest, icons, service worker
 src/
   components/         Reusable UI (buttons, inputs, text, …)
-  services/           Supabase calls (auth, groups)
+  services/           Supabase calls (auth, groups, films)
   state/              Zustand store for the logged-in user
   theme.ts            Colours, fonts and spacing
 cypress/              Browser tests (end-to-end)

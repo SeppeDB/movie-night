@@ -2,7 +2,7 @@
 
 | LineId | StoryId | Title | Epic | Status |
 | ---: | --- | --- | --- | --- |
-| 1 | Story_015 | Find a film | E7 — Suggest films | ToDo |
+| 1 | Story_015 | Find a film | E7 — Suggest films | Done |
 | 2 | Story_016 | Suggest a film for the next night | E7 — Suggest films | ToDo |
 | 3 | Story_017 | Start the voting | E8 — Vote and pick a winner | ToDo |
 | 4 | Story_018 | Vote yes or no on each film | E8 — Vote and pick a winner | ToDo |
