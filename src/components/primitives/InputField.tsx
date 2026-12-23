@@ -7,16 +7,26 @@ interface InputFieldProps {
   label: string;
   value: string;
   onChangeText: (text: string) => void;
+  onSubmit?: () => void;
   placeholder?: string;
   secureTextEntry?: boolean;
   error?: string;
   testID?: string;
 }
 
+/**
+ * Labelled text field with an underline, focus colour and optional error message.
+ *
+ * The field is at least 48 dp high, so it is easy to tap (Story_001 AC5, test defect D-1).
+ *
+ * @param onSubmit Called when the user presses Enter, or the confirm key of the phone's
+ *   keyboard (test defect D-3).
+ */
 export function InputField({
   label,
   value,
   onChangeText,
+  onSubmit,
   placeholder,
   secureTextEntry = false,
   error,
@@ -32,6 +42,7 @@ export function InputField({
       <TextInput
         value={value}
         onChangeText={onChangeText}
+        onSubmitEditing={onSubmit}
         placeholder={placeholder}
         placeholderTextColor={colors.placeholder}
         secureTextEntry={secureTextEntry}
@@ -54,6 +65,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
+    minHeight: 48,
     paddingVertical: 10,
     fontSize: 18,
   },

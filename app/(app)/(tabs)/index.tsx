@@ -21,10 +21,9 @@ import { BottomSheet } from '../../../src/components/BottomSheet';
 import { SheetOption } from '../../../src/components/SheetOption';
 import { colors } from '../../../src/theme';
 
-type Sheet = 'closed' | 'choose' | 'create' | 'join';
+type Sheet = 'choose' | 'create' | 'join';
 
-const sheetTitles: Record<Sheet, string | undefined> = {
-  closed: undefined,
+const sheetTitles: Record<Sheet, string> = {
   choose: 'New group',
   create: 'Start a group',
   join: 'Join with a code',
@@ -33,12 +32,16 @@ const sheetTitles: Record<Sheet, string | undefined> = {
 /**
  * Groups tab: lists the user's groups and opens the "+" sheet to start or join one.
  * Built from the shared components (REF-001).
+ *
+ * Closing the sheet leaves its content as it is, so nothing changes while it slides away
+ * (test defect D-4). Opening it again starts with an empty form.
  */
 export default function GroupsScreen() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [sheet, setSheet] = useState<Sheet>('closed');
+  const [sheet, setSheet] = useState<Sheet>('choose');
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [value, setValue] = useState('');
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -62,9 +65,12 @@ export default function GroupsScreen() {
 
   const openSheet = (next: Sheet) => {
     setSheet(next);
+    setIsSheetOpen(true);
     setValue('');
     setFormError('');
   };
+
+  const closeSheet = () => setIsSheetOpen(false);
 
   const handleSubmit = async () => {
     const trimmed = value.trim();
@@ -76,7 +82,7 @@ export default function GroupsScreen() {
     setIsSubmitting(true);
     try {
       const group = sheet === 'create' ? await createGroup(trimmed) : await joinGroup(trimmed);
-      openSheet('closed');
+      closeSheet();
       router.push({ pathname: '/group/[id]', params: { id: group.id } });
     } catch (e) {
       setFormError(e instanceof Error ? e.message : 'Something went wrong.');
@@ -117,7 +123,7 @@ export default function GroupsScreen() {
 
       <Fab icon="add" onPress={() => openSheet('choose')} accessibilityLabel="Start or join a group" testID="fab" />
 
-      <BottomSheet visible={sheet !== 'closed'} onClose={() => openSheet('closed')} title={sheetTitles[sheet]}>
+      <BottomSheet visible={isSheetOpen} onClose={closeSheet} title={sheetTitles[sheet]}>
         {sheet === 'choose' ? (
           <List>
             <SheetOption

@@ -14,7 +14,8 @@ type Mode = 'login' | 'signup';
 
 /**
  * Login and sign-up screen; switches between both modes and validates that all fields
- * are filled in before calling the auth store.
+ * are filled in before calling the auth store. Pressing Enter in the password field submits
+ * the form, but not while a request is still running (test defect D-3).
  *
  * Pads its content by the top and bottom safe-area insets so nothing sits under Android's
  * status or navigation bar (Story_001, AC5).
@@ -32,6 +33,7 @@ export default function LoginScreen() {
   if (isAuthenticated) return <Redirect href="/" />;
 
   const handleSubmit = async () => {
+    if (isLoading) return;
     setError('');
     setInfo('');
     if (email.trim() === '' || password === '' || (mode === 'signup' && name.trim() === '')) {
@@ -83,6 +85,7 @@ export default function LoginScreen() {
             label="Password"
             value={password}
             onChangeText={setPassword}
+            onSubmit={handleSubmit}
             secureTextEntry
             testID="password-input"
             error={error !== '' ? error : undefined}

@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import LoginScreen from '../../app/login';
+import { supabase } from '../../src/services/api';
+import { useAuthStore } from '../../src/state/useAuthStore';
 
 jest.mock('../../src/services/api', () => ({
   supabase: {
@@ -39,5 +41,32 @@ describe('Login screen (Story_001)', () => {
 
     await fireEvent.press(screen.getByTestId('login-button'));
     expect(screen.getByText('Please fill in all fields.')).toBeTruthy();
+  });
+
+  it('logs in when Enter is pressed in the password field (D-3)', async () => {
+    const signIn = jest.mocked(supabase.auth.signInWithPassword);
+    signIn.mockRejectedValue(new Error('Invalid login credentials'));
+    await render(<LoginScreen />);
+
+    await fireEvent.changeText(screen.getByTestId('email-input'), 'tester@example.test');
+    await fireEvent.changeText(screen.getByTestId('password-input'), 'made-up');
+    await fireEvent(screen.getByTestId('password-input'), 'submitEditing');
+
+    expect(signIn).toHaveBeenCalledWith({ email: 'tester@example.test', password: 'made-up' });
+    expect(screen.getByText('Invalid login credentials')).toBeTruthy();
+  });
+
+  it('ignores Enter while a login is still running (D-3)', async () => {
+    const signIn = jest.mocked(supabase.auth.signInWithPassword);
+    signIn.mockClear();
+    useAuthStore.setState({ isLoading: true });
+    await render(<LoginScreen />);
+
+    await fireEvent.changeText(screen.getByTestId('email-input'), 'tester@example.test');
+    await fireEvent.changeText(screen.getByTestId('password-input'), 'made-up');
+    await fireEvent(screen.getByTestId('password-input'), 'submitEditing');
+
+    expect(signIn).not.toHaveBeenCalled();
+    useAuthStore.setState({ isLoading: false });
   });
 });

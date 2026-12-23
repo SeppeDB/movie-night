@@ -522,3 +522,22 @@ Source: `code-review.md` → Story_011: *pass-with-notes*, 0 blocking, 3 non-blo
 | R-24 outdated lines in the project context | **Fixed** in `.adf/project-context.md`. |
 
 Verification after resolutions: `npx tsc --noEmit` pass; `npm test` pass — 14 suites, 62 tests. No change in how the app behaves.
+
+## Test resolutions (2026-12-23)
+
+Source: `test-results.md`, 0 blocking and 4 low-severity defects.
+
+| Defect | Resolution |
+| --- | --- |
+| D-1 text fields are 45 px high | **Fixed:** `InputField` is at least 48 dp high (Story_001 AC5). |
+| D-2 technical error when Groups can't reach the server | **Deferred** to Story_006/007 (offline). |
+| D-3 Enter doesn't log in | **Fixed:** new `onSubmit` on `InputField`, used by the password field on the login screen. Ignored while a request is still running. |
+| D-4 the "+" sheet changes its content while closing | **Fixed:** the Groups screen keeps the content until the sheet is opened again. |
+
+**Changed files:** `src/components/primitives/InputField.tsx`, `app/login.tsx`, `app/(app)/(tabs)/index.tsx`; tests: `src/components/primitives/InputField.test.tsx` (new), `__tests__/screens/groups.test.tsx` (new), `__tests__/screens/login.test.tsx`.
+
+**Verification:** `npx tsc --noEmit` pass; `npm test` pass — 16 suites, 69 tests; web export pass; browser check at 384 × 832 with an imitated Supabase: fields are 48 px high, Enter logs in, and the sheet keeps its content while closing.
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-23 | On the phone: log in with the confirm key of the keyboard; open the "+" sheet and close it | You are logged in; the sheet slides away without changing |
