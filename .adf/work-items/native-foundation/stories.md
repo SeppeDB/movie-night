@@ -1,10 +1,11 @@
 # Stories — native-foundation
 
-- **Inputs:** `.adf/project-context.md`, `analysis.md` (this folder), `.adf/architecture/architecture.md`, ADR001–ADR007
-- **Delivery context:** MVP (single context for this work item)
-- **Execution order:** see `story-execution-tracker.md`
+- **Inputs:** `.adf/project-context.md`, `analysis.md` (this folder), `.adf/architecture/architecture.md`, ADR001–ADR008
+- **Delivery context:** MVP, unless a story says Nice-to-have
+- **Updated:** 2026-12-23. The web version stays (CAP-009, ADR008): Story_009 is superseded, Story_011–014 and Story_029 are new, Story_005–008 and Story_010 are adjusted. Story_001–004 are done and unchanged.
+- **Execution order:** see `story-execution-tracker.md`; the order together with `movie-nights` is in `../movie-nights/stories.md`
 - **Layer tags** (from `architecture.md` §4.1): `Front-End` (screens, components), `State` (Zustand stores), `Service` (src/services), `Device` (SecureStore, AsyncStorage, NetInfo, Share), `Security`, `Build & Delivery` (app.json, EAS, CI, README)
-- **Definition of done (all stories):** acceptance criteria met; tests per ADR006 added and passing (`npm test`, `npx tsc --noEmit`); every function/component with logic has JSDoc with its `Story_###` (architecture §7); verified on an Android phone where the story says so.
+- **Definition of done (all stories):** acceptance criteria met; tests per ADR006 added and passing (`npm test`, `npx tsc --noEmit`); every function/component with logic has JSDoc with its `Story_###` (architecture §7); verified on an Android phone where the story says so. From Story_005 on, non-native behaviour is also checked in the browser (BR-WEB-001).
 
 ---
 
@@ -169,7 +170,7 @@ So that I don't have to type my email and password every time.
 
 - **Epic:** E2 · **Delivery context:** MVP
 - **Layer tags:** Service, Device, Security, State, Front-End
-- **Dependencies:** Story_002, Story_007
+- **Dependencies:** Story_002, Story_007, Story_011
 
 **Description**
 As a member
@@ -190,6 +191,7 @@ So that nobody else can use my account or see my groups on this phone.
 2. Given a logged-in member offline, when they tap Log out, then the login screen is shown immediately.
 3. Given a member logged out, when another account logs in on the same phone and goes offline, then none of the previous user's groups or names are shown.
 4. Given a member logged out, when the app is reopened, then the login screen is shown.
+5. Given a member logs out in the browser, when the page is opened again, then the login screen is shown and no login or cached data is left in the browser.
 
 **Test scenarios**
 - Unit: logout online calls a global sign-out; when it fails with a network error, a local sign-out follows; cache for that user is cleared in both cases.
@@ -197,7 +199,7 @@ So that nobody else can use my account or see my groups on this phone.
 - Device: log out online; log out in airplane mode; switch accounts and go offline.
 
 **Regression suite:** Yes.
-**Requirement traceability:** CAP-002, BR-SESSION-003, BR-SESSION-004, AF-SESSION-004, INV-OFFLINE-001, DEC-009, DEC-010; ADR002, ADR003.
+**Requirement traceability:** CAP-002, BR-SESSION-003, BR-SESSION-004, AF-SESSION-004, INV-OFFLINE-001, BR-WEB-002, NFR-SEC-003, DEC-009, DEC-010; ADR002, ADR003, ADR008.
 **Demo scope:** log out in airplane mode, log in as another account, no leftover data.
 **Business value:** privacy and control over the account (lesson 7: logout deletes tokens and revokes).
 
@@ -223,6 +225,7 @@ So that I'm not confused when something can't be done.
 **Deliverables**
 - Connectivity state from NetInfo in a store (`isOnline`) and an offline banner at the top of every screen (ADR003).
 - Actions that change data are unavailable while offline: the "+" button, sheet submit buttons, group ⋮ actions that change data, Save name, Log in and Sign up show that they need a connection; service calls that change data throw an offline error.
+- The same applies to the movie night actions that exist by then (suggest, remove, start, vote, undo, end, new night; ADR009).
 
 **Business rules**
 - BR-OFFLINE-001 An offline banner is shown whenever the phone has no connection.
@@ -240,10 +243,10 @@ So that I'm not confused when something can't be done.
 - Unit: connectivity store maps NetInfo states (connected + reachable, connected + unreachable, disconnected) to `isOnline`.
 - Unit: each mutating service function throws the offline error when offline and does not call Supabase.
 - Component: banner shows/hides with `isOnline`; "+" and Save are disabled offline.
-- Device: toggle airplane mode on each tab.
+- Device: toggle airplane mode on each tab, the group page and the voting screen.
 
 **Regression suite:** Yes.
-**Requirement traceability:** CAP-005, BR-OFFLINE-001, BR-OFFLINE-003, BR-OFFLINE-004, AF-OFFLINE-002, DEC-006, DEC-007; ADR003.
+**Requirement traceability:** CAP-005, BR-OFFLINE-001, BR-OFFLINE-003, BR-OFFLINE-004, AF-OFFLINE-002, DEC-006, DEC-007; ADR003, ADR009 §4.
 **Demo scope:** airplane mode on → banner and disabled actions; off → banner gone.
 **Business value:** clear behaviour without connection (lesson 7, connectivity).
 **Out of scope:** showing data while offline (Story_007).
@@ -252,7 +255,7 @@ So that I'm not confused when something can't be done.
 
 - **Epic:** E3 · **Delivery context:** MVP
 - **Layer tags:** Service, Device, Front-End
-- **Dependencies:** Story_006, Story_002
+- **Dependencies:** Story_006, Story_002, Story_016, Story_019
 
 **Description**
 As a member
@@ -261,6 +264,7 @@ So that the app stays useful when my connection is bad.
 
 **Deliverables**
 - Read-through cache per user (ADR003): reading groups, group details and the profile saves a snapshot; when offline the last snapshot is shown.
+- The current movie night of a group is saved and shown in the same way (ADR009).
 - When nothing was loaded before, the screen says it can't be loaded offline, with Retry.
 - Focused screens refresh their data when the connection returns.
 - Opening the app offline with a stored login shows the cached data with the banner (AF-SESSION-003).
@@ -284,7 +288,7 @@ So that the app stays useful when my connection is bad.
 - Device: load online, airplane mode, kill and reopen app.
 
 **Regression suite:** Yes.
-**Requirement traceability:** CAP-005, BR-OFFLINE-002, AF-OFFLINE-001, AF-SESSION-003, INV-OFFLINE-001, INV-OFFLINE-002, DEC-006; ADR003.
+**Requirement traceability:** CAP-005, BR-OFFLINE-002, AF-OFFLINE-001, AF-SESSION-003, INV-OFFLINE-001, INV-OFFLINE-002, DEC-006; ADR003, ADR009 §4.
 **Demo scope:** airplane mode, cold start, groups still visible.
 **Business value:** usable app with poor connectivity (lesson 7, offline login and caching).
 **Out of scope:** changing data offline (DEC-007); clearing the cache at logout (Story_008).
@@ -320,14 +324,16 @@ So that friends can join my group quickly.
 2. Given the share sheet, when the member cancels, then nothing changes and the invite sheet stays open.
 3. Given sharing fails, when the error occurs, then the member sees the invite code in a message so they can pass it on manually.
 4. Given the owner made a new invite code, when they share, then the message contains the new code.
+5. Given a browser without a share function, when the member taps Share invite, then the invite code is shown (AF-WEB-001).
 
 **Test scenarios**
 - Unit: message builder output for normal names, names with quotes, and a new code.
 - Component: Share invite calls the share API with the message; cancel leaves the sheet open; error shows the code toast.
 - Device: share to WhatsApp/Messages on the S24.
+- Browser: share in a browser with and without a share function.
 
 **Regression suite:** Yes.
-**Requirement traceability:** CAP-004, BR-INVITE-001, AF-INVITE-001, AF-INVITE-002, DEC-004; ADR007.
+**Requirement traceability:** CAP-004, BR-INVITE-001, AF-INVITE-001, AF-INVITE-002, AF-WEB-001, DEC-004; ADR007, ADR008.
 **Demo scope:** share an invite to WhatsApp.
 **Business value:** groups can grow from the phone.
 **Out of scope:** QR codes and links that open the app (DEC-005, separate work item).
@@ -336,48 +342,19 @@ So that friends can join my group quickly.
 
 ## Epic E5 — Deliver the app for evaluation
 
-- **Purpose:** the teacher can install and test the app; only the app is delivered.
-- **Scope:** retiring the website, building and publishing the APK, README instructions.
-- **Source requirements:** CAP-007, CAP-008, BR-APP-003, BR-APP-004, DEC-001, DEC-002, DEC-011; ADR001, ADR004, ADR006.
+- **Purpose:** the teacher can install and test the app.
+- **Scope:** building and publishing the APK, README instructions.
+- **Source requirements:** CAP-007, BR-APP-003, DEC-002; ADR004.
 
-### Story_009 — Retire the website version
+### Story_009 — Retire the website version — SUPERSEDED
 
-- **Epic:** E5 · **Delivery context:** MVP
-- **Layer tags:** Build & Delivery
-- **Dependencies:** Story_001, Story_004
-
-**Description**
-As the developer
-I want Movie Night to be delivered only as an Android app
-So that I maintain one product and the old website no longer serves an outdated app.
-
-**Deliverables**
-- Web delivery removed (ADR001): web settings in `app.json`, `app/+html.tsx`, `public/sw.js`, `public/manifest.json`, the Pages deploy workflow; GitHub Pages unpublished.
-- The web Cypress setup is removed (ADR006) and a CI workflow runs the type check and tests on pushes and pull requests.
-
-**Business rules**
-- BR-APP-004 Movie Night is delivered only as an Android app.
-
-**Acceptance criteria**
-1. Given a push to `main`, when CI runs, then no website is built or published, and the type check and tests run.
-2. Given the old website address, when it is opened, then the Movie Night app is no longer served.
-3. Given the project, when it is searched, then no service worker, web manifest or HTML template for the app remains.
-4. Given Storybook, when it is started, then the component stories still render.
-
-**Test scenarios**
-- CI: a failing test makes the workflow fail; a clean push passes.
-- Manual: open the old URL; run Storybook.
-
-**Regression suite:** No.
-**Requirement traceability:** CAP-008, BR-APP-004, DEC-001, DEC-011; ADR001, ADR006.
-**Demo scope:** green CI run without a deploy; old URL no longer serves the app.
-**Business value:** one maintained product.
+> Superseded on 2026-12-23, not to be implemented. The web version stays because the end-to-end tests run in the browser (CAP-009, DEC-012, ADR008). Replaced by Story_011–014. The id is not reused.
 
 ### Story_010 — Install the app from the README
 
 - **Epic:** E5 · **Delivery context:** MVP
 - **Layer tags:** Build & Delivery
-- **Dependencies:** Story_002, Story_003, Story_005, Story_006, Story_007, Story_008, Story_009
+- **Dependencies:** Story_002, Story_003, Story_011, Story_029; runs last, after everything else that goes into the final version
 
 **Description**
 As the evaluator (teacher)
@@ -386,8 +363,8 @@ So that I can test the app on my own Android phone.
 
 **Deliverables**
 - EAS `preview` build profile producing an APK; Supabase public values configured as EAS environment variables (ADR004).
-- An APK published as a GitHub Release.
-- README: what the app is, download link, install steps (including allowing installs from unknown sources), demo login, and no remaining PWA instructions.
+- An APK with the final version, for both phones and emulators, published as a GitHub Release.
+- README: what the app is, APK link, install steps (including allowing installs from unknown sources), web link, demo login, and how to run the tests. It describes the app first and the web version second.
 
 **Business rules**
 - BR-APP-003 The README states how to install the app and the demo login credentials.
@@ -397,13 +374,201 @@ So that I can test the app on my own Android phone.
 2. Given the APK on an Android phone, when it is installed following the README steps, then Movie Night opens.
 3. Given the demo login from the README, when the evaluator logs in, then they see at least one group.
 4. Given the installed APK, when it is used, then it connects to the same Supabase project (data from the demo account is visible).
+5. Given the README, when the evaluator follows the web link, then the same version opens in the browser and the demo login works there.
+6. Given the README, when it is checked against the course requirements, then the demo login, the native feature with its test steps, and the `.adf` folder can all be found.
 
 **Test scenarios**
 - Manual: download from the README link on a phone that never had the app; install; log in with the demo account.
-- Negative: the APK installs on a phone without the developer's computer running.
+- Manual: install the APK on an `x86_64` emulator.
+- Manual: open the deployed web version, log in, and refresh a group page (R-12).
+- Negative: the APK works without the developer's computer running.
 
 **Regression suite:** No.
-**Requirement traceability:** CAP-007, BR-APP-003, A-1, DEC-002; ADR004; course requirements 1 and 2.
+**Requirement traceability:** CAP-007, CAP-009, BR-APP-003, A-1, DEC-002; ADR004, ADR008; course requirements 1–4.
 **Demo scope:** fresh install from the README on a second phone.
 **Business value:** the course evaluator can assess the app.
+**Out of scope:** writing the native feature's test steps (Story_023).
 **Open questions:** None.
+
+---
+
+## Epic E6 — Movie Night in the browser
+
+- **Purpose:** the web version keeps working, so the app can be used and tested in a browser.
+- **Scope:** web login, one film grain, automated browser tests of the existing features, automatic checks on GitHub.
+- **Source requirements:** CAP-009, BR-WEB-001…003, NFR-SEC-003, NFR-TEST-001, NFR-TEST-002, DEC-012…015; ADR006, ADR008.
+
+### Story_011 — Log in and stay logged in in the browser
+
+- **Epic:** E6 · **Delivery context:** MVP
+- **Layer tags:** Service, Security, Front-End
+- **Dependencies:** Story_002, Story_004
+
+**Description**
+As a member
+I want to log in to Movie Night in my browser and stay logged in
+So that I can use my groups without the Android app.
+
+**Deliverables**
+- On the web, the login is kept in the browser's own storage through the web variant of the session storage (ADR008 §3).
+- The web version shows the film grain once (ADR008 §4).
+
+**Business rules**
+- BR-WEB-001 Every non-native feature is available on Android and in the browser.
+- BR-WEB-002 On the web, a login is kept until the user logs out.
+
+**Acceptance criteria**
+1. Given a visitor in the browser, when they log in with valid credentials, then the Groups tab is shown.
+2. Given a logged-in member, when they refresh the page or reopen the browser, then they are still logged in.
+3. Given a logged-in member online, when they log out, then the login is removed from the browser and the login screen is shown.
+4. Given the web version, when any screen is shown, then the grain is as subtle as on Android and every tap or click works.
+5. The web export (`npx expo export --platform web`) succeeds, and login on Android still works as before.
+
+**Test scenarios**
+- Unit: the web session storage saves, reads and removes a login, and does nothing when there is no browser window.
+- Browser: log in, refresh, open a group, log out, refresh.
+- Negative: a wrong password shows the existing error.
+
+**Regression suite:** Yes.
+**Requirement traceability:** CAP-009, BR-WEB-001, BR-WEB-002, NFR-SEC-003, DEC-013; ADR008 §3–4.
+**Demo scope:** log in in the browser, refresh, still logged in.
+**Business value:** the web version works again, which every browser test depends on.
+**Out of scope:** clearing cached data and logging out offline (Story_008).
+
+### Story_012 — Test the main flows in a browser with one command
+
+- **Epic:** E6 · **Delivery context:** MVP
+- **Layer tags:** Build & Delivery, Front-End
+- **Dependencies:** Story_011
+
+**Description**
+As the developer
+I want one command that tries out the main flows in a real browser
+So that I notice when a change breaks the app.
+
+**Deliverables**
+- `npm run e2e` starts the web app, runs the Cypress tests against the real Supabase project and stops again (ADR008 §6).
+- Tests for logging in and out, starting and joining a group, and changing the profile name. The outdated `login.cy.ts` is replaced.
+- Login details come from the git-ignored `cypress.env.json`; an example file shows what to fill in.
+
+**Acceptance criteria**
+1. Given the E2E accounts are filled in, when the developer runs `npm run e2e`, then all tests run and pass without further steps.
+2. Given a test creates a group, when the run ends, then no `E2E ` group is left; leftovers of an aborted run are removed at the next start.
+3. Given the profile test, when it ends, then the original name is restored.
+4. Given the repository, when it is searched, then it contains no passwords of the E2E accounts.
+5. The tests cover both tabs (Groups and Profile).
+
+**Test scenarios**
+- Happy: log in, start a group, join a group with a code, change the name, log out.
+- Negative: wrong password; empty and unknown invite code.
+- Negative: break something on purpose and check that the run fails.
+
+**Regression suite:** Yes, this is the browser regression suite.
+**Requirement traceability:** NFR-TEST-001, NFR-TEST-002, A-2, C-8, DEC-014, DEC-015; ADR008 §6; course E2E requirement.
+**Demo scope:** one command, with Cypress clicking through the app.
+**Business value:** meets the course's E2E requirement and protects the existing features.
+**Needed from the developer:** two E2E accounts in Supabase and their details in `cypress.env.json`.
+**Out of scope:** group management (Story_013); movie nights (tested in their own stories).
+
+### Story_013 — Test group management in the browser
+
+- **Epic:** E6 · **Delivery context:** Nice-to-have
+- **Layer tags:** Build & Delivery
+- **Dependencies:** Story_012
+
+**Description**
+As the developer
+I want the browser tests to cover what owners and members can do in a group
+So that mistakes in ownership rules are noticed.
+
+**Deliverables**
+- Cypress tests for renaming, a new invite code, transferring ownership, removing a member, leaving and deleting, using both E2E accounts.
+
+**Business rules**
+- BR-APP-001 Existing group, membership and ownership rules are unchanged.
+
+**Acceptance criteria**
+1. Given the owner account, when each owner action is tested, then its result is visible in the group.
+2. Given the member account, when it opens the group menu, then only the actions for members are offered.
+3. Given the run ends, then no `E2E ` group is left.
+
+**Test scenarios**
+- Happy: every action once.
+- Authorization: a member sees no owner actions; the old invite code no longer works after making a new one.
+
+**Regression suite:** Yes.
+**Requirement traceability:** NFR-TEST-001, BR-APP-001, C-8; ADR008 §6.
+**Demo scope:** the group management tests running in Cypress.
+**Business value:** protects the most rule-heavy part of the existing app.
+
+### Story_014 — Get a warning when a pushed change breaks something
+
+- **Epic:** E6 · **Delivery context:** Nice-to-have
+- **Layer tags:** Build & Delivery
+- **Dependencies:** None
+
+**Description**
+As the developer
+I want GitHub to check my code on every push
+So that a broken version doesn't go unnoticed.
+
+**Deliverables**
+- A GitHub workflow that runs the type check and the Jest tests on pushes and pull requests, next to the existing web deployment (ADR006, ADR008 §7).
+
+**Acceptance criteria**
+1. Given a push with a failing test or type error, when the workflow runs, then GitHub shows it as failed.
+2. Given a correct push, when the workflow runs, then GitHub shows it as passed.
+3. Given a push to `main`, when it is processed, then the web version is still deployed as before.
+
+**Test scenarios**
+- Push a failing test on a branch, then fix it.
+
+**Regression suite:** No.
+**Requirement traceability:** ADR006, ADR008 §7; DEC-015 (E2E stays out of CI).
+**Demo scope:** a green check on GitHub.
+**Business value:** quality control without having to remember it.
+
+---
+
+## Epic E10 — Usable for everyone
+
+- **Purpose:** people who use a screen reader or large text can use the whole app.
+- **Scope:** all screens in the final version, from every work item.
+- **Source requirements:** NFR-ACC-003, NFR-ACC-004, DEC-028; course accessibility guidance.
+
+### Story_029 — Use the app with a screen reader and large text
+
+- **Epic:** E10 · **Delivery context:** MVP
+- **Layer tags:** Front-End
+- **Dependencies:** Every story that adds or changes a screen, including the settings work item. Runs just before Story_010.
+
+**Description**
+As a member who uses a screen reader or large text
+I want every screen to be readable and usable
+So that I can pick a film with my group like everyone else.
+
+**Deliverables**
+- Every screen, sheet, dialog and menu in the app checked with TalkBack and with large text, and the problems found fixed.
+- A list of the checked screens and their results in the test results.
+
+**Acceptance criteria**
+1. Given TalkBack is on, when a member goes through any screen, then every control is read out with a clear label and its role, in a logical order.
+2. Given TalkBack is on, when a member logs in, starts a group, suggests a film, votes and changes a setting, then each can be completed without looking at the screen.
+3. Given an error under an input field or a toast appears, then it is read out.
+4. Given a sheet, dialog or menu is open, then the screen behind it can't be reached with the screen reader.
+5. Given a control that is selected, switched on or unavailable, then that state is read out.
+6. Given Android's largest font size at a width of 360 dp, when any screen is opened, then all text can be read and every button can be reached, by scrolling if needed.
+7. Given any text, then its contrast is at least 4.5:1, or 3:1 for large text, and nothing is shown by colour alone.
+8. Given the web version, when only the keyboard is used, then all controls can be reached and used, and it is visible which one is selected.
+
+**Test scenarios**
+- Device: walk through every screen with TalkBack on the S24, and again with the largest font size.
+- Component: errors are announced; states such as selected and disabled are passed on.
+- Browser: go through the app with only the Tab, Enter and Escape keys.
+- Calculated: contrast of every text and background combination in `theme.ts`.
+
+**Regression suite:** Yes (component tests); the device checks are done by hand.
+**Requirement traceability:** NFR-ACC-003, NFR-ACC-004, NFR-ACC-001, NFR-ACC-002, DEC-028; course accessibility guidance; course requirement 5.
+**Demo scope:** vote on a film with TalkBack on.
+**Business value:** nobody in the group is left out.
+**Out of scope:** a separate high-contrast theme.

@@ -696,6 +696,16 @@ NFR-USAB-002
 The visual style matches the current Movie Night design (colours, fonts, components, film-grain texture). (course requirement 5, DEC-008)
 ```
 
+### 8.10 Accessibility
+
+```text
+NFR-ACC-003
+In the final version, every screen can be used with a screen reader: all controls have a clear label, errors and messages are read out, and the order follows the screen. (DEC-028)
+
+NFR-ACC-004
+In the final version, every screen stays usable with Android's largest font size, and text has a contrast of at least 4.5:1 (3:1 for large text). (DEC-028)
+```
+
 ---
 
 ## 9. Open Questions & Decisions
@@ -718,6 +728,7 @@ The visual style matches the current Movie Night design (colours, fonts, compone
 | DEC-014 | What do E2E tests run against? | RESOLVED | The real Supabase project, with a dedicated test account; tests clean up what they create. | Developer |
 | DEC-015 | Where do E2E tests run? | RESOLVED | Locally, by the developer; not in CI. | Developer |
 | DEC-016 | What do web users get for native-only features? | RESOLVED | A simple alternative (e.g. typing an invite code instead of scanning it). | Developer |
+| DEC-028 | Does accessibility apply to the existing screens too? | RESOLVED | Yes, to everything in the final version, checked at the end across all work items (2026-12-23). | Developer |
 | OQ-001 | Does QR-code scanning satisfy the course's "Camera/photo upload" native-feature option? | DEFERRED | To confirm with the teacher before the QR work item. | Developer / Teacher |
 
 ---
@@ -735,6 +746,7 @@ The visual style matches the current Movie Night design (colours, fonts, compone
 | CAP-007 InstallForEvaluation | Course req. 1, 2; DEC-002 | — | — | — |
 | CAP-008 RetireWebVersion (superseded) | DEC-001, DEC-011 | — | — | — |
 | CAP-009 UseAppInBrowser | Course E2E requirement (teacher); DEC-012, DEC-013, DEC-016; C-7 | — | — | — |
+| NFR-ACC-003, NFR-ACC-004 | Course accessibility guidance; DEC-028 | — | — | — |
 | NFR-TEST-001, NFR-TEST-002 | Course E2E requirement (teacher); C-8; DEC-014, DEC-015 | — | — | — |
 | NFR-SEC-003 | DEC-013 | — | — | — |
 | NFR-SEC-001 | Lesson 7 (secure storage); C-3 | — | — | — |

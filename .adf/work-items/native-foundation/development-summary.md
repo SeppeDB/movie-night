@@ -100,7 +100,7 @@ Run `npx expo start`, scan the QR code with Expo Go.
 
 ## Story_002 — Stay logged in after closing the app
 
-- **Status:** implementation complete; device checks M-11 … M-13 pending.
+- **Status:** implementation complete; device checks M-11, M-13 and M-13b passed on the phone (Galaxy S24, release APK, 2026-12-23); M-12 (a few days unused) pending.
 - **Date:** 2026-11-29
 - **ADRs followed:** ADR002 (session in secure storage, foreground refresh)
 
@@ -240,7 +240,7 @@ The `web` section (favicon in `public/icons/`) is left untouched; the website is
 
 ## Story_004 — See the familiar film-grain look
 
-- **Status:** implementation complete; device checks M-17 … M-19 pending (visible in Expo Go).
+- **Status:** implementation complete; device checks M-17 … M-19 passed (2026-12-23).
 - **Date:** 2026-12-01
 - **ADRs followed:** ADR005 (film grain as a tiled image overlay)
 
@@ -259,7 +259,7 @@ The website's CSS grain in `app/+html.tsx` still exists until the website is rem
 - **Found:** installing the release APK on a phone; no button on the login screen responded (AC2 not met, the case M-18 checks for).
 - **Cause:** `pointerEvents: "none"` was set on the `Image`. React Native on Android only honours it on a `View`, so the overlay received every tap. The unit test only checked that the style was present.
 - **Change:** `GrainOverlay` wraps the `Image` in a full-screen `View` with `pointerEvents: "none"`; the test now requires it to be on a `View`.
-- **Verified:** `npm test` (56 tests) and `npx tsc --noEmit` pass. Release build on an Android emulator: "Log in" with empty fields shows the validation message, and "Create an account" opens the sign-up form. M-17 to M-19 on the phone are still pending.
+- **Verified:** `npm test` (56 tests) and `npx tsc --noEmit` pass. Release build on an Android emulator: "Log in" with empty fields shows the validation message, and "Create an account" opens the sign-up form. M-17 to M-19 passed on the phone (Galaxy S24, release APK, 2026-12-23).
 
 ### Changed files
 

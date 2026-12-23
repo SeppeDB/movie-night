@@ -1,6 +1,6 @@
 # Project Context — Movie Night
 
-Last updated: 2026-12-01 (web/PWA support required again for browser E2E; conventions refreshed)
+Last updated: 2026-12-23 (native feature is now notifications; course guidance from all slides; local Android build)
 
 ## Business context
 
@@ -25,6 +25,12 @@ Last updated: 2026-12-01 (web/PWA support required again for browser E2E; conven
   - Permissions (camera, location, notifications, …): ask only when needed, explain why, handle "deny" gracefully, always use the OS dialogs.
   - Settings screens: easy to find, short explanations next to toggles, let users revoke access, offer a "Reset settings" option.
 - **Expected future requirements:** login and account features are likely to grow, e.g. two-factor authentication (2FA) and OAuth login (e.g. Google). Authentication design should not assume email + password is the only sign-in method.
+- **Course guidance on code, UX and testing** (lessons 2, 3, 5, 6 and 8 slides):
+  - Code: everything typed; API calls only in `src/services/`; extend the starter's base components and keep its folder structure. The slides also say "no `null`" and no uncommented `as`; the current typed use of both is fine (the teacher already gave feedback on the code), so no refactor is needed.
+  - UX: clear hierarchy, consistency, visible feedback for every action, familiar patterns (e.g. pull to refresh), few form fields with autofill, confirmation for critical actions, touch targets of at least 44 px within thumb reach.
+  - Accessibility: screen reader labels, high contrast, text resizing.
+  - Offline: show a "no internet" banner and keep previously loaded data available.
+  - Testing: unit tests plus browser E2E tests that cover at least every tab, based on step-by-step validation criteria per feature; run before each commit.
 
 ## Functional context
 
@@ -40,6 +46,8 @@ Planned (see README roadmap and `TODO.md`):
 
 - Movie search via the TMDB API (through a Supabase Edge Function so the key stays secret).
 - Movie nights inside a group: suggest films → swipe-vote → ranked results → start a new night.
+- **Notifications (the chosen native feature, requirement 4; decided 2026-12-23):** group members get a notification on their phone when the group owner starts the voting, also when the app is closed. Depends on movie nights. Replaces joining by QR code as the native feature.
+- Settings screen for profile and app settings (requirement 6).
 - User management: real emails (custom SMTP), forgot password, 2FA, change email/password, delete account.
 
 Domain terms in use: **group** (the people, with members, an owner and an invite code), **night** (reserved for one future movie evening inside a group), **member**, **owner**, **invite code**, **display name**.
@@ -97,6 +105,7 @@ supabase/                SQL scripts, run in order in the Supabase SQL Editor (0
 - Local dev: `npx expo start` (Android via Expo Go on the S24) and `npx expo start --web` (browser; the dev server does not apply the `/movie-night` base path).
 - Web deploy: GitHub Actions (`.github/workflows/deploy.yml`) on push to `main` exports the web build and publishes it to GitHub Pages.
 - Type check: `npx tsc --noEmit`.
+- Local Android build: `npx expo prebuild --platform android` generates `android/` (git-ignored), then `assembleRelease` in Android Studio or Gradle makes the APK. On Windows this needs ninja 1.12 or newer in the Android SDK's CMake folder, because of path lengths. APKs are only built when asked for or when something can only be checked in a real build.
 - A scheduled external workflow pings Supabase daily so the free project is not paused.
 
 ### Platform-specific code
@@ -111,7 +120,7 @@ supabase/                SQL scripts, run in order in the Supabase SQL Editor (0
 - **Jest** (`jest-expo` preset) with **React Native Testing Library 14** (`await render(...)`); run with `npm test`. Tests live next to the code (`*.test.ts(x)`); screen tests in `__tests__/screens/` because every file in `app/` becomes a route.
 - **Cypress 13** end-to-end in the browser (course requirement, confirmed with the teacher): currently one outdated spec `cypress/e2e/login.cy.ts` with placeholder credentials; `baseUrl` `http://localhost:8081`.
 - Storybook 10 (Vite) with stories for the primitives.
-- Manual testing on a Samsung Galaxy S24 (Expo Go) and in browser device emulation at 360 / 384 / 412 px widths.
+- Manual testing on a Samsung Galaxy S24 (Expo Go or a release APK), an Android emulator (`x86_64`) and in browser device emulation at 360 / 384 / 412 px widths.
 
 ### Development conventions
 
@@ -128,5 +137,4 @@ supabase/                SQL scripts, run in order in the Supabase SQL Editor (0
 
 ## Open context gaps
 
-- What the settings screen should contain beyond profile (requirement 6).
-- Confirmation that QR-code group joining counts as the camera native feature (requirement 4).
+- What the settings screen should contain beyond profile and a switch for notifications (requirement 6).
