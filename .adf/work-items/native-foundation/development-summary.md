@@ -174,7 +174,7 @@ In Expo Go, "fully close" means swiping Expo Go away. Reopening the project from
 
 ## Story_003 — Recognise Movie Night on the phone
 
-- **Status:** implementation complete; launcher/splash checks M-14 … M-16 wait for the first APK (Story_010), because Expo Go always shows its own name and icon.
+- **Status:** implementation complete; launcher and splash checks M-14 … M-16 passed with the installed APK (2026-12-23).
 - **Date:** 2026-12-01
 - **ADRs followed:** ADR004 (app identity)
 
@@ -227,9 +227,9 @@ The `web` section (favicon in `public/icons/`) is left untouched; the website is
 
 | ID | Step | Expected |
 | --- | --- | --- |
-| M-14 | Look at the home screen, app drawer and Settings → Apps | "Movie Night" with the "M." icon |
-| M-15 | Use a launcher / icon shape with round icons | The whole "M." and dot are visible |
-| M-16 | Cold-start the app | Dark splash with the "M." mark, no white flash |
+| M-14 | Look at the home screen, app drawer and Settings → Apps | "Movie Night" with the "M." icon — **Passed** (reported by the developer, 2026-12-23) |
+| M-15 | Use a launcher / icon shape with round icons | The whole "M." and dot are visible — **Passed** (reported by the developer, 2026-12-23) |
+| M-16 | Cold-start the app | Dark splash with the "M." mark, no white flash — **Passed** (reported by the developer, 2026-12-23) |
 
 ### Technical assumptions
 
@@ -367,7 +367,7 @@ The website's CSS grain in `app/+html.tsx` still exists until the website is rem
 
 - **Type:** refactor, no behaviour change. Not a user story: required by the project convention added on 2026-12-01 ("reusable UI parts live in their own component", `.adf/project-context.md` → Development conventions). Done before Story_005 because Stories 005–007 change the same screens.
 - **Date:** 2026-12-01
-- **Status:** implementation complete; visual check M-20 pending; goes through code review and testing like a story.
+- **Status:** implementation complete; reviewed and tested; visual check M-20 passed (2026-12-23).
 
 ### What changed
 
@@ -421,7 +421,7 @@ Screens now compose these parts; their own styles only keep one-off layout. Spac
 
 | ID | Step | Expected |
 | --- | --- | --- |
-| M-20 | Compare login, Groups (with groups, empty, and after pulling the connection for the error), Profile (save a name → toast) and a group page (members, crown, "you", chevrons, member sheet, rename → toast) with before | Looks and behaves exactly as before |
+| M-20 | Compare login, Groups (with groups, empty, and after pulling the connection for the error), Profile (save a name → toast) and a group page (members, crown, "you", chevrons, member sheet, rename → toast) with before | Looks and behaves exactly as before — **Passed** (reported by the developer, 2026-12-23) |
 
 ### Technical assumptions
 
@@ -450,7 +450,7 @@ Verification after resolutions: `npx tsc --noEmit` pass; `npm test` pass — 13 
 
 ## Story_011 — Log in and stay logged in in the browser
 
-- **Status:** implementation complete; automated checks passed; M-21 (web) and M-22 (phone) passed (reported by the developer, 2026-12-23). Installing the PWA from the deployed website is still to be checked.
+- **Status:** implementation complete; automated checks passed; M-21 (web) and M-22 (phone) passed (reported by the developer, 2026-12-23). Logging in on the deployed website and installing the PWA from it passed (reported by the developer, 2026-12-23).
 - **Date:** 2026-12-23
 - **ADRs followed:** ADR002, ADR005, ADR008 §2–4
 
@@ -540,4 +540,4 @@ Source: `test-results.md`, 0 blocking and 4 low-severity defects.
 
 | ID | Step | Expected |
 | --- | --- | --- |
-| M-23 | On the phone: log in with the confirm key of the keyboard; open the "+" sheet and close it | You are logged in; the sheet slides away without changing |
+| M-23 | On the phone: log in with the confirm key of the keyboard; open the "+" sheet and close it | You are logged in; the sheet slides away without changing — **Passed** (reported by the developer, 2026-12-23) |
