@@ -1,4 +1,5 @@
-import type { User as SupabaseUser } from "@supabase/supabase-js";
+import { AppState } from "react-native";
+import { isAuthRetryableFetchError, type User as SupabaseUser } from "@supabase/supabase-js";
 import { supabase } from "./api";
 import type { User } from "../types/User";
 
@@ -36,9 +37,57 @@ export async function updateName(name: string): Promise<User> {
   return toUser(data.user);
 }
 
+/**
+ * Restores the login stored on the phone and confirms it with the server
+ * (Story_002, AC1, AC4; code review R-05).
+ *
+ * A stored session alone is not proof that the login is still valid: it may have been
+ * ended elsewhere. When one exists, the server is asked whether it still accepts it.
+ *
+ * @returns The logged-in user, or `null` when nothing is stored or the server rejected
+ *   the login (in which case it has been removed from the phone).
+ */
 export async function getCurrentUser(): Promise<User | null> {
   const { data } = await supabase.auth.getSession();
-  return data.session !== null ? toUser(data.session.user) : null;
+  if (data.session === null) return null;
+
+  const accepted = await confirmSessionWithServer();
+  return accepted ? toUser(data.session.user) : null;
+}
+
+/**
+ * Asks the server whether the current login is still accepted (Story_002, AC4; code review R-05).
+ *
+ * - Accepted → keep the login.
+ * - Server not reachable (no internet) → keep the stored login, so the app still opens
+ *   offline (BR-SESSION-001, AF-SESSION-003).
+ * - Rejected (ended elsewhere, expired refresh, deleted account) → remove the login from
+ *   the phone. Supabase then emits a logout event, which returns the app to the login screen.
+ *
+ * @returns `false` only when the server rejected the login.
+ */
+export async function confirmSessionWithServer(): Promise<boolean> {
+  const { error } = await supabase.auth.getUser();
+  if (error === null || isAuthRetryableFetchError(error)) return true;
+
+  await supabase.auth.signOut({ scope: "local" });
+  return false;
+}
+
+/**
+ * Re-checks a stored login with the server when the app comes back to the foreground
+ * (Story_002, AC4; code review R-05). Does nothing when no one is logged in.
+ *
+ * Runs in the background, so unexpected errors are swallowed: the next foreground return
+ * or the regular token renewal checks again.
+ */
+async function revalidateStoredLogin(): Promise<void> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (data.session !== null) await confirmSessionWithServer();
+  } catch {
+    // Intentionally ignored; see above.
+  }
 }
 
 export function onAuthChange(callback: (user: User | null) => void): () => void {
@@ -46,4 +95,31 @@ export function onAuthChange(callback: (user: User | null) => void): () => void 
     callback(session !== null ? toUser(session.user) : null);
   });
   return () => data.subscription.unsubscribe();
+}
+
+/**
+ * Keeps the login renewed only while the app is on screen, and re-checks it whenever the
+ * app returns to the foreground (Story_002, ADR002, BR-SESSION-001, AC4; code review R-05).
+ *
+ * Supabase renews the access token with a timer. On a phone that timer should only run
+ * while the app is active: it is started when the app comes to the foreground (and right
+ * away if it already is) and stopped in the background. Each return to the foreground
+ * also asks the server whether the login is still accepted, so a login ended elsewhere
+ * sends the user to the login screen without waiting for the token to expire. The initial
+ * check at app start is done by `getCurrentUser`.
+ *
+ * @returns A function that stops watching the app state.
+ */
+export function watchAppStateForTokenRefresh(): () => void {
+  const applyRefreshState = (state: string | null | undefined) => {
+    if (state === "active") supabase.auth.startAutoRefresh();
+    else supabase.auth.stopAutoRefresh();
+  };
+
+  applyRefreshState(AppState.currentState);
+  const subscription = AppState.addEventListener("change", (state) => {
+    applyRefreshState(state);
+    if (state === "active") void revalidateStoredLogin();
+  });
+  return () => subscription.remove();
 }

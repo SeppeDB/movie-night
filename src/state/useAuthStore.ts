@@ -4,6 +4,7 @@ import {
   login as loginService,
   logout as logoutService,
   onAuthChange,
+  watchAppStateForTokenRefresh,
   signUp as signUpService,
   updateName as updateNameService,
 } from "../services/authService";
@@ -26,11 +27,30 @@ export const useAuthStore = create<AuthState>((set) => ({
   isAuthenticated: false,
   isInitialized: false,
   isLoading: false,
+  /**
+   * Restores a stored login and keeps the auth state in sync (Story_002).
+   *
+   * Reads the session kept in secure storage and confirms it with the server (a failure
+   * to restore it shows the login screen instead of hanging; code review R-06), follows
+   * login/logout/rejected-session changes from Supabase (a rejected session sets the user to `null`, which sends the
+   * app back to the login screen), and renews the login while the app is in the foreground.
+   *
+   * @returns A cleanup function that stops both listeners.
+   */
   init: () => {
-    getCurrentUser().then((user) => {
-      set({ user, isAuthenticated: user !== null, isInitialized: true });
-    });
-    return onAuthChange((user) => set({ user, isAuthenticated: user !== null }));
+    getCurrentUser()
+      .then((user) => {
+        set({ user, isAuthenticated: user !== null, isInitialized: true });
+      })
+      .catch(() => {
+        set({ user: null, isAuthenticated: false, isInitialized: true });
+      });
+    const stopAuthListener = onAuthChange((user) => set({ user, isAuthenticated: user !== null }));
+    const stopRefreshWatcher = watchAppStateForTokenRefresh();
+    return () => {
+      stopAuthListener();
+      stopRefreshWatcher();
+    };
   },
   login: async (email, password) => {
     set({ isLoading: true });

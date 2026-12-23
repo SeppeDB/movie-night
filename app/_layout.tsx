@@ -6,9 +6,15 @@ import { useEffect } from "react";
 import { useFonts } from "expo-font";
 import { Fraunces_400Regular_Italic, Fraunces_600SemiBold } from "@expo-google-fonts/fraunces";
 import { DMSans_400Regular, DMSans_500Medium, DMSans_700Bold } from "@expo-google-fonts/dm-sans";
+import { GrainOverlay } from "../src/components/GrainOverlay";
 import { useAuthStore } from "../src/state/useAuthStore";
 import { colors } from "../src/theme";
 
+/**
+ * Root of the app: restores the login (auth store), loads the fonts, applies the dark
+ * background and renders the film-grain overlay above every screen
+ * (Story_002; Story_004, ADR005).
+ */
 export default function RootLayout() {
   const init = useAuthStore((state) => state.init);
   useEffect(() => init(), [init]);
@@ -26,6 +32,7 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <View style={styles.root}>
         <Slot />
+        <GrainOverlay />
       </View>
     </SafeAreaProvider>
   );

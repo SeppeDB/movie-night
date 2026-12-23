@@ -1,13 +1,22 @@
 import { StyleSheet } from 'react-native';
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabButton } from '../../../src/components/TabButton';
 import { colors } from '../../../src/theme';
 
+/**
+ * Bottom tab navigation (Groups, Profile).
+ *
+ * The tab bar adds the bottom safe-area inset so it stays above Android's
+ * navigation bar in edge-to-edge mode (Story_001, AC5).
+ */
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
+
   return (
     <Tabs style={styles.tabs}>
       <TabSlot style={styles.slot} />
-      <TabList style={styles.tabBar}>
+      <TabList style={[styles.tabBar, { paddingBottom: insets.bottom }]}>
         <TabTrigger name="index" href="/" asChild>
           <TabButton icon="people-outline" activeIcon="people" label="Groups" />
         </TabTrigger>

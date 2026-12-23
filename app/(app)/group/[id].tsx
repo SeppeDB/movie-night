@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Share, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
   deleteGroup,
@@ -12,12 +13,11 @@ import {
   transferOwnership,
 } from '../../../src/services/groupService';
 import { useAuthStore } from '../../../src/state/useAuthStore';
+import { useToast } from '../../../src/hooks/useToast';
 import type { GroupDetails, GroupMember } from '../../../src/types/Group';
-import { Screen } from '../../../src/components/primitives/Screen';
 import { Stack } from '../../../src/components/primitives/Stack';
 import { Text } from '../../../src/components/primitives/Text';
 import { Icon } from '../../../src/components/primitives/Icon';
-import { Spinner } from '../../../src/components/primitives/Spinner';
 import { Avatar } from '../../../src/components/primitives/Avatar';
 import { InputField } from '../../../src/components/primitives/InputField';
 import { Menu } from '../../../src/components/primitives/Menu';
@@ -28,14 +28,29 @@ import { Dialog } from '../../../src/components/Dialog';
 import { BottomSheet } from '../../../src/components/BottomSheet';
 import { SheetOption } from '../../../src/components/SheetOption';
 import { StyledButton } from '../../../src/components/StyledButton';
-import { colors, layout, spacing } from '../../../src/theme';
+import { PosterTitle } from '../../../src/components/PosterTitle';
+import { PageContent } from '../../../src/components/PageContent';
+import { memberCountLabel } from '../../../src/utils/format';
+import { LoadingState } from '../../../src/components/LoadingState';
+import { ErrorState } from '../../../src/components/ErrorState';
+import { List } from '../../../src/components/List';
+import { ListRow } from '../../../src/components/ListRow';
+import { colors, spacing } from '../../../src/theme';
 
 type Sheet = 'none' | 'invite' | 'rename' | 'member';
 type Confirm = 'none' | 'leave' | 'delete' | 'transfer' | 'remove';
 
+/**
+ * Group page: members with the owner's crown, the ⋮ menu (invite, rename, leave, delete),
+ * member management sheets, confirmation dialogs and toasts.
+ *
+ * Content and toasts keep clear of Android's navigation bar using the bottom safe-area
+ * inset, because this screen has no tab bar (Story_001, AC5).
+ */
 export default function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const currentUserId = useAuthStore((state) => state.user?.id);
+  const insets = useSafeAreaInsets();
   const [group, setGroup] = useState<GroupDetails | null>(null);
   const [error, setError] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -46,8 +61,7 @@ export default function GroupScreen() {
   const [newName, setNewName] = useState('');
   const [renameError, setRenameError] = useState('');
   const [codeRenewed, setCodeRenewed] = useState(false);
-  const [toast, setToast] = useState('');
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { toast, showToast } = useToast();
 
   const load = useCallback(async () => {
     setError('');
@@ -61,16 +75,6 @@ export default function GroupScreen() {
   useEffect(() => {
     load();
   }, [load]);
-
-  useEffect(() => () => {
-    if (toastTimer.current !== null) clearTimeout(toastTimer.current);
-  }, []);
-
-  const showToast = (message: string) => {
-    if (toastTimer.current !== null) clearTimeout(toastTimer.current);
-    setToast(message);
-    toastTimer.current = setTimeout(() => setToast(''), 2500);
-  };
 
   const isOwner = group !== null && group.ownerId === currentUserId;
   const otherMembers = group?.members.filter((member) => member.id !== currentUserId) ?? [];
@@ -229,63 +233,54 @@ export default function GroupScreen() {
           ) : undefined
         }
       />
-      <Screen padding="lg">
-        <View style={styles.content}>
-          {error !== '' ? (
-            <Text color={colors.danger}>{error}</Text>
-          ) : group === null ? (
-            <View style={styles.centered}>
-              <Spinner size="large" color={colors.primary} />
-            </View>
-          ) : (
-            <>
-              <View>
-                <Text font="display" style={styles.title} testID="group-title">
-                  {group.name}{'⁠'}<Text font="display" style={styles.title} color={colors.primary}>.</Text>
-                </Text>
-                <View style={styles.rule} />
-              </View>
+      <PageContent bottomSpace={spacing.xl + insets.bottom}>
+        {error !== '' ? (
+          <ErrorState message={error} />
+        ) : group === null ? (
+          <LoadingState />
+        ) : (
+          <>
+            <PosterTitle lines={[group.name]} size="title" testID="group-title" />
 
-              <Stack gap="sm">
-                <Text size="sm" weight="medium" color={colors.textMuted}>
-                  {group.memberCount} {group.memberCount === 1 ? 'member' : 'members'}
-                </Text>
-                <View style={styles.list}>
-                  {group.members.map((member) => {
-                    const canManage = isOwner && member.id !== currentUserId;
-                    return (
-                      <Pressable
-                        key={member.id}
-                        onPress={canManage ? () => openMember(member) : undefined}
-                        disabled={!canManage}
-                        accessibilityRole={canManage ? 'button' : undefined}
-                        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-                        testID={`member-${member.id}`}
-                      >
-                        <Avatar name={member.name} size="sm" />
-                        <View style={styles.memberName}>
-                          <Text size="lg" numberOfLines={1} style={styles.nameText}>{member.name}</Text>
-                          {member.id === group.ownerId && (
-                            <MaterialCommunityIcons
-                              name="crown"
-                              size={18}
-                              color={colors.primary}
-                              accessibilityLabel="Owner"
-                              testID="owner-crown"
-                            />
-                          )}
-                        </View>
-                        {member.id === currentUserId && <Text size="sm" color={colors.textMuted}>you</Text>}
-                        {canManage && <Icon name="chevron-forward" size={20} color={colors.textMuted} />}
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </Stack>
-            </>
-          )}
-        </View>
-      </Screen>
+            <Stack gap="sm">
+              <Text size="sm" weight="medium" color={colors.textMuted}>
+                {memberCountLabel(group.memberCount)}
+              </Text>
+              <List>
+                {group.members.map((member) => {
+                  const canManage = isOwner && member.id !== currentUserId;
+                  return (
+                    <ListRow
+                      key={member.id}
+                      title={member.name}
+                      leading={<Avatar name={member.name} size="sm" />}
+                      titleAccessory={
+                        member.id === group.ownerId ? (
+                          <MaterialCommunityIcons
+                            name="crown"
+                            size={18}
+                            color={colors.primary}
+                            accessibilityLabel="Owner"
+                            testID="owner-crown"
+                          />
+                        ) : undefined
+                      }
+                      trailing={
+                        <>
+                          {member.id === currentUserId && <Text size="sm" color={colors.textMuted}>you</Text>}
+                          {canManage && <Icon name="chevron-forward" size={20} color={colors.textMuted} />}
+                        </>
+                      }
+                      onPress={canManage ? () => openMember(member) : undefined}
+                      testID={`member-${member.id}`}
+                    />
+                  );
+                })}
+              </List>
+            </Stack>
+          </>
+        )}
+      </PageContent>
 
       <Menu visible={menuOpen} onClose={() => setMenuOpen(false)} items={menuItems} />
 
@@ -318,7 +313,7 @@ export default function GroupScreen() {
       </BottomSheet>
 
       <BottomSheet visible={sheet === 'member'} onClose={() => setSheet('none')} title={selectedMember?.name}>
-        <View style={styles.options}>
+        <List>
           <SheetOption
             icon={<MaterialCommunityIcons name="crown-outline" size={26} color={colors.primary} />}
             title="Make owner"
@@ -332,7 +327,7 @@ export default function GroupScreen() {
             onPress={() => askConfirm('remove')}
             testID="remove-member-option"
           />
-        </View>
+        </List>
       </BottomSheet>
 
       <Dialog
@@ -346,36 +341,12 @@ export default function GroupScreen() {
         onCancel={() => setConfirm('none')}
       />
 
-      <Toast visible={toast !== ''} message={toast} />
+      <Toast visible={toast !== ''} message={toast} bottomInset={insets.bottom} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  content: {
-    width: '100%',
-    maxWidth: layout.maxContentWidth,
-    alignSelf: 'center',
-    gap: spacing.xl + 8,
-    paddingBottom: spacing.xl,
-  },
-  centered: { paddingVertical: spacing.xl, alignItems: 'center' },
-  rule: { width: 48, height: 3, backgroundColor: colors.primary, marginTop: spacing.lg },
-  title: { fontSize: 44, lineHeight: 54 },
   code: { fontSize: 44, lineHeight: 54, letterSpacing: 6, color: colors.primary, paddingVertical: spacing.sm },
-  list: { borderTopWidth: 1, borderTopColor: colors.border },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: 56,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  rowPressed: { backgroundColor: colors.surfaceAlt },
-  memberName: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  nameText: { flexShrink: 1 },
-  options: { borderTopWidth: 1, borderTopColor: colors.border },
 });

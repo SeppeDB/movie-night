@@ -1,15 +1,25 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '../src/state/useAuthStore';
 import { InputField } from '../src/components/primitives/InputField';
 import { StyledButton } from '../src/components/StyledButton';
 import { Stack } from '../src/components/primitives/Stack';
 import { Text } from '../src/components/primitives/Text';
+import { PosterTitle } from '../src/components/PosterTitle';
 import { colors, fonts, spacing } from '../src/theme';
 
 type Mode = 'login' | 'signup';
 
+/**
+ * Login and sign-up screen; switches between both modes and validates that all fields
+ * are filled in before calling the auth store. Pressing Enter in the password field submits
+ * the form, but not while a request is still running (test defect D-3).
+ *
+ * Pads its content by the top and bottom safe-area insets so nothing sits under Android's
+ * status or navigation bar (Story_001, AC5).
+ */
 export default function LoginScreen() {
   const [mode, setMode] = useState<Mode>('login');
   const [name, setName] = useState('');
@@ -18,10 +28,12 @@ export default function LoginScreen() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const { login, signUp, isLoading, isAuthenticated } = useAuthStore();
+  const insets = useSafeAreaInsets();
 
   if (isAuthenticated) return <Redirect href="/" />;
 
   const handleSubmit = async () => {
+    if (isLoading) return;
     setError('');
     setInfo('');
     if (email.trim() === '' || password === '' || (mode === 'signup' && name.trim() === '')) {
@@ -49,15 +61,14 @@ export default function LoginScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        { paddingTop: spacing.xl + insets.top, paddingBottom: spacing.xl + insets.bottom },
+      ]}
+    >
       <View style={styles.content}>
-        <View>
-          <Text size="display" font="display">Movie</Text>
-          <Text size="display" font="display">
-            Night<Text size="display" font="display" color={colors.primary}>.</Text>
-          </Text>
-          <View style={styles.rule} />
-        </View>
+        <PosterTitle lines={['Movie', 'Night']} style={styles.title} />
 
         <Stack gap="lg">
           {mode === 'signup' && (
@@ -74,6 +85,7 @@ export default function LoginScreen() {
             label="Password"
             value={password}
             onChangeText={setPassword}
+            onSubmit={handleSubmit}
             secureTextEntry
             testID="password-input"
             error={error !== '' ? error : undefined}
@@ -108,11 +120,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xl,
     backgroundColor: colors.background,
   },
   content: { width: '100%', maxWidth: 420, gap: spacing.xl + 8 },
-  rule: { width: 48, height: 3, backgroundColor: colors.primary, marginTop: spacing.lg, marginBottom: spacing.md },
+  title: { paddingBottom: spacing.md },
   italic: { fontFamily: fonts.displayItalic, fontSize: 20 },
   underline: { textDecorationLine: 'underline' },
   toggle: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },

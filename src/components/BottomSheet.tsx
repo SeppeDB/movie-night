@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './primitives/Text';
 import { colors, layout, spacing } from '../theme';
 
@@ -10,12 +11,27 @@ interface BottomSheetProps {
   children: ReactNode;
 }
 
+/**
+ * Sheet that slides up from the bottom over a dimmed backdrop; tapping the backdrop closes it.
+ *
+ * Draws edge-to-edge on Android (behind the status and navigation bars) and pads
+ * its content above the navigation bar with the bottom safe-area inset (Story_001, AC5).
+ */
 export function BottomSheet({ visible, onClose, title, children }: BottomSheetProps) {
+  const insets = useSafeAreaInsets();
+
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+    >
       <View style={styles.container}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-        <View style={styles.sheet} testID="bottom-sheet">
+        <View style={[styles.sheet, { paddingBottom: spacing.xl + insets.bottom }]} testID="bottom-sheet">
           <View style={styles.handle} />
           {title !== undefined && <Text font="display" style={styles.title}>{title}</Text>}
           {children}
@@ -40,7 +56,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm + 4,
-    paddingBottom: spacing.xl,
     gap: spacing.md,
   },
   handle: {

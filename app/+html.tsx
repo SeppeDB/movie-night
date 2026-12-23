@@ -13,7 +13,6 @@ const registerServiceWorker = `
   }
 `;
 
-
 export default function Root({ children }: PropsWithChildren) {
   const { htmlAttributes, bodyAttributes, headNodes, bodyNodes } = useServerDocumentContext();
 
@@ -45,18 +44,5 @@ export default function Root({ children }: PropsWithChildren) {
   );
 }
 
-const grain =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")";
-
-const pageStyles = `
-  body { background-color: #0B0B0C; }
-  body::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 9999;
-    opacity: 0.07;
-    background-image: ${grain};
-  }
-`;
+/** Keeps the page dark while the app loads. The film grain is drawn by `GrainOverlay` (Story_011, ADR008 §4). */
+const pageStyles = 'body { background-color: #0B0B0C; }';

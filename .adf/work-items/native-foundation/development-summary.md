@@ -1,0 +1,543 @@
+# Development Summary — native-foundation
+
+## Story_001 — Use the existing features in the Android app
+
+- **Status:** implementation complete; device checks M-1 … M-10 passed on the Samsung Galaxy S24 in Expo Go (reported by the developer, 2026-11-29).
+- **Date:** 2026-11-29
+- **ADRs followed:** ADR001 (native Expo app), ADR006 (Jest + jest-expo + React Native Testing Library)
+
+### What changed and why
+
+| Area | Change | Reason |
+| --- | --- | --- |
+| Supabase client | Removed the browser check and `window.localStorage`; native auth options (`persistSession: false`, `autoRefreshToken: true`, `detectSessionInUrl: false`); JSDoc with Story_001 reference | On React Native `window` exists but `localStorage` does not, so the old check picked a non-existent browser storage. Persisting the session is Story_002. |
+| Test setup | Added `jest`, `jest-expo`, `@testing-library/react-native`, `react-test-renderer` (pinned to `19.3.0` to match React) and `@types/jest`; `npm test` script; Jest config with the `jest-expo` preset | ADR006: an executable automated test suite for the development and testing agents. |
+| TypeScript | `tsconfig.json`: `"types": ["jest"]` | TypeScript 6 no longer loads `@types/*` packages automatically; test files need the Jest globals. |
+| Smoke tests | New login-screen tests | Story_001 test scenario "a smoke component test renders the login screen". |
+
+Existing screens, components and services needed no changes: the Android bundle compiles all of them (see verification). The browser-only invite share in the group page is only run when "Share invite" is tapped and is replaced in Story_005.
+
+### Changed files
+
+**Configuration**
+- `package.json` (dev dependencies, `test` script, `jest` config)
+- `package-lock.json`
+- `tsconfig.json`
+
+**Services**
+- `src/services/api.ts`
+
+**Tests**
+- `__tests__/screens/login.test.tsx` (new)
+
+### Traceability
+
+| Acceptance criterion | Covered by |
+| --- | --- |
+| AC1 login screen shown without errors on Android | Android bundle compiles (`expo export --platform android`); `login.test.tsx` "renders the login form natively"; device check M-1 |
+| AC2 log in shows groups | Device check M-2 (needs the real Supabase backend) |
+| AC3 existing group actions behave as today | Device checks M-3 … M-6 |
+| AC4 change display name | Device check M-7 |
+| AC5 widths 360/384/412, no horizontal scroll, 48 dp targets, nothing under the system bars | Device checks M-8, M-10; `safeArea.test.tsx` |
+| AC6 `npm test` and `npx tsc --noEmit` pass | Verification below |
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | Pass — 2 suites, 7 tests (after the safe-area fix) |
+| `npx expo export --platform android` | Pass — 1292 modules bundled into the Android (Hermes) bundle, no errors |
+
+### Manual verification (Samsung Galaxy S24, Expo Go)
+
+Run `npx expo start`, scan the QR code with Expo Go.
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-1 | Open the app | Login screen, no red error screen |
+| M-2 | Log in with the demo account | Groups tab with the demo groups |
+| M-3 | "+" → Start a group, then Join with a code | Group created / joined, group page opens |
+| M-4 | Open a group | Members, owner crown, "you" marker |
+| M-5 | ⋮ as owner: Rename, Invite friends (sheet opens; don't share yet), Make a new code, Make owner, Remove member | Each works with its dialog/toast |
+| M-6 | ⋮ as member: Leave; as owner: Delete | Group leaves the list |
+| M-7 | Profile: change display name, Save | Name saved, toast shown |
+| M-8 | Scroll every screen | No horizontal scrolling or cut-off text; buttons easy to tap |
+| M-9 | Wrong password; invalid invite code | Existing error messages |
+
+### Fix after device check: content under the status and navigation bars
+
+- **Found by:** developer on the Samsung Galaxy S24 (Expo Go): the app bar overlapped the status bar and the tab bar overlapped Android's navigation bar (AC5).
+- **Cause:** Android draws apps edge-to-edge (behind both system bars); the web version never needed safe-area handling, so no screen used the insets from `react-native-safe-area-context`.
+- **Change:** the runtime safe-area insets are applied where UI touches a screen edge:
+
+| Where | Change |
+| --- | --- |
+| `AppBar` | Extends under the status bar and pads its content by the top inset |
+| Tab bar (`(tabs)/_layout.tsx`) | Pads by the bottom inset, above the navigation bar |
+| Login screen | Pads top and bottom by the insets |
+| `BottomSheet`, `Dialog`, `Menu` | Modals draw edge-to-edge (`statusBarTranslucent`, `navigationBarTranslucent`) so the backdrop covers the system bars; the sheet pads its content by the bottom inset; the ⋮ menu is offset by the top inset to stay below the app bar |
+| Group page | Content and toast keep clear of the navigation bar (no tab bar on that screen) |
+| `Toast` | New optional `bottomInset` prop |
+
+- **Files:** `src/components/AppBar.tsx`, `src/components/BottomSheet.tsx`, `src/components/Dialog.tsx`, `src/components/primitives/Menu.tsx`, `src/components/primitives/Toast.tsx`, `app/(app)/(tabs)/_layout.tsx`, `app/login.tsx`, `app/(app)/group/[id].tsx`.
+- **Tests:** `src/components/safeArea.test.tsx` (new) checks the app bar, bottom sheet and toast against phone-like insets (top 40, bottom 24). `jest.setup.ts` (new) registers the library's Jest mock for safe areas; `package.json` Jest config adds it as setup file.
+- **Verification:** `npx tsc --noEmit` pass; `npm test` pass (2 suites, 7 tests); Android bundle pass.
+- **Extra device check M-10:** on every screen, nothing sits under the status bar or the navigation bar; open a bottom sheet, a dialog and the ⋮ menu: backdrop covers the whole screen, sheet buttons are above the navigation bar, the menu drops right below the app bar.
+
+### Technical assumptions
+
+- **TA-1:** Screen tests live in `__tests__/screens/` instead of next to the screen files (ADR006 says "next to the code"). Expo Router turns every file inside `app/` into a route, so a test file there would become a broken screen. Tests for code outside `app/` will live next to that code. No functional impact.
+- **TA-2:** `react-test-renderer` is pinned to exactly `19.3.0`; npm otherwise selects 19.3.1, which requires React 19.3.1 and breaks installation. No functional impact.
+
+### Known gaps / risks
+
+- Session is in memory only until Story_002: closing the app logs the user out (expected for this story).
+- R-3 (possible URL polyfill need for supabase-js on React Native) can only be confirmed on the device (M-2).
+- Testing Library 14 renders asynchronously; tests must `await render(...)` and `await fireEvent...`.
+
+---
+
+## Story_002 — Stay logged in after closing the app
+
+- **Status:** implementation complete; device checks M-11, M-13 and M-13b passed on the phone (Galaxy S24, release APK, 2026-12-23); M-12 (a few days unused) pending.
+- **Date:** 2026-11-29
+- **ADRs followed:** ADR002 (session in secure storage, foreground refresh)
+
+### What changed and why
+
+| Area | Change | Reason |
+| --- | --- | --- |
+| Secure session storage | New `secureSessionStorage` adapter on `expo-secure-store` (Android Keystore). Values are URL-encoded and stored as numbered chunks of at most 1800 characters plus a chunk count; leftover chunks of a previous longer value are removed; a missing chunk reads as "no session" | BR-SESSION-002, NFR-SEC-001. A Supabase session is often larger than one secure-storage value (2048-byte limit on Android). URL-encoding makes every character one byte, so names with accents or non-Latin letters cannot push a chunk over the byte limit. |
+| Supabase client | `storage: secureSessionStorage`, `persistSession: true` | BR-SESSION-001: the login survives app restarts until logout. |
+| Token renewal | New `watchAppStateForTokenRefresh()` in `authService`: starts Supabase auto-refresh when the app is active (also immediately if it already is), stops it in the background | ADR002; Supabase's recommended React Native setup; renewal resumes when the app returns. |
+| Auth store | `init()` also starts the refresh watcher and returns one cleanup for both listeners | Sign-in logic stays in `authService` / `useAuthStore` (AC5, C-5). A session rejected by the server arrives as a logout event, setting the user to `null`, which returns the app to the login screen (AC4). |
+| Dependency | `expo-secure-store` `~58.0.3` (installed with `npx expo install`; Expo added its config plugin to `app.json`) | ADR002 |
+
+### Changed files
+
+**Configuration**
+- `package.json`, `package-lock.json` (`expo-secure-store`)
+- `app.json` (`expo-secure-store` config plugin, added by Expo)
+
+**Services**
+- `src/services/secureSessionStorage.ts` (new)
+- `src/services/api.ts`
+- `src/services/authService.ts`
+
+**State**
+- `src/state/useAuthStore.ts`
+
+**Tests**
+- `src/services/secureSessionStorage.test.ts` (new, 8 tests)
+- `src/services/authService.test.ts` (new, 4 tests)
+
+### Traceability
+
+| Acceptance criterion | Covered by |
+| --- | --- |
+| AC1 close and reopen → still logged in | `api.ts` persistence; device check M-11 |
+| AC2 still logged in after several days | No time-based expiry on the phone; foreground refresh renews on return (`authService.test.ts`); device check M-12 (re-check after a few days) |
+| AC3 stored only in secure storage, also when larger than one value | `secureSessionStorage.test.ts`: large values split into chunks ≤ 1800 chars, non-Latin names within 2048 bytes |
+| AC4 rejected login → login screen | Supabase emits a logout event → `onAuthChange` sets user `null` → auth guard redirects; device check M-13 |
+| AC5 sign-in only through `authService` / `useAuthStore` | Refresh watcher lives in `authService`; screens unchanged |
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | Pass — 4 suites, 19 tests |
+| `npx expo export --platform android` | Pass — 1295 modules |
+
+### Manual verification (Samsung Galaxy S24, Expo Go)
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-11 | Log in, swipe the app away from recent apps (fully close), open it again | Groups tab, no login screen |
+| M-12 | Leave the app unused for a few days, then open it | Still logged in |
+| M-13 | While logged in on the phone, end the session elsewhere (Supabase dashboard → Authentication → Users → the user → sign out / or log out the same account via the API), then bring the app to the foreground | The app returns to the login screen |
+
+In Expo Go, "fully close" means swiping Expo Go away. Reopening the project from Expo Go's recent list counts as an app restart.
+
+### Technical assumptions
+
+- **TA-3:** Chunk size 1800 characters after URL-encoding (each character one byte), leaving margin below Android's 2048-byte warning threshold. No functional impact.
+- **TA-4:** Token renewal is paused while the app is in the background; on return it resumes and renews an expired access token with the stored refresh token. No functional impact (the user stays logged in, BR-SESSION-001).
+
+### Known gaps / risks
+
+- Clearing cached data when the session is rejected or on logout follows in Story_007 / Story_008 (no cache exists yet).
+- M-12 needs real elapsed time; it can be re-checked later and recorded by the testing step.
+
+---
+
+## Story_003 — Recognise Movie Night on the phone
+
+- **Status:** implementation complete; launcher/splash checks M-14 … M-16 wait for the first APK (Story_010), because Expo Go always shows its own name and icon.
+- **Date:** 2026-12-01
+- **ADRs followed:** ADR004 (app identity)
+
+### What changed and why
+
+| Area | Change | Reason |
+| --- | --- | --- |
+| App identity (`app.json`) | `slug: movie-night`, `scheme: movienight`, `android.package: be.ucll.movienight` (name "Movie Night" and dark interface style were already set) | ADR004; BR-APP-002. The scheme prepares future OAuth and email-verification links (C-5). |
+| Launcher icon | `assets/icon.png` (1024 × 1024): the serif "M." with yellow dot on `#0B0B0C` | Replaces the web icon reference. |
+| Adaptive icon | `assets/adaptive-icon.png`: the "M." on a **transparent** layer, background colour `#0B0B0C` | Previously the full dark icon sat on a **white** background layer, which Android shows as a dark square inside a white shape. The mark spans 43 % of the width; its farthest corner is ~265 px from the centre, inside Android's ~338 px safe-zone circle, so round and squircle masks don't cut it (measured when generated). |
+| Splash screen | `expo-splash-screen` config plugin: `assets/splash-icon.png` (mark only), `imageWidth: 180`, background `#0B0B0C` | AC3: dark Movie Night splash instead of a white screen. |
+| Dependency | `expo-splash-screen ~58.0.15` (via `npx expo install`) | ADR004 |
+
+The `web` section (favicon in `public/icons/`) is left untouched; the website is removed in Story_009.
+
+### Changed files
+
+**Configuration**
+- `app.json`
+- `package.json`, `package-lock.json` (`expo-splash-screen`)
+
+**Assets** (new)
+- `assets/icon.png`
+- `assets/adaptive-icon.png`
+- `assets/splash-icon.png`
+
+**Tests**
+- `__tests__/config/appIdentity.test.ts` (new, 5 tests)
+
+### Traceability
+
+| Acceptance criterion | Covered by |
+| --- | --- |
+| AC1 listed as "Movie Night" with its icon | Generated native project: `app_name` = "Movie Night", launcher mipmaps present; `appIdentity.test.ts`; device check M-14 (APK) |
+| AC2 "M." fully visible under round/squircle masks | Safe-zone measurement at generation (round-mask preview checked); device check M-15 (APK) |
+| AC3 dark splash instead of white | Generated `splashscreen_background` = `#0B0B0C`; `appIdentity.test.ts`; device check M-16 (APK) |
+| AC4 "Movie Night" in Settings → Apps | Generated `app_name`; device check M-14 (APK) |
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `npx expo config --type public` | Pass — config resolves with all plugins |
+| `npx expo prebuild --platform android --no-install` (temporary, `android/` deleted afterwards, `package.json` unchanged) | `app_name` "Movie Night"; `applicationId`/`namespace` `be.ucll.movienight`; `movienight://` intent filter; launcher mipmaps for all densities and `mipmap-anydpi-v26` adaptive icon; `iconBackground` and `splashscreen_background` `#0B0B0C` |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | Pass — 5 suites, 24 tests |
+| `npx expo export --platform android` | Pass — 1295 modules |
+
+### Manual verification (installed APK, after Story_010)
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-14 | Look at the home screen, app drawer and Settings → Apps | "Movie Night" with the "M." icon |
+| M-15 | Use a launcher / icon shape with round icons | The whole "M." and dot are visible |
+| M-16 | Cold-start the app | Dark splash with the "M." mark, no white flash |
+
+### Technical assumptions
+
+- **TA-5:** Splash image width 180 dp on the dark background (Expo's recommended range is roughly 150–200 dp). Visual only.
+- **TA-6:** The launcher icon mark spans ~62 % of the icon width; adaptive foreground ~46 %; splash mark ~86 % of its image. Visual only, tuned to match the previous web icon.
+
+---
+
+## Story_004 — See the familiar film-grain look
+
+- **Status:** implementation complete; device checks M-17 … M-19 passed (2026-12-23).
+- **Date:** 2026-12-01
+- **ADRs followed:** ADR005 (film grain as a tiled image overlay)
+
+### What changed and why
+
+| Area | Change | Reason |
+| --- | --- | --- |
+| Grain texture | `assets/grain.png` (160 px), `grain@2x.png` (320 px), `grain@3x.png` (480 px): greyscale noise with independent pixels, so the tile repeats without visible seams | Recreates the website's 160 px SVG noise tile (DEC-008). Density variants keep the grain as fine as on the web; Android picks the matching one (the S24 uses @3x). Greyscale keeps the files small (26 / 103 / 231 KB). |
+| `GrainOverlay` component | Full-screen `Image` with `resizeMode="repeat"`, `opacity: 0.07` (same as the website), `pointerEvents: 'none'`, hidden from screen readers | AC1–AC3: visible texture, taps pass through, text stays readable; decorative only, so not announced by TalkBack. |
+| Root layout | `GrainOverlay` rendered once above all screens | One overlay for the whole app (ADR005). Sheets, dialogs and menus open in their own window and stay uncovered, as on the website. |
+
+The website's CSS grain in `app/+html.tsx` still exists until the website is removed in Story_009.
+
+### Fix (2026-12-23) — overlay blocked all taps on Android
+
+- **Found:** installing the release APK on a phone; no button on the login screen responded (AC2 not met, the case M-18 checks for).
+- **Cause:** `pointerEvents: "none"` was set on the `Image`. React Native on Android only honours it on a `View`, so the overlay received every tap. The unit test only checked that the style was present.
+- **Change:** `GrainOverlay` wraps the `Image` in a full-screen `View` with `pointerEvents: "none"`; the test now requires it to be on a `View`.
+- **Verified:** `npm test` (56 tests) and `npx tsc --noEmit` pass. Release build on an Android emulator: "Log in" with empty fields shows the validation message, and "Create an account" opens the sign-up form. M-17 to M-19 passed on the phone (Galaxy S24, release APK, 2026-12-23).
+
+### Changed files
+
+**Screens**
+- `app/_layout.tsx`
+
+**Components**
+- `src/components/GrainOverlay.tsx` (new)
+
+**Assets** (new)
+- `assets/grain.png`, `assets/grain@2x.png`, `assets/grain@3x.png`
+
+**Tests**
+- `src/components/GrainOverlay.test.tsx` (new, 4 tests)
+
+### Traceability
+
+| Acceptance criterion | Covered by |
+| --- | --- |
+| AC1 subtle grain visible on every screen | Overlay in the root layout, tiled full-screen (`GrainOverlay.test.tsx`); device check M-17 |
+| AC2 every tap reaches the element underneath | `pointerEvents: 'none'` (`GrainOverlay.test.tsx`); device check M-18 |
+| AC3 text as readable as without grain | Opacity 0.07, same as the website (`GrainOverlay.test.tsx` caps it at 0.08); device check M-19 |
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | Pass — 6 suites, 28 tests |
+| `npx expo export --platform android` | Pass — 1297 modules; `grain.png` bundled with 3 density variations |
+
+### Manual verification (Samsung Galaxy S24, Expo Go)
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-17 | Open Groups, Profile, a group page and the login screen | A faint grain over the dark background on each, similar to the website |
+| M-18 | On the Groups tab, tap a group row, the "+" button and both tabs; in a group, tap ⋮ and the back arrow | Every tap works as before |
+| M-19 | Read the headings, member names and small muted text | Readable, no noticeable dimming |
+
+### Technical assumptions
+
+- **TA-7:** Texture made with Pillow's Gaussian noise (σ 64 around mid-grey) rather than the SVG `feTurbulence` filter; at 7 % opacity the two look alike. Visual only.
+
+---
+
+## Rework after code review (Story_001 – Story_004)
+
+- **Date:** 2026-12-01
+- **Source:** `code-review.md` (combined review of Story_001–004): overall *rework-required* because of blocking finding R-05.
+
+| Finding | Story | Severity | Resolution |
+| --- | --- | --- | --- |
+| R-05 | 002 | Blocking | **Fixed.** `getCurrentUser()` no longer trusts the stored session alone: when one exists, `confirmSessionWithServer()` calls `supabase.auth.getUser()`. Accepted → keep; server not reachable (`isAuthRetryableFetchError`, i.e. offline) → keep the stored login so offline start keeps working; rejected → `signOut({ scope: 'local' })`, which emits a logout event and returns the app to the login screen. The same check runs whenever the app returns to the foreground (`watchAppStateForTokenRefresh` → `revalidateStoredLogin`, which swallows unexpected errors because it runs in the background). AC4 is now met at app start and on return, without waiting for the access token to expire. |
+| R-06 | 002 | Non-blocking | **Fixed.** `secureSessionStorage.getItem` returns `null` when reading or decoding fails (Keystore error, corrupted value); `useAuthStore.init` catches a failed restore and still finishes starting up, logged out. |
+| R-07 | 002 | Non-blocking | **Documented** in the JSDoc of `setItem`: writes are not atomic; a value mixed by a crash mid-write is discarded, worst case the user logs in again. |
+| R-08 | 002 | Non-blocking | **Addressed:** Story_002 was set back to *Doing* for the rework; device evidence M-11 … M-13 remains pending and is tracked for the testing step. |
+| R-01 | 001 | Non-blocking | **Fixed.** JSDoc with Story_001 reference added to `Dialog`, `LoginScreen`, `GroupScreen`. |
+| R-02 | 001 | Non-blocking | **Fixed.** Removed the overridden `paddingVertical` from the login container style. |
+| R-11 | 004 | Non-blocking | **Fixed.** JSDoc on `RootLayout` (Story_002, Story_004, ADR005). |
+| R-09 | 003 | Non-blocking | **Fixed** by renaming the test to what it checks ("foreground with an alpha channel"); real transparency is verified by the safe-zone measurement at generation. |
+| R-04 | 001 | Non-blocking | **Deferred to Story_009** (removing the web settings is that story's scope). |
+| R-03 | 001 | Non-blocking | **Accepted, not changed:** the non-owner menu remains covered by device check M-5. |
+| R-10 | 003 | Non-blocking | **Accepted, not changed:** fonts are not gated behind the splash; a short font swap on first start is acceptable for now. |
+| R-12 | 004 | Non-blocking | **Accepted, not changed:** overlay presence in the root layout is covered by device check M-17. |
+
+### Changed files
+
+**Services**
+- `src/services/authService.ts` (R-05)
+- `src/services/secureSessionStorage.ts` (R-06, R-07)
+
+**State**
+- `src/state/useAuthStore.ts` (R-06)
+
+**Screens / components**
+- `app/login.tsx` (R-01, R-02)
+- `app/(app)/group/[id].tsx` (R-01)
+- `app/_layout.tsx` (R-11)
+- `src/components/Dialog.tsx` (R-01)
+
+**Tests**
+- `src/services/authService.test.ts` (+8 tests: start with no / accepted / rejected / unreachable login, foreground re-check)
+- `src/services/secureSessionStorage.test.ts` (+2 tests: Keystore failure, corrupted value)
+- `src/state/useAuthStore.test.ts` (new, 2 tests: restore succeeds / fails)
+- `__tests__/config/appIdentity.test.ts` (R-09 rename)
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | Pass — 7 suites, 40 tests |
+| `npx expo export --platform android` | Pass — 1297 modules |
+
+### Updated device check
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-13 (updated) | While logged in on the phone, run in the Supabase SQL Editor: `delete from auth.sessions where user_id = (select id from auth.users where email = '<account>');`. Then send the app to the background and bring it back (or fully close and reopen it), with internet | The login screen appears right away (no waiting for the access token to expire) |
+| M-13b | Same, but with airplane mode on when bringing the app back | Still logged in (offline start is not treated as a rejected login) |
+
+---
+
+## REF-001 — Extract reusable UI into components (convention)
+
+- **Type:** refactor, no behaviour change. Not a user story: required by the project convention added on 2026-12-01 ("reusable UI parts live in their own component", `.adf/project-context.md` → Development conventions). Done before Story_005 because Stories 005–007 change the same screens.
+- **Date:** 2026-12-01
+- **Status:** implementation complete; visual check M-20 pending; goes through code review and testing like a story.
+
+### What changed
+
+| Reusable part | Was repeated in | Now |
+| --- | --- | --- |
+| Poster headline with yellow full stop and yellow rule | login, Groups, group page | `src/components/PosterTitle.tsx` (`lines`, `size: display \| title`) |
+| Centred loading spinner | Groups, group page | `src/components/LoadingState.tsx` |
+| Error message with optional "Try again" | Groups (with retry), group page (without) | `src/components/ErrorState.tsx` |
+| Empty message (italic serif title + muted text) | Groups; starter `EmptyState` primitive was unused and centred | `src/components/primitives/EmptyState.tsx` restyled to the poster look and used |
+| List with separator lines | Group list, member list, both sheet option lists | `src/components/List.tsx` |
+| List row (leading, title + accessory, subtitle, trailing; tappable only with an action) | Group rows, member rows | `src/components/ListRow.tsx` (`size: large \| regular`) |
+| Toast show/auto-hide timing | Profile, group page | `src/hooks/useToast.ts` |
+
+Screens now compose these parts; their own styles only keep one-off layout. Spacing is unchanged (the login headline keeps its extra 16 dp below the rule through a container style).
+
+### Changed files
+
+**Screens**
+- `app/login.tsx`
+- `app/(app)/(tabs)/index.tsx`
+- `app/(app)/(tabs)/profile.tsx`
+- `app/(app)/group/[id].tsx`
+
+**Components / hooks** (new unless noted)
+- `src/components/PosterTitle.tsx`
+- `src/components/LoadingState.tsx`
+- `src/components/ErrorState.tsx`
+- `src/components/List.tsx`
+- `src/components/ListRow.tsx`
+- `src/components/primitives/EmptyState.tsx` (restyled)
+- `src/hooks/useToast.ts`
+
+**Tests** (new)
+- `src/components/PosterTitle.test.tsx` (3)
+- `src/components/states.test.tsx` (LoadingState, ErrorState, EmptyState: 4)
+- `src/components/ListRow.test.tsx` (3)
+- `src/hooks/useToast.test.ts` (2)
+
+**ADF**
+- `.adf/project-context.md` (context refresh: new conventions — reusable components, short UI copy, icons over labels, prefer the simpler solution, simple README; stale lines about the grain, tests and deploy corrected; open gaps updated)
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | Pass — 11 suites, 52 tests (all earlier tests unchanged and passing) |
+| `npx expo export --platform android` | Pass — 1304 modules |
+
+### Manual verification
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-20 | Compare login, Groups (with groups, empty, and after pulling the connection for the error), Profile (save a name → toast) and a group page (members, crown, "you", chevrons, member sheet, rename → toast) with before | Looks and behaves exactly as before |
+
+### Technical assumptions
+
+- **TA-8:** `LoadingState`, `ErrorState` and `EmptyState` tests share one file (`states.test.tsx`) because each is a few lines; every component still has its own tests.
+- **TA-9:** The group page's error keeps no retry button (unchanged behaviour); `ErrorState` only shows "Try again" when a retry action is passed.
+
+### REF-001 — Review resolutions
+
+Source: `code-review.md` → "REF-001 — Extract reusable UI into components": *pass-with-notes*, 0 blocking, 9 non-blocking.
+
+| Finding | Resolution |
+| --- | --- |
+| R-13 group rows now announced as buttons | **Noted:** intentional small accessibility improvement — tappable `ListRow`s get `accessibilityRole="button"` (member rows only when tappable, as before). |
+| R-14 word joiner in login/Groups headlines | **Noted:** invisible; only the text content differs. |
+| R-15 page/content wrapper repeated in 3 screens | **Fixed:** new `src/components/PageContent.tsx` (`bottomSpace` for the "+" button clearance and the navigation-bar inset); Groups, Profile and group page use it; the content width rule now lives in one place. |
+| R-16 member-count text duplicated | **Fixed:** `memberCountLabel()` in `src/utils/format.ts`, used on Groups and the group page. |
+| R-17 redundant font ternary in `ListRow` | **Fixed:** `font={titleFont}`. |
+| R-18 `group-title` testID on the wrapper | **Noted** for later tests (the ID is on the `PosterTitle` container). |
+| R-19 two tests checked less than their names | **Fixed:** `PosterTitle` test also asserts the second line and that the full stop is only on the last line; `LoadingState` test checks the large accent spinner (new optional `testID` on the `Spinner` primitive). |
+| R-20 only login has a screen test | **Noted:** M-20 stays mandatory; a Groups screen test can follow with Story_006/007. |
+| R-21 JSDoc convention mentioned `Story_###` only | **Fixed** in `.adf/project-context.md` and `.adf/architecture/architecture.md` §7: "or `REF-###` for convention-driven refactors". |
+
+Extra files: `src/components/PageContent.tsx` (+ test, 2), `src/utils/format.ts` (+ test, 2), `src/components/primitives/Spinner.tsx` (optional `testID`).
+
+Verification after resolutions: `npx tsc --noEmit` pass; `npm test` pass — 13 suites, 56 tests; Android bundle pass.
+
+## Story_011 — Log in and stay logged in in the browser
+
+- **Status:** implementation complete; automated checks passed; M-21 (web) and M-22 (phone) passed (reported by the developer, 2026-12-23). Installing the PWA from the deployed website is still to be checked.
+- **Date:** 2026-12-23
+- **ADRs followed:** ADR002, ADR005, ADR008 §2–4
+
+### What changed and why
+
+| Area | Change | Reason |
+| --- | --- | --- |
+| Session storage | New web variant with the same interface, on the browser's `localStorage` | `expo-secure-store` has no web version, so the browser could not keep a login. |
+| HTML template | CSS film grain removed; the dark background stays | `GrainOverlay` already draws the grain on the web, so it was shown twice. |
+| Supabase client | Documentation only | It described the Android app only. |
+
+No screen, store or other service needed a change.
+
+### Changed files
+
+**Services**
+- `src/services/secureSessionStorage.web.ts` (new)
+- `src/services/api.ts` (JSDoc)
+
+**App**
+- `app/+html.tsx`
+
+**Tests**
+- `src/services/secureSessionStorage.web.test.ts` (new, 6 tests)
+
+### Traceability
+
+| Acceptance criterion | Covered by |
+| --- | --- |
+| 1 — Log in in the browser | Browser check; M-21 |
+| 2 — Still logged in after a refresh or reopening | Unit tests; browser check (refresh); M-21 (reopening) |
+| 3 — Logging out removes the login | Unit test; browser check: storage empty, server logout called, login screen after a refresh |
+| 4 — Subtle grain, everything clickable | Browser check: one grain layer that lets clicks through; M-21 |
+| 5 — Web export works, Android unchanged | Both exports pass; the Android storage file and its tests are unchanged; M-22 |
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | Pass — 14 suites, 61 tests |
+| `npx expo export --platform web` | Pass |
+| `npx expo export --platform android` | Pass |
+| Web export in a browser at 384 × 832, with an imitated Supabase on the developer's computer | Pass — wrong password shows the error; log in, refresh, open Profile, log out, refresh |
+
+The service worker did not register in the built-in test browser. Its code is unchanged and the file is served correctly; M-21 confirms it in a normal browser.
+
+### Manual verification
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-21 | `npx expo start --web`: log in with a real account, refresh, close and reopen the browser, open a group, log out | Still logged in until logging out; the grain is as subtle as on the phone; everything can be clicked |
+| M-22 | Open the app on the phone (Expo Go) | Still logged in; logging out and in works as before |
+
+After merging to `main`, also check on the deployed website that the app can still be installed.
+
+### Technical assumptions
+
+- **TA-10:** when the browser blocks storage, the user is treated as logged out, as on Android when secure storage fails.
+
+### Story_011 — Review resolutions
+
+Source: `code-review.md` → Story_011: *pass-with-notes*, 0 blocking, 3 non-blocking.
+
+| Finding | Resolution |
+| --- | --- |
+| R-22 login fails when the browser can't store it | **Documented and tested:** the behaviour stays (the same as on Android) and is described in the JSDoc, with a new test. No friendlier message, because this is rare. |
+| R-23 storage is shared with other Pages sites of the account | **Fixed:** added to risk R-9 in `architecture.md`. |
+| R-24 outdated lines in the project context | **Fixed** in `.adf/project-context.md`. |
+
+Verification after resolutions: `npx tsc --noEmit` pass; `npm test` pass — 14 suites, 62 tests. No change in how the app behaves.
+
+## Test resolutions (2026-12-23)
+
+Source: `test-results.md`, 0 blocking and 4 low-severity defects.
+
+| Defect | Resolution |
+| --- | --- |
+| D-1 text fields are 45 px high | **Fixed:** `InputField` is at least 48 dp high (Story_001 AC5). |
+| D-2 technical error when Groups can't reach the server | **Deferred** to Story_006/007 (offline). |
+| D-3 Enter doesn't log in | **Fixed:** new `onSubmit` on `InputField`, used by the password field on the login screen. Ignored while a request is still running. |
+| D-4 the "+" sheet changes its content while closing | **Fixed:** the Groups screen keeps the content until the sheet is opened again. |
+
+**Changed files:** `src/components/primitives/InputField.tsx`, `app/login.tsx`, `app/(app)/(tabs)/index.tsx`; tests: `src/components/primitives/InputField.test.tsx` (new), `__tests__/screens/groups.test.tsx` (new), `__tests__/screens/login.test.tsx`.
+
+**Verification:** `npx tsc --noEmit` pass; `npm test` pass — 16 suites, 69 tests; web export pass; browser check at 384 × 832 with an imitated Supabase: fields are 48 px high, Enter logs in, and the sheet keeps its content while closing.
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-23 | On the phone: log in with the confirm key of the keyboard; open the "+" sheet and close it | You are logged in; the sheet slides away without changing |

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from './IconButton';
 import { Text } from './primitives/Text';
 import { colors, layout, spacing } from '../theme';
@@ -11,14 +12,22 @@ interface AppBarProps {
   actions?: ReactNode;
 }
 
+/**
+ * Top app bar shown on every screen: optional back arrow, title and action icons.
+ *
+ * On Android the app draws edge-to-edge, so the bar extends under the status bar
+ * and pads its content down by the top safe-area inset (Story_001, AC5).
+ */
 export function AppBar({ title, showBack = false, actions }: AppBarProps) {
+  const insets = useSafeAreaInsets();
+
   const goBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/');
   };
 
   return (
-    <View style={styles.bar}>
+    <View style={[styles.bar, { paddingTop: insets.top }]} testID="app-bar">
       <View style={styles.inner}>
         {showBack && (
           <IconButton icon="arrow-back" onPress={goBack} accessibilityLabel="Back" testID="back-button" />

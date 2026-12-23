@@ -1,35 +1,47 @@
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { createGroup, getMyGroups, joinGroup } from '../../../src/services/groupService';
 import type { Group } from '../../../src/types/Group';
-import { Screen } from '../../../src/components/primitives/Screen';
 import { Stack } from '../../../src/components/primitives/Stack';
-import { Text } from '../../../src/components/primitives/Text';
 import { Icon } from '../../../src/components/primitives/Icon';
 import { InputField } from '../../../src/components/primitives/InputField';
-import { Spinner } from '../../../src/components/primitives/Spinner';
+import { EmptyState } from '../../../src/components/primitives/EmptyState';
 import { StyledButton } from '../../../src/components/StyledButton';
+import { PosterTitle } from '../../../src/components/PosterTitle';
+import { PageContent } from '../../../src/components/PageContent';
+import { memberCountLabel } from '../../../src/utils/format';
+import { LoadingState } from '../../../src/components/LoadingState';
+import { ErrorState } from '../../../src/components/ErrorState';
+import { List } from '../../../src/components/List';
+import { ListRow } from '../../../src/components/ListRow';
 import { AppBar } from '../../../src/components/AppBar';
 import { Fab } from '../../../src/components/Fab';
 import { BottomSheet } from '../../../src/components/BottomSheet';
 import { SheetOption } from '../../../src/components/SheetOption';
-import { colors, fonts, layout, spacing } from '../../../src/theme';
+import { colors } from '../../../src/theme';
 
-type Sheet = 'closed' | 'choose' | 'create' | 'join';
+type Sheet = 'choose' | 'create' | 'join';
 
-const sheetTitles: Record<Sheet, string | undefined> = {
-  closed: undefined,
+const sheetTitles: Record<Sheet, string> = {
   choose: 'New group',
   create: 'Start a group',
   join: 'Join with a code',
 };
 
+/**
+ * Groups tab: lists the user's groups and opens the "+" sheet to start or join one.
+ * Built from the shared components (REF-001).
+ *
+ * Closing the sheet leaves its content as it is, so nothing changes while it slides away
+ * (test defect D-4). Opening it again starts with an empty form.
+ */
 export default function GroupsScreen() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [sheet, setSheet] = useState<Sheet>('closed');
+  const [sheet, setSheet] = useState<Sheet>('choose');
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [value, setValue] = useState('');
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -53,9 +65,12 @@ export default function GroupsScreen() {
 
   const openSheet = (next: Sheet) => {
     setSheet(next);
+    setIsSheetOpen(true);
     setValue('');
     setFormError('');
   };
+
+  const closeSheet = () => setIsSheetOpen(false);
 
   const handleSubmit = async () => {
     const trimmed = value.trim();
@@ -67,7 +82,7 @@ export default function GroupsScreen() {
     setIsSubmitting(true);
     try {
       const group = sheet === 'create' ? await createGroup(trimmed) : await joinGroup(trimmed);
-      openSheet('closed');
+      closeSheet();
       router.push({ pathname: '/group/[id]', params: { id: group.id } });
     } catch (e) {
       setFormError(e instanceof Error ? e.message : 'Something went wrong.');
@@ -79,58 +94,38 @@ export default function GroupsScreen() {
   return (
     <View style={styles.page}>
       <AppBar title="Movie Night" />
-      <Screen padding="lg">
-        <View style={styles.content}>
-          <View>
-            <Text size="display" font="display">Your</Text>
-            <Text size="display" font="display">
-              groups<Text size="display" font="display" color={colors.primary}>.</Text>
-            </Text>
-            <View style={styles.rule} />
-          </View>
+      <PageContent bottomSpace={FAB_CLEARANCE}>
+        <PosterTitle lines={['Your', 'groups']} />
 
-          {isLoading ? (
-            <View style={styles.centered}>
-              <Spinner size="large" color={colors.primary} />
-            </View>
-          ) : loadError !== '' ? (
-            <Stack gap="md">
-              <Text color={colors.danger}>{loadError}</Text>
-              <StyledButton label="Try again" variant="secondary" onPress={loadGroups} />
-            </Stack>
-          ) : groups.length === 0 ? (
-            <Stack gap="sm">
-              <Text size="lg" style={styles.italic}>No groups yet.</Text>
-              <Text color={colors.textMuted}>Tap + to start one, or join a friend's with their invite code.</Text>
-            </Stack>
-          ) : (
-            <View style={styles.list}>
-              {groups.map((group) => (
-                <Pressable
-                  key={group.id}
-                  onPress={() => router.push({ pathname: '/group/[id]', params: { id: group.id } })}
-                  style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-                  testID={`group-${group.id}`}
-                >
-                  <View style={styles.rowText}>
-                    <Text font="display" style={styles.groupName} numberOfLines={1}>{group.name}</Text>
-                    <Text size="sm" color={colors.textMuted}>
-                      {group.memberCount} {group.memberCount === 1 ? 'member' : 'members'}
-                    </Text>
-                  </View>
-                  <Icon name="chevron-forward" size={20} color={colors.textMuted} />
-                </Pressable>
-              ))}
-            </View>
-          )}
-        </View>
-      </Screen>
+        {isLoading ? (
+          <LoadingState />
+        ) : loadError !== '' ? (
+          <ErrorState message={loadError} onRetry={loadGroups} />
+        ) : groups.length === 0 ? (
+          <EmptyState title="No groups yet." description="Tap + to start one, or join a friend's with their invite code." />
+        ) : (
+          <List>
+            {groups.map((group) => (
+              <ListRow
+                key={group.id}
+                title={group.name}
+                titleFont="display"
+                subtitle={memberCountLabel(group.memberCount)}
+                trailing={<Icon name="chevron-forward" size={20} color={colors.textMuted} />}
+                size="large"
+                onPress={() => router.push({ pathname: '/group/[id]', params: { id: group.id } })}
+                testID={`group-${group.id}`}
+              />
+            ))}
+          </List>
+        )}
+      </PageContent>
 
       <Fab icon="add" onPress={() => openSheet('choose')} accessibilityLabel="Start or join a group" testID="fab" />
 
-      <BottomSheet visible={sheet !== 'closed'} onClose={() => openSheet('closed')} title={sheetTitles[sheet]}>
+      <BottomSheet visible={isSheetOpen} onClose={closeSheet} title={sheetTitles[sheet]}>
         {sheet === 'choose' ? (
-          <View style={styles.options}>
+          <List>
             <SheetOption
               icon={<Icon name="add-circle-outline" size={28} color={colors.primary} />}
               title="Start a group"
@@ -145,7 +140,7 @@ export default function GroupsScreen() {
               onPress={() => openSheet('join')}
               testID="join-group-option"
             />
-          </View>
+          </List>
         ) : (
           <Stack gap="lg">
             <InputField
@@ -172,29 +167,8 @@ export default function GroupsScreen() {
   );
 }
 
+const FAB_CLEARANCE = 96;
+
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  content: {
-    width: '100%',
-    maxWidth: layout.maxContentWidth,
-    alignSelf: 'center',
-    gap: spacing.xl + 8,
-    paddingBottom: 96,
-  },
-  rule: { width: 48, height: 3, backgroundColor: colors.primary, marginTop: spacing.lg },
-  centered: { paddingVertical: spacing.xl, alignItems: 'center' },
-  list: { borderTopWidth: 1, borderTopColor: colors.border },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.md + 4,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  rowPressed: { backgroundColor: colors.surfaceAlt },
-  rowText: { flex: 1, gap: 4 },
-  groupName: { fontSize: 26, lineHeight: 32 },
-  italic: { fontFamily: fonts.displayItalic },
-  options: { borderTopWidth: 1, borderTopColor: colors.border },
 });
