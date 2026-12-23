@@ -1,4 +1,4 @@
-import { getAccount } from '../support/testData';
+import { getAccount, TEST_GROUP_PREFIX } from '../support/testData';
 
 /** Changing the display name on the Profile tab (Story_012, NFR-TEST-001). */
 describe('Profile', () => {
@@ -28,7 +28,7 @@ describe('Profile', () => {
     return cy.getByTestId('name-input').should('not.have.value', '').invoke('val');
   };
 
-  beforeEach(() => {
+  before(() => {
     openProfile().then((value) => {
       // A run that was stopped halfway can leave the suffix behind
       const currentName = String(value);
@@ -38,19 +38,26 @@ describe('Profile', () => {
     });
   });
 
-  // Also runs when the test fails, so the account always gets its own name back
-  afterEach(() => {
-    openProfile().then((value) => {
-      if (originalName !== '' && value !== originalName) saveName(originalName);
-    });
-  });
-
-  it('changes the display name and keeps it after a refresh', () => {
+  it('changes the display name, also for the other members of a group', () => {
     const newName = `${originalName}${TEST_SUFFIX}`;
+    openProfile();
 
     saveName(newName);
 
     cy.reload();
     cy.getByTestId('name-input').should('have.value', newName);
+
+    // A group page shows the name that is stored for the other members
+    cy.getByTestId('tab-groups').click();
+    cy.startGroup(`${TEST_GROUP_PREFIX}Name`);
+    cy.get('[data-testid^="member-"]').should('contain.text', newName);
+  });
+
+  // A test instead of an `after` hook: Cypress doesn't wait for pages in a hook after a failed test (D-5)
+  it('cleans up: restores the name and removes the test group', () => {
+    openProfile().then((value) => {
+      if (value !== originalName) saveName(originalName);
+    });
+    cy.removeTestGroups('owner');
   });
 });

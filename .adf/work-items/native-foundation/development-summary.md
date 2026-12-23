@@ -555,7 +555,7 @@ Source: `test-results.md`, 0 blocking and 4 low-severity defects.
 | Command | `npm run e2e` builds the web app, serves it, runs Cypress and stops the server | One command (AC1) |
 | Tests | `auth`, `groups` and `profile` specs replace the outdated `login.cy.ts` | NFR-TEST-001 |
 | Login details | Read from the git-ignored `cypress.env.json`; `cypress.env.example.json` shows the keys; a clear message when they are missing | No passwords in the repository (AC4) |
-| Test data | Groups start with `E2E ` and are removed before and after the group tests; the profile test logs in fresh and restores the name, also after a failure or an aborted run | AC2, AC3 |
+| Test data | Groups start with `E2E ` and are removed before and after the group tests; the profile test logs in fresh and restores the name (after a failure: see *Test resolutions* below) | AC2, AC3 |
 | App | `testID`s on the tabs and the group menu items | The tests need fixed names to find them |
 
 ### Deviation from ADR008
@@ -627,3 +627,18 @@ Verification after resolutions, with an imitated Supabase: all 8 tests pass, sta
 | ID | Step | Expected |
 | --- | --- | --- |
 | M-25 | Run `npm run e2e` again after the review fixes | All 8 tests pass — **Passed** (reported by the developer, 2026-12-23) |
+
+### Story_012 — Test resolutions
+
+Source: `test-results.md`, defect D-5 and one missing test.
+
+| Finding | Resolution |
+| --- | --- |
+| D-5 the cleanup fails when the last test of a spec fails | **Fixed.** Cause: Cypress remembers the error of a failed test until the next test starts, and until then its commands don't wait. Reproduced with a small spec without any code of the app. The cleanup is now the last test of `groups.cy.ts` and `profile.cy.ts` instead of an `after` hook. New specs that make test data (Story_013 and the movie nights) should do the same. |
+| The name for other members (`profiles` table) was not tested | **Added:** the profile test opens a group and checks the name in the member list. |
+
+Verification with an imitated Supabase: 10 of 10 pass (8 tests and 2 cleanups). With two mistakes put in on purpose (joining sends a wrong code; the name is not saved for other members), three tests fail as they should, and no `E2E ` group or ` [E2E]` name is left. `npx tsc --noEmit` (app and Cypress) and `npm test` (16 suites, 69 tests) pass.
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-26 | Run `npm run e2e` again with the real test accounts | All 10 pass |

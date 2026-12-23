@@ -7,9 +7,8 @@ describe('Groups', () => {
     cy.removeTestGroups('member');
   };
 
-  // Before: leftovers of a run that was stopped halfway. After: the groups of this run.
+  // Leftovers of a run that was stopped halfway
   before(removeAllTestGroups);
-  after(removeAllTestGroups);
 
   it('starts a group and shows it on the Groups tab', () => {
     const name = `${TEST_GROUP_PREFIX}Start`;
@@ -66,4 +65,7 @@ describe('Groups', () => {
 
     cy.contains('No group found with code 000000.').should('be.visible');
   });
+
+  // A test instead of an `after` hook: Cypress doesn't wait for pages in a hook after a failed test (D-5)
+  it('cleans up: removes the test groups', removeAllTestGroups);
 });
