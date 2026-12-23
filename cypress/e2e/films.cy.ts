@@ -6,7 +6,7 @@ describe('Finding a film', () => {
     cy.intercept('POST', '**/functions/v1/search-films').as('search');
     cy.login('owner');
     cy.startGroup(`${TEST_GROUP_PREFIX}Film`);
-    cy.getByTestId('find-film-button').click();
+    cy.getByTestId('suggest-film-button').click();
 
     cy.getByTestId('film-input').type('The Godfather');
 
@@ -30,7 +30,7 @@ describe('Finding a film', () => {
   it('says so when no films were found', () => {
     cy.login('owner');
     cy.contains('[data-testid^="group-"]', `${TEST_GROUP_PREFIX}Film`).click();
-    cy.getByTestId('find-film-button').click();
+    cy.getByTestId('suggest-film-button').click();
 
     cy.getByTestId('film-input').type('qzxwvkjqzxwvkj');
 

@@ -1,0 +1,36 @@
+import { supabase } from './api';
+import { GENERAL_ERROR, toUserError } from './errors';
+import type { Film } from '../types/Film';
+import type { MovieNight } from '../types/MovieNight';
+
+/**
+ * Loads the current night of a group with its films (Story_016, ADR009).
+ *
+ * @throws With a message for the user, e.g. when they are not a member of the group.
+ */
+export async function getMovieNight(groupId: string): Promise<MovieNight> {
+  const { data, error } = await supabase.rpc('get_movie_night', { target_group: groupId });
+  if (error !== null) throw toUserError(error);
+  // Without a list of films the page would break, e.g. after a mistake in a later script (test defect D-9)
+  if (!Array.isArray(data?.films)) throw new Error(GENERAL_ERROR);
+  // `as`: supabase-js doesn't know the answer's type; `get_movie_night` builds exactly this shape
+  return data as MovieNight;
+}
+
+/**
+ * Adds a film to the group's night (Story_016, ADR009). The database checks the rules: at most
+ * 3 films per member, no film twice, and only while the night is open for suggestions.
+ *
+ * @throws When the film is refused, with the reason for the user.
+ */
+export async function suggestFilm(groupId: string, film: Film): Promise<void> {
+  const { error } = await supabase.rpc('suggest_film', {
+    target_group: groupId,
+    film_id: film.tmdbId,
+    film_title: film.title,
+    film_year: film.year,
+    film_poster_path: film.posterPath,
+    film_synopsis: film.synopsis,
+  });
+  if (error !== null) throw toUserError(error);
+}

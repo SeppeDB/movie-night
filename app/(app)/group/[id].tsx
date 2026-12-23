@@ -13,6 +13,7 @@ import {
   transferOwnership,
 } from '../../../src/services/groupService';
 import { useAuthStore } from '../../../src/state/useAuthStore';
+import { useMovieNight } from '../../../src/hooks/useMovieNight';
 import { useToast } from '../../../src/hooks/useToast';
 import type { GroupDetails, GroupMember } from '../../../src/types/Group';
 import { Stack } from '../../../src/components/primitives/Stack';
@@ -29,6 +30,7 @@ import { BottomSheet } from '../../../src/components/BottomSheet';
 import { SheetOption } from '../../../src/components/SheetOption';
 import { StyledButton } from '../../../src/components/StyledButton';
 import { PosterTitle } from '../../../src/components/PosterTitle';
+import { MovieNightSection } from '../../../src/components/MovieNightSection';
 import { PageContent } from '../../../src/components/PageContent';
 import { memberCountLabel } from '../../../src/utils/format';
 import { LoadingState } from '../../../src/components/LoadingState';
@@ -41,7 +43,7 @@ type Sheet = 'none' | 'invite' | 'rename' | 'member';
 type Confirm = 'none' | 'leave' | 'delete' | 'transfer' | 'remove';
 
 /**
- * Group page: members with the owner's crown, the ⋮ menu (invite, rename, leave, delete),
+ * Group page: the group's movie night (Story_016), members with the owner's crown, the ⋮ menu (invite, rename, leave, delete),
  * member management sheets, confirmation dialogs and toasts.
  *
  * Content and toasts keep clear of Android's navigation bar using the bottom safe-area
@@ -62,6 +64,7 @@ export default function GroupScreen() {
   const [renameError, setRenameError] = useState('');
   const [codeRenewed, setCodeRenewed] = useState(false);
   const { toast, showToast } = useToast();
+  const { night, error: nightError, reload: reloadNight } = useMovieNight(id);
 
   const load = useCallback(async () => {
     setError('');
@@ -75,6 +78,13 @@ export default function GroupScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const refresh = async () => {
+    await Promise.all([load(), reloadNight()]);
+  };
+
+  // What was loaded before stays on the page when a refresh fails (code review R-38)
+  const refreshError = night !== null ? error || nightError : '';
 
   const isOwner = group !== null && group.ownerId === currentUserId;
   const otherMembers = group?.members.filter((member) => member.id !== currentUserId) ?? [];
@@ -233,19 +243,21 @@ export default function GroupScreen() {
           ) : undefined
         }
       />
-      <PageContent bottomSpace={spacing.xl + insets.bottom}>
-        {error !== '' ? (
-          <ErrorState message={error} />
-        ) : group === null ? (
-          <LoadingState />
+      <PageContent bottomSpace={spacing.xl + insets.bottom} onRefresh={refresh}>
+        {group === null ? (
+          error !== '' ? <ErrorState message={error} onRetry={refresh} /> : <LoadingState />
         ) : (
           <>
             <PosterTitle lines={[group.name]} size="title" testID="group-title" />
 
-            <StyledButton
-              label="Find a film"
-              onPress={() => router.push({ pathname: '/group/[id]/suggest', params: { id } })}
-              testID="find-film-button"
+            {refreshError !== '' && <Text color={colors.danger} testID="refresh-error">{refreshError}</Text>}
+
+            <MovieNightSection
+              night={night}
+              error={nightError}
+              currentUserId={currentUserId}
+              onRetry={reloadNight}
+              onSuggest={() => router.push({ pathname: '/group/[id]/suggest', params: { id } })}
             />
 
             <Stack gap="sm">

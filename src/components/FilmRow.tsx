@@ -1,19 +1,35 @@
+import type { ReactNode } from 'react';
 import { FilmPoster } from './FilmPoster';
 import { ListRow } from './ListRow';
 import type { Film } from '../types/Film';
 
 interface FilmRowProps {
   film: Film;
+  suggestedBy?: string;
+  trailing?: ReactNode;
+  onPress?: () => void;
 }
 
-/** One film in a list: poster, title and, when known, the year (Story_015, AC1, AC2). */
-export function FilmRow({ film }: FilmRowProps) {
+/**
+ * One film in a list: poster, title and, when known, the year (Story_015, AC1, AC2).
+ *
+ * @param suggestedBy Name of the member who suggested the film, shown after the year (Story_016).
+ * @param onPress Makes the row tappable, e.g. to suggest the film (Story_016).
+ */
+export function FilmRow({ film, suggestedBy, trailing, onPress }: FilmRowProps) {
+  const details = [
+    ...(film.year !== null ? [String(film.year)] : []),
+    ...(suggestedBy !== undefined ? [`suggested by ${suggestedBy}`] : []),
+  ];
+
   return (
     <ListRow
       title={film.title}
       titleLines={2}
-      subtitle={film.year !== null ? String(film.year) : undefined}
+      subtitle={details.length > 0 ? details.join(' · ') : undefined}
       leading={<FilmPoster posterPath={film.posterPath} />}
+      trailing={trailing}
+      onPress={onPress}
       testID={`film-${film.tmdbId}`}
     />
   );

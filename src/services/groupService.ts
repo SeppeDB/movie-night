@@ -1,4 +1,5 @@
 import { supabase } from './api';
+import { GENERAL_ERROR } from './errors';
 import type { Group, GroupDetails } from '../types/Group';
 
 interface GroupRow {
@@ -43,7 +44,10 @@ export async function getGroup(id: string): Promise<GroupDetails> {
     .select('id, name, invite_code, owner_id, group_members(user_id, joined_at, profiles(name))')
     .eq('id', id)
     .single();
-  if (error !== null) throw new Error('This group does not exist, or you are not a member.');
+  if (error !== null) {
+    // Without a connection there is no code from the server
+    throw new Error(error.code ? 'This group does not exist, or you are not a member.' : GENERAL_ERROR);
+  }
 
   const row = data as unknown as GroupDetailsRow;
   const members = [...row.group_members]

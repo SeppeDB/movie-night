@@ -6,6 +6,7 @@ import { layout, spacing } from '../theme';
 interface PageContentProps {
   children: ReactNode;
   bottomSpace?: number;
+  onRefresh?: () => Promise<void>;
 }
 
 /**
@@ -15,10 +16,11 @@ interface PageContentProps {
  * @param bottomSpace Empty space below the last block, e.g. extra room for the floating "+"
  *   button or the navigation-bar inset on screens without a tab bar. Defaults to the standard
  *   page spacing.
+ * @param onRefresh Reloads the page's data when it is pulled down (Story_016).
  */
-export function PageContent({ children, bottomSpace = spacing.xl }: PageContentProps) {
+export function PageContent({ children, bottomSpace = spacing.xl, onRefresh }: PageContentProps) {
   return (
-    <Screen padding="lg">
+    <Screen padding="lg" onRefresh={onRefresh}>
       <View style={[styles.content, { paddingBottom: bottomSpace }]}>{children}</View>
     </Screen>
   );

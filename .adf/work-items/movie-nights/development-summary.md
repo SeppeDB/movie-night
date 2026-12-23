@@ -2,7 +2,7 @@
 
 ## Story_015 — Find a film
 
-- **Status:** implementation complete; M-27 to M-31 passed (reported by the developer, 2026-12-23).
+- **Status:** implementation complete; M-27 to M-32 passed (reported by the developer, 2026-12-23).
 - **Date:** 2026-12-23
 - **ADRs followed:** ADR010 (film search), ADR012 §2 (screens), ADR008 (browser tests)
 
@@ -108,4 +108,110 @@ Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (24 suites, 99
 
 | ID | Step | Expected |
 | --- | --- | --- |
-| M-32 | On the phone: tap the TMDB notice on Profile | The TMDB website opens in the browser |
+| M-32 | On the phone: tap the TMDB notice on Profile | The TMDB website opens in the browser — **Passed** (reported by the developer, 2026-12-23) |
+
+---
+
+## Story_016 — Suggest a film for the next night
+
+- **Status:** implementation complete; M-33 to M-37 passed (reported by the developer, 2026-12-23).
+- **Date:** 2026-12-23
+- **ADRs followed:** ADR009 (data and rules), ADR012 §2 (screens), ADR008 (browser tests)
+- **SQL to run:** `supabase/003_movie_nights.sql`, once, **before** this version of the app is used or pushed. It only adds things; existing groups and members stay as they are.
+
+### What changed and why
+
+| Area | Change | Reason |
+| --- | --- | --- |
+| Database | Tables `movie_nights` and `movie_suggestions`, a night for every existing and new group, `get_movie_night` and `suggest_film` | The rules hold for everyone, also when two people act at once (ADR009) |
+| Access | The tables can't be reached directly; the functions check membership | AC5 |
+| Loading | `useMovieNight` loads on focus, when the app comes back to the foreground and on pull to refresh | BR-NIGHT-002 |
+| Group page | `MovieNightSection` above the members: the films with who suggested them, and "Suggest a film" | AC1, AC2 |
+| Search screen | Tapping a film adds it and goes back to the group. A refusal shows why, and the member can pick another film | AC2, AC3, AC4 |
+| Pull to refresh | `onRefresh` on `Screen` and `PageContent`; on the group page it also reloads the members | Deliverable |
+
+### Choices during development
+
+- A film that is already in the list is reported as such, also to someone who already has 3 films.
+- The database shortens long texts and drops a poster address that isn't a file name at TMDB.
+- Films stay in the list when someone leaves the group. After an account is deleted, "a former member" is shown.
+- The script only holds what this story needs; see the note in ADR009.
+
+### Changed files
+
+**New**
+- `supabase/003_movie_nights.sql`
+- `src/types/MovieNight.ts`, `src/services/movieNightService.ts`, `src/hooks/useMovieNight.ts`, `src/components/MovieNightSection.tsx`, each of the last three with tests
+- `cypress/e2e/suggest.cy.ts`
+
+**Changed**
+- `app/(app)/group/[id].tsx`, `app/(app)/group/[id]/suggest.tsx` and its test
+- `src/components/FilmRow.tsx`, `PageContent.tsx` (with tests), `primitives/Screen.tsx`, `src/utils/format.ts` and its test
+- `src/services/index.ts`, `src/types/index.ts`
+- `cypress/support/commands.ts`, `cypress/e2e/films.cy.ts`
+- `README.md`, `.adf/project-context.md`, ADR009
+
+### Traceability
+
+| Acceptance criterion | Covered by |
+| --- | --- |
+| 1 — Existing group has an empty night | SQL check, `MovieNightSection.test.tsx`, M-33 |
+| 2 — Film appears, also for others | `suggest.cy.ts`, `suggest.test.tsx`, SQL check |
+| 3 — Fourth film refused | `suggest.cy.ts`, `suggest.test.tsx`, SQL check |
+| 4 — Duplicate refused | `suggest.cy.ts`, `suggest.test.tsx`, SQL check |
+| 5 — Nothing for outsiders | `suggest.cy.ts`, SQL check |
+| 6 — Gone with the group | SQL check |
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` and `npx tsc --noEmit -p cypress` | Pass |
+| `npm test` | Pass — 27 suites, 116 tests |
+| All three SQL files on a temporary Postgres (PGlite), with the roles and default rights of Supabase imitated | Pass — 32 checks on the rules, access, odd input and deleting |
+| All browser tests, with the project's SQL running on that Postgres | Pass — 5 specs, 18 tests |
+| Browser at 360 px | Empty night, list, a long title, the refusal and scrolling look right |
+
+**Not verified:** two members suggesting the same film at exactly the same moment. The temporary Postgres has one connection, so that can't be tried there. The function locks the night first, and the table itself refuses a film twice.
+
+**Found during testing:** `startGroup` and joining now wait until the bottom sheet has slid away. It keeps the focus until then, and the test was fast enough to lose the text it typed.
+
+### Manual verification
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-33 | Run `supabase/003_movie_nights.sql` in the SQL Editor and open an existing group | No errors; members unchanged; "No films yet." — **Passed** (reported by the developer, 2026-12-23) |
+| M-34 | On the phone: suggest a film, try the same one again, and pull the group page down | It is in the list; the second time is refused with a readable message; the list reloads with a yellow spinner — **Passed** (reported by the developer, 2026-12-23) |
+| M-35 | Run `npm run e2e` with the real test accounts | All 18 pass — **Passed** (reported by the developer, 2026-12-23) |
+
+### Story_016 — Review resolutions
+
+Source: `code-review.md` → Story_016: *pass-with-notes*, 0 blocking, 4 non-blocking. The SQL has not changed.
+
+| Finding | Resolution |
+| --- | --- |
+| R-37 a slow answer pulls the member back to the group | **Fixed:** the app only goes to the group when the search screen is still open. The new browser test fails without the fix. After going back once, the new film can be missing from the list until the next refresh. |
+| R-38 a failed refresh removes what was loaded | **Fixed:** the films and members stay, with one message above them. "Try again" is shown when nothing could be loaded. |
+| R-39 technical error texts | **Fixed** with `src/services/errors.ts`, for the movie night and for loading a group. The other group and login actions follow with D-2 in Story_006/007. |
+| R-40 no test for direct access to the tables | **Added** to `suggest.cy.ts`: a logged-in outsider gets 403 on both tables. |
+
+New files: `src/services/errors.ts`, `__tests__/screens/group.test.tsx`.
+
+Verification after resolutions: `npx tsc --noEmit` (app and Cypress) and `npm test` (28 suites, 121 tests) pass. All 19 browser tests pass with the project's SQL on a temporary Postgres; one check in the new test was corrected and `suggest.cy.ts` run again.
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-36 | Run `npm run e2e` again with the real test accounts | All 19 pass — **Passed** (reported by the developer, 2026-12-23) |
+| M-37 | On the phone: open a group with films, turn on airplane mode and pull the page down; turn it off and pull again | The films and members stay, with "Something went wrong. Check your connection and try again."; the message disappears after the second time — **Passed** (reported by the developer, 2026-12-23) |
+
+### Story_016 — Test resolutions
+
+Source: `test-results.md`, defect D-9 and two missing tests.
+
+| Finding | Resolution |
+| --- | --- |
+| D-9 an answer without films breaks the group page | **Fixed:** `getMovieNight` checks that the answer has a list of films; otherwise the general message is shown, with "Try again" when nothing was loaded yet. |
+| No test for pull to refresh loading the night | **Added** to `__tests__/screens/group.test.tsx`. |
+| No test for loading a group without a connection | **Added:** `src/services/groupService.test.ts`. |
+
+Verification: `npx tsc --noEmit` and `npm test` (29 suites, 127 tests) pass, and all 19 browser tests pass with the project's SQL on a temporary Postgres. With the three spots broken on purpose, the new tests fail.

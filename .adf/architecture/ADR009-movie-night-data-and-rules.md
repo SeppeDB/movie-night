@@ -71,3 +71,5 @@ Owner and night functions take the night's id, so tapping twice, or acting on an
 - `suggest_film` stores details sent by the app. It limits text lengths and only accepts a TMDB-style `poster_path`, so no other image address can be stored.
 - The rules live in SQL, which Jest does not run. The Cypress tests cover them against the real database (NFR-TEST-003).
 - Adding a history later means dropping the unique `group_id` rule and respecting TMDB's storage limit.
+
+**Changed during Story_016 (2026-12-23):** `003_movie_nights.sql` holds what this story needs: nights, suggestions, `get_movie_night` and `suggest_film`. Votes and the other functions and columns follow in new numbered scripts with their own stories, so every script can be tried right after it is run. `suggest_film` takes the group's id, because every group has exactly one night. Pull to refresh is for the phone; in the browser the night is reloaded on focus and with the page itself.

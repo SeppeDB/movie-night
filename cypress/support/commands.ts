@@ -11,6 +11,8 @@ declare global {
       login(account: Account): Chainable<void>;
       /** Starts a group through the "+" sheet and ends on its page. */
       startGroup(name: string): Chainable<void>;
+      /** Waits until a bottom sheet has slid away. Until then it takes the focus from other fields. */
+      waitForSheetToClose(): Chainable<void>;
       /** Submits an invite code through the "+" sheet. An empty code is submitted as is. */
       submitInviteCode(code: string): Chainable<void>;
       /** Deletes (or leaves) every group of the account whose name starts with `E2E `. */
@@ -55,12 +57,17 @@ Cypress.Commands.add('login', (account) => {
   cy.getByTestId('fab').should('be.visible');
 });
 
+Cypress.Commands.add('waitForSheetToClose', () => {
+  cy.getByTestId('bottom-sheet').should('not.exist');
+});
+
 Cypress.Commands.add('startGroup', (name) => {
   cy.getByTestId('fab').click();
   cy.getByTestId('start-group-option').click();
   cy.getByTestId('group-input').type(name);
   cy.getByTestId('group-submit-button').click();
   cy.getByTestId('group-title').should('contain.text', name);
+  cy.waitForSheetToClose();
 });
 
 Cypress.Commands.add('submitInviteCode', (code) => {

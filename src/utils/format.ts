@@ -1,3 +1,8 @@
+/** Number of films as shown above the list, e.g. "1 film" or "4 films" (Story_016). */
+export function filmCountLabel(count: number): string {
+  return `${count} ${count === 1 ? 'film' : 'films'}`;
+}
+
 /**
  * Member count as shown under a group, e.g. "1 member" or "4 members"
  * (REF-001, code review R-16).

@@ -50,3 +50,52 @@ None.
 **Recommendation: pass-with-notes** (0 blocking, 5 non-blocking)
 
 **Next action:** preferably fix R-32 and R-33 before committing; R-34 to R-36 are small. Then run `npm run e2e` once more and check R-32 on the phone.
+
+---
+
+## Story_016 — Suggest a film for the next night
+
+Reviewed on 2026-12-23 against the uncommitted working tree (`git diff` and the new files).
+
+**Files reviewed:** `supabase/003_movie_nights.sql`, `src/types/MovieNight.ts`, `src/services/movieNightService.ts`, `src/hooks/useMovieNight.ts`, `src/components/MovieNightSection.tsx`, `FilmRow.tsx`, `PageContent.tsx`, `src/components/primitives/Screen.tsx`, `src/utils/format.ts`, `app/(app)/group/[id].tsx`, `app/(app)/group/[id]/suggest.tsx`, the new and changed tests, `cypress/e2e/suggest.cy.ts`, `films.cy.ts`, `cypress/support/commands.ts`, `README.md` and the changed ADF documents; for context `001_groups.sql`, `002_group_management.sql`, ADR003, ADR008, ADR009, ADR012, `ListRow`, `ErrorState`, `Toast`, `useToast`, `AppBar`, `groupService`, `filmService` and the installed Expo Router, React Native Web and `postgrest-js`
+
+**Positive signals**
+- **Access:** the tables have no rights and no policies. Both functions check membership themselves, have an empty `search_path` and can't be called without login. The helper and the trigger function can't be called from the app.
+- **Races:** `suggest_film` locks the night before it checks the phase, the duplicate and the limit, so two requests at once are handled one after the other. `unique (night_id, tmdb_id)` is a second guard. Story_017 can rely on the same lock.
+- **Existing data:** the trigger is created before the nights for existing groups are added, so no group is missed. Later scripts can replace `get_movie_night` and keep its rights, as long as its arguments stay the same.
+- The poster address, title and synopsis are checked or shortened in the database.
+- A slow older answer never replaces a newer night, and the foreground listener is removed when the page loses focus. Both are tested.
+
+No finding needs a change to the SQL, so no new script is needed for this review.
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-37 | Non-blocking (fix recommended) | `app/(app)/group/[id]/suggest.tsx:46-47` | Someone who goes back while a film is still being added is moved to another page when the answer arrives. `router.dismissTo` runs even when the search screen is gone, and it only looks for a group page, not for the same group. Tried with the real screens in a temporary Jest test: back twice, on the groups list → group A opens **in place of** the list, with nothing to go back to; back twice and then open group B → B's page turns into group A. On a slow connection this is easy to do with Android's back gesture. | Only navigate when the search screen is still in front, e.g. `if (navigation.isFocused())` with `useNavigation()`, and add a test. After going back once, the group page has already loaded and may miss the new film until the next refresh; that is acceptable. |
+| R-38 | Non-blocking (fix recommended) | `src/components/MovieNightSection.tsx:33`, `app/(app)/group/[id].tsx:69-76`, `:82-84`, `:244-245` | A failed refresh removes what was already on screen. When the app returns to the foreground with a poor connection, the films and the button are replaced by an error. After a failed pull to refresh, the whole group page is replaced by an error without "Try again" (tried in the temporary test). Pulling down again does still work on the phone. Before this story the group loaded once per visit and after owner actions, so this was rare. | Show the full error only when there is nothing to show yet (`night === null`, `group === null`). Otherwise keep the content and show the message as a toast, or above the list. Also pass `onRetry={refresh}` to the page's `ErrorState`. This needs no cache, so it is separate from the offline stories. |
+| R-39 | Non-blocking | `src/services/movieNightService.ts:12`, `:33` | Technical texts reach the user. Without a connection `postgrest-js` returns e.g. "TypeError: Network request failed", which appears on the group page and in the toast. `groupService` already does this, but this text now shows on the app's main page; `filmService` does use a readable text. | Pass on the message only for the database's own refusals (`error.code === 'P0001'`, the code of `raise exception`). Otherwise use "Could not load the movie night." or "Could not add this film." |
+| R-40 | Non-blocking | `cypress/e2e/suggest.cy.ts:40-59` | No test in the repository checks that the tables themselves are closed (AC5, "directly"); the browser test only uses the two functions. The 32 SQL checks that do cover it are in a temporary folder. Stories 017 to 019 add scripts for the same tables, and a right granted by mistake would go unnoticed. | In the outsider test, take the headers of the intercepted request and send a `cy.request` for `/rest/v1/movie_nights` and `/rest/v1/movie_suggestions`; expect 403. |
+
+**AC coverage**
+
+| AC | Result |
+| --- | --- |
+| 1 — Existing group has an empty night | Met: SQL check, component test, M-33 |
+| 2 — Film appears, also for others | Met: SQL check, screen and Cypress tests, M-34 |
+| 3 — Fourth film refused | Met: SQL check, screen and Cypress tests |
+| 4 — Duplicate refused | Met: SQL check, screen and Cypress tests, M-34 |
+| 5 — Nothing for outsiders | Met: SQL check; the Cypress test covers the functions, not the tables (R-40) |
+| 6 — Gone with the group | Met: SQL check |
+
+The edge scenario "two members suggest the same film at the same moment" was judged by reading the SQL only; the temporary Postgres has one connection.
+
+**Checks run in this review:** `npx tsc --noEmit` pass; `npx tsc --noEmit -p cypress` pass; `npx jest` pass (27 suites, 116 tests); the three SQL files with 32 checks on the temporary Postgres pass. R-37 and the pull to refresh part of R-38 were reproduced in a temporary Jest test outside the repository, with mocked services; not on a phone. Not run, because it contacts the real Supabase and TMDB: `npm run e2e`. M-33 to M-35 are taken from the developer's report. `.env` and `cypress.env.json` were not opened.
+
+**Recommendation: pass-with-notes** (0 blocking, 4 non-blocking)
+
+**Next action:** preferably fix R-37 and R-38 before committing; R-39 and R-40 are small. Then run `npm test` and `npm run e2e` once more, and check on the phone: tap a film on a slow connection and go back twice right away.

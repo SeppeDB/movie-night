@@ -1,4 +1,10 @@
-import { memberCountLabel } from './format';
+import { filmCountLabel, memberCountLabel } from './format';
+
+describe('filmCountLabel (Story_016)', () => {
+  it('uses the singular for one film only', () => {
+    expect([0, 1, 4].map(filmCountLabel)).toEqual(['0 films', '1 film', '4 films']);
+  });
+});
 
 describe('memberCountLabel (REF-001)', () => {
   it('uses the singular for one member', () => {

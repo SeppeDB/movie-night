@@ -22,6 +22,14 @@ describe('FilmRow (Story_015)', () => {
     expect(screen.queryByText('null')).toBeNull();
   });
 
+  it('shows who suggested the film, with or without a year (Story_016)', async () => {
+    const { rerender } = await render(<FilmRow film={heat} suggestedBy="Anna" />);
+    expect(screen.getByText('1995 · suggested by Anna')).toBeTruthy();
+
+    await rerender(<FilmRow film={{ ...heat, year: null }} suggestedBy="Anna" />);
+    expect(screen.getByText('suggested by Anna')).toBeTruthy();
+  });
+
   it('shows the placeholder when the poster cannot be loaded', async () => {
     await render(<FilmRow film={heat} />);
 
