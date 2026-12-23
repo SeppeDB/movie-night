@@ -641,4 +641,4 @@ Verification with an imitated Supabase: 10 of 10 pass (8 tests and 2 cleanups). 
 
 | ID | Step | Expected |
 | --- | --- | --- |
-| M-26 | Run `npm run e2e` again with the real test accounts | All 10 pass |
+| M-26 | Run `npm run e2e` again with the real test accounts | All 10 pass — **Passed** (reported by the developer, 2026-12-23) |
