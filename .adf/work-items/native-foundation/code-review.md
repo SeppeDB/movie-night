@@ -147,3 +147,33 @@ Convention checks applied to code written in these stories: JSDoc with `Story_##
 **Recommendation: pass-with-notes** (0 blocking, 9 non-blocking; M-20 to be recorded by the testing step)
 
 **Next action:** optionally apply the one-line fixes R-17 and R-19 and note R-13/R-14 in the development summary; then hand REF-001 to the testing agent for `npm test`, `npx tsc --noEmit` and M-20 before starting Story_005.
+
+---
+
+## Story_011 — Log in and stay logged in in the browser
+
+Reviewed on 2026-12-23 against the uncommitted working tree (`git diff` and the two new files).
+
+**Files reviewed:** `src/services/secureSessionStorage.web.ts`, `src/services/secureSessionStorage.web.test.ts`, `src/services/api.ts`, `app/+html.tsx`; for context `src/services/secureSessionStorage.ts`, `src/services/authService.ts`, `src/state/useAuthStore.ts`, `src/components/GrainOverlay.tsx`, `app/_layout.tsx`, `app/login.tsx`, `public/sw.js` and the installed `@supabase/auth-js` 2.118.0
+
+**Positive signals**
+- Matches ADR008 §2–3: a platform file with the same adapter (`getItem`, `setItem`, `removeItem`), one client configuration, and no platform checks in screens or stores.
+- Safe start: without a `window` the adapter does nothing, and a blocked read returns `null`, so the app shows the login screen instead of hanging (same outcome as R-06 on Android).
+- Logout works with Supabase: `_signOut` removes the session through the adapter after the server call. The service worker only caches same-origin GET requests, so it does not store Supabase responses.
+- Token renewal is not doubled on the web: `startAutoRefresh()` removes Supabase's own visibility listener, after which the existing AppState watcher controls it.
+- The CSS grain is gone and the dark `body` background stays (ADR008 §4). React Native Web turns the overlay's `pointerEvents: 'none'` into CSS for the overlay and its child, so clicks pass through.
+- The Android storage file and its tests are not in the diff. The new code has JSDoc with Story_011, and the tests cover all unit scenarios of the story.
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-22 | Non-blocking | `src/services/secureSessionStorage.web.ts:36-39`, `app/login.tsx:50-51` | When the browser blocks storage or it is full, `setItem` rejects. Supabase rethrows this from `signInWithPassword`, so a correct password still does not log in, and the login screen shows the browser's technical error (e.g. "Failed to read the 'localStorage' property…"). Failing is consistent with Android, but the JSDoc of `setItem` and TA-10 ("treated as logged out") do not say that logging in is impossible, and only the blocked read is tested. | Document that `setItem` rejects and login then fails, and add a test for it. Optional: throw an error with a short, readable message. |
+| R-23 | Non-blocking | `.adf/architecture/architecture.md:203` (R-9), `.adf/architecture/ADR008-universal-app-web-and-cypress-e2e.md:94` | `localStorage` is shared per origin, not per path. The app runs on `https://seppedb.github.io/movie-night/`, so a script on any other GitHub Pages project of the same account can read the login token. The accepted risk only considers scripts on Movie Night's own pages. | Add this to R-9 and keep untrusted or third-party scripts off other Pages sites of the account. A custom domain would separate them, but is not needed for this story. |
+| R-24 | Non-blocking | `.adf/project-context.md:113`, `.adf/project-context.md:115` | Outdated after this story: it still says the web build cannot keep a login and that `+html.tsx` has a duplicate CSS grain. Agents read this file first, so a later story could start from the wrong state. | Update both lines. |
+
+**AC coverage:** AC1–AC3 follow from the code, the unit tests and the reported browser check and M-21; AC4 from the code and M-21; AC5 from the unchanged Android storage, the reported exports and M-22.
+
+**Checks run in this review:** `npx tsc --noEmit` pass; `npx jest` pass (14 suites, 61 tests). Not repeated: both exports, the browser check, M-21 and M-22 (results taken from the development summary). Installing the PWA from the deployed website is still open.
+
+**Recommendation: pass-with-notes** (0 blocking, 3 non-blocking)
+
+**Next action:** optionally handle R-22 and R-24 before committing; check the PWA installation after the deploy.

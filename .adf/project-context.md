@@ -110,9 +110,9 @@ supabase/                SQL scripts, run in order in the Supabase SQL Editor (0
 
 ### Platform-specific code
 
-- `src/services/secureSessionStorage.ts`: Supabase session in `expo-secure-store` (Android Keystore). `expo-secure-store` has **no web implementation**, so the web build cannot keep a login yet; a web variant is needed.
+- `src/services/secureSessionStorage.ts` / `secureSessionStorage.web.ts`: Supabase session in `expo-secure-store` (Android Keystore) or in the browser's `localStorage`, with the same interface.
 - `app/(app)/group/[id].tsx`: invite share still builds a link from `window.location` and falls back to `navigator.clipboard` (browser-only; reworked in Story_005).
-- `app/+html.tsx`, `public/sw.js`, `public/manifest.json`: web/PWA only (HTML template, service worker registration, manifest, `interactive-widget` viewport setting). `+html.tsx` still has a CSS film grain, which now duplicates the native `GrainOverlay` on the web.
+- `app/+html.tsx`, `public/sw.js`, `public/manifest.json`: web/PWA only (HTML template, service worker registration, manifest, `interactive-widget` viewport setting). The film grain comes from `GrainOverlay` on both platforms.
 - `.github/workflows/deploy.yml`: deploys the web/PWA build.
 
 ### Testing

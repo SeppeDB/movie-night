@@ -447,3 +447,78 @@ Source: `code-review.md` → "REF-001 — Extract reusable UI into components": 
 Extra files: `src/components/PageContent.tsx` (+ test, 2), `src/utils/format.ts` (+ test, 2), `src/components/primitives/Spinner.tsx` (optional `testID`).
 
 Verification after resolutions: `npx tsc --noEmit` pass; `npm test` pass — 13 suites, 56 tests; Android bundle pass.
+
+## Story_011 — Log in and stay logged in in the browser
+
+- **Status:** implementation complete; automated checks passed; M-21 (web) and M-22 (phone) passed (reported by the developer, 2026-12-23). Installing the PWA from the deployed website is still to be checked.
+- **Date:** 2026-12-23
+- **ADRs followed:** ADR002, ADR005, ADR008 §2–4
+
+### What changed and why
+
+| Area | Change | Reason |
+| --- | --- | --- |
+| Session storage | New web variant with the same interface, on the browser's `localStorage` | `expo-secure-store` has no web version, so the browser could not keep a login. |
+| HTML template | CSS film grain removed; the dark background stays | `GrainOverlay` already draws the grain on the web, so it was shown twice. |
+| Supabase client | Documentation only | It described the Android app only. |
+
+No screen, store or other service needed a change.
+
+### Changed files
+
+**Services**
+- `src/services/secureSessionStorage.web.ts` (new)
+- `src/services/api.ts` (JSDoc)
+
+**App**
+- `app/+html.tsx`
+
+**Tests**
+- `src/services/secureSessionStorage.web.test.ts` (new, 6 tests)
+
+### Traceability
+
+| Acceptance criterion | Covered by |
+| --- | --- |
+| 1 — Log in in the browser | Browser check; M-21 |
+| 2 — Still logged in after a refresh or reopening | Unit tests; browser check (refresh); M-21 (reopening) |
+| 3 — Logging out removes the login | Unit test; browser check: storage empty, server logout called, login screen after a refresh |
+| 4 — Subtle grain, everything clickable | Browser check: one grain layer that lets clicks through; M-21 |
+| 5 — Web export works, Android unchanged | Both exports pass; the Android storage file and its tests are unchanged; M-22 |
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | Pass — 14 suites, 61 tests |
+| `npx expo export --platform web` | Pass |
+| `npx expo export --platform android` | Pass |
+| Web export in a browser at 384 × 832, with an imitated Supabase on the developer's computer | Pass — wrong password shows the error; log in, refresh, open Profile, log out, refresh |
+
+The service worker did not register in the built-in test browser. Its code is unchanged and the file is served correctly; M-21 confirms it in a normal browser.
+
+### Manual verification
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-21 | `npx expo start --web`: log in with a real account, refresh, close and reopen the browser, open a group, log out | Still logged in until logging out; the grain is as subtle as on the phone; everything can be clicked |
+| M-22 | Open the app on the phone (Expo Go) | Still logged in; logging out and in works as before |
+
+After merging to `main`, also check on the deployed website that the app can still be installed.
+
+### Technical assumptions
+
+- **TA-10:** when the browser blocks storage, the user is treated as logged out, as on Android when secure storage fails.
+
+### Story_011 — Review resolutions
+
+Source: `code-review.md` → Story_011: *pass-with-notes*, 0 blocking, 3 non-blocking.
+
+| Finding | Resolution |
+| --- | --- |
+| R-22 login fails when the browser can't store it | **Documented and tested:** the behaviour stays (the same as on Android) and is described in the JSDoc, with a new test. No friendlier message, because this is rare. |
+| R-23 storage is shared with other Pages sites of the account | **Fixed:** added to risk R-9 in `architecture.md`. |
+| R-24 outdated lines in the project context | **Fixed** in `.adf/project-context.md`. |
+
+Verification after resolutions: `npx tsc --noEmit` pass; `npm test` pass — 14 suites, 62 tests. No change in how the app behaves.

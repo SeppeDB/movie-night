@@ -11,12 +11,12 @@ if (url === undefined || key === undefined) {
 /**
  * Shared Supabase client used by every service in the app.
  *
- * Configured for the native Android app (Story_001): no browser storage and no
- * session detection from a page URL.
+ * One configuration for Android and the web (Story_001, Story_011): no session detection
+ * from a page URL.
  *
- * The login session is persisted in Android secure storage through
- * `secureSessionStorage`, so users stay logged in across app restarts until they
- * log out (Story_002, ADR002). Token renewal runs while the app is in the foreground;
+ * The login session is persisted through `secureSessionStorage`, so users stay logged in
+ * until they log out: in Android secure storage (Story_002, ADR002), or in the browser's
+ * storage on the web (Story_011, ADR008). Token renewal runs while the app is in the foreground;
  * see `watchAppStateForTokenRefresh` in `authService`.
  */
 export const supabase = createClient(url, key, {

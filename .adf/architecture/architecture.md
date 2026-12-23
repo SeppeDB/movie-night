@@ -200,7 +200,7 @@ Rules:
 | R-6 | The ADF development agent requires doc comments with story IDs on every method with logic, while the project so far kept comments minimal | Resolved: the developer chose to follow ADF; JSDoc with story IDs is now the convention. |
 | R-7 | Package name is permanent once installed | Resolved: `be.ucll.movienight` confirmed by the developer (ADR004). |
 | R-8 | ~~Removing Cypress and the web build removes the only existing automated test~~ | Obsolete: both are kept (ADR008). |
-| R-9 | Web login token in `localStorage` can be read by injected scripts (XSS) | No third-party scripts, no `dangerouslySetInnerHTML` with user data, React escaping; accepted (NFR-SEC-003). |
+| R-9 | Web login token in `localStorage` can be read by injected scripts (XSS), and by scripts of any other GitHub Pages project on `seppedb.github.io`, because browsers share storage per domain | No third-party scripts, no `dangerouslySetInnerHTML` with user data, React escaping; no untrusted scripts on the account's other Pages sites; accepted (NFR-SEC-003). |
 | R-10 | E2E against the real Supabase project can be flaky (network, auth rate limits) and leave test data behind | Two dedicated accounts, `cy.session` to limit logins, `E2E ` name prefix with cleanup before each run. |
 | R-11 | New native features break the web build unnoticed | Platform-file rule (ADR008 §2); development and review check the web (C-7); Cypress run before each work item ends. |
 | R-12 | E2E runs against the dev server without the `/movie-night` base path, so base-path issues on Pages are not tested | Manual smoke test of the deployed site after merging to `main`. |
