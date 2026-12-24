@@ -9,6 +9,15 @@ function pickFilm(title: string, year: number) {
   cy.contains('[data-testid^="film-"]:visible', `${title}${year}`).click();
 }
 
+/** Removes a film from the open group page and waits until the dialog is gone. */
+function removeFilm(title: string) {
+  cy.get(`[aria-label="Remove ${title}"]`).filter(':visible').click();
+  cy.getByTestId('dialog-confirm').click();
+  cy.getByTestId('toast').should('have.text', `${title} was removed`);
+  cy.get(`[aria-label="Remove ${title}"]`).should('not.exist');
+  cy.getByTestId('dialog').should('not.exist');
+}
+
 function openGroup() {
   cy.contains('[data-testid^="group-"]', GROUP).click();
 }
@@ -110,6 +119,45 @@ describe('Suggesting films', () => {
     // There is nothing on screen to wait for: the page must not change
     cy.wait(500);
     cy.location('pathname').should('not.include', '/group/');
+  });
+
+  it('lets members remove only their own films (Story_026)', () => {
+    cy.intercept('POST', '**/rpc/get_movie_night').as('night');
+    cy.login('member');
+    openGroup();
+    cy.contains('5 films').should('be.visible');
+    cy.get('[aria-label^="Remove "]').should('have.length', 2);
+
+    // A direct request for a film of the owner is refused too
+    cy.wait('@night').then(({ request, response }) => {
+      const { apikey, authorization } = request.headers;
+      const heat = response?.body.films.find((film: { title: string }) => film.title === 'Heat');
+      cy.request({
+        method: 'POST',
+        url: request.url.replace('get_movie_night', 'remove_suggestion'),
+        headers: { apikey, authorization },
+        body: { target_suggestion: heat.id },
+        failOnStatusCode: false,
+      })
+        .its('body.message')
+        .should('equal', 'You can only remove your own films.');
+    });
+
+    removeFilm('Rocky');
+    cy.contains('4 films').should('be.visible');
+  });
+
+  it('lets the owner remove any film, and makes room for another one (Story_026)', () => {
+    cy.login('owner');
+    openGroup();
+    removeFilm('Aliens');
+    cy.contains('3 films').should('be.visible');
+
+    // The owner had 3 films, the maximum
+    removeFilm('Jaws');
+    pickFilm('Rocky', 1976);
+    cy.contains('1976 · suggested by you').should('be.visible');
+    cy.contains('3 films').should('be.visible');
   });
 
   // A test instead of an `after` hook: Cypress doesn't wait for pages in a hook after a failed test (D-5)

@@ -215,3 +215,82 @@ Source: `test-results.md`, defect D-9 and two missing tests.
 | No test for loading a group without a connection | **Added:** `src/services/groupService.test.ts`. |
 
 Verification: `npx tsc --noEmit` and `npm test` (29 suites, 127 tests) pass, and all 19 browser tests pass with the project's SQL on a temporary Postgres. With the three spots broken on purpose, the new tests fail.
+
+---
+
+## Story_026 — Remove a suggested film
+
+- **Status:** implementation complete; M-38 to M-42 passed (reported by the developer, 2026-12-24).
+- **Date:** 2026-12-23
+- **Order:** moved up to right after Story_016 (developer decision, 2026-12-23).
+
+### What changed
+
+| Part | Change |
+| --- | --- |
+| `supabase/004_remove_suggestion.sql` (new) | `remove_suggestion(target_suggestion)`: own films for members, any film for the owner, only until voting starts. Locks the night like `suggest_film`. Can be run again safely. |
+| `movieNightService.ts` | `removeSuggestion` |
+| `MovieNightSection.tsx` | A bin icon on the films this person may remove |
+| `app/(app)/group/[id].tsx` | Confirmation dialog, toast, and reloading the list, also after a refusal |
+| `ListRow.tsx` | A row without an action is plain content instead of a disabled button. Otherwise the bin icon would be announced as part of a disabled button. Applies to the member list too. |
+
+### Acceptance criteria
+
+| AC | Covered by |
+| --- | --- |
+| 1 — Own film disappears, another can be suggested | SQL check, `group.test.tsx`, `suggest.cy.ts` |
+| 2 — No option for someone else's film, direct request refused | SQL check, `MovieNightSection.test.tsx`, `suggest.cy.ts` |
+| 3 — Owner removes any film | SQL check, `MovieNightSection.test.tsx`, `suggest.cy.ts` |
+| 4 — Refused once voting has started | SQL check, `MovieNightSection.test.tsx`. Not in the browser: voting can't be started before Story_017. |
+
+### Choices
+
+- A film of a deleted account can only be removed by the owner.
+- Someone who left the group can't remove their films until they rejoin.
+- A removed film can be suggested again, by anyone.
+
+### Verification
+
+- `npx tsc --noEmit` (app and Cypress) and `npm test` (29 suites, 136 tests) pass.
+- 23 new SQL checks and the 32 of Story_016 pass on a temporary Postgres.
+- All 21 browser tests pass with the project's SQL on that Postgres. Checked by eye at 360 px, also with a very long title; the bin icon is 48 × 48.
+- Not checked: Android, TalkBack, and removing at the same instant as another change (the temporary Postgres has one connection; the lock covers it).
+
+### Manual steps
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-38 | Run `supabase/004_remove_suggestion.sql` in the SQL Editor | No errors; the films are still there — **Passed** (reported by the developer, 2026-12-24) |
+| M-39 | On the phone: remove a film with the bin icon and suggest another one. With TalkBack on, go over a film row | The film disappears; TalkBack reads the film, then "Remove …, button" — **Removing works** (reported by the developer, 2026-12-24); TalkBack moved to M-42 |
+| M-40 | Run `npm run e2e` with the real test accounts, after M-38 | All 21 pass — **Passed** (reported by the developer, 2026-12-24) |
+
+### Story_026 — Review resolutions
+
+Source: `code-review.md` → Story_026: *pass-with-notes*, 0 blocking, 4 non-blocking. The SQL has not changed.
+
+| Finding | Resolution |
+| --- | --- |
+| R-41 the message appears while the film is still in the list | **Fixed:** the list reloads first, then the dialog closes and the message appears. |
+| R-42 Cancel closes the dialog while busy | **Fixed** for all dialogs on the group page: Cancel, the backdrop and Android back do nothing until the action is done. |
+| R-43 extra TalkBack stops in rows without an action | **Fixed:** `ListRow` hides `leading` (initials, poster) from screen readers, and "you" is read together with the name. It looks the same. Confirmed with TalkBack on the phone (M-42). |
+| R-44 documents behind | **Updated:** README, project context, and the planned push script no longer has a fixed number. |
+
+Verification after resolutions: `npx tsc --noEmit` (app and Cypress) and `npm test` (29 suites, 138 tests) pass, and all 21 browser tests pass with the project's SQL on a temporary Postgres. The new test for R-41 and R-42 fails without either fix.
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-41 | Run `npm run e2e` again with the real test accounts | All 21 pass — **Passed** (reported by the developer, 2026-12-24) |
+| M-42 | With TalkBack on, swipe through a film row and your own row in the member list | Film: title and who suggested it, then "Remove …, button". Member: one stop with the name and "you", without the initials — **Passed** (reported by the developer, 2026-12-24) |
+
+### Story_026 — Test resolutions
+
+Source: `test-results.md`, defects D-10 to D-12 and missing tests.
+
+| Finding | Resolution |
+| --- | --- |
+| D-10 a new dialog is locked while the group reloads | **Fixed:** after a transfer or removing a member, the page no longer waits for the reload. |
+| D-11 a former owner keeps the bins | **Fixed:** after a refused removal the whole page reloads, not only the films. |
+| D-12 the dialog stays locked when the server never answers | **Moved to Story_006** (developer decision, 2026-12-24): a time limit affects every request in the app. Added to its deliverables. |
+| Missing tests | **Added** to `group.test.tsx`: working again after a refusal, Cancel, the hint only for your own film, and leaving, deleting, transferring and removing a member. `ListRow.test.tsx` checks that a plain row is read as one item. |
+
+Verification: `npx tsc --noEmit` and `npm test` (29 suites, 144 tests) pass, and all 21 browser tests pass with the project's SQL on a temporary Postgres. The unit tests noticed all nine mistakes made on purpose in these parts.

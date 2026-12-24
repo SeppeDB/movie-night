@@ -114,7 +114,7 @@ Rules:
 | Component | Change | ADR |
 | --- | --- | --- |
 | `supabase/003_movie_nights.sql` (new) | Nights, suggestions, votes, functions, triggers | ADR009 |
-| `supabase/004_push_notifications.sql` (new) | `push_devices`, register/remove functions, sending from `start_voting` | ADR011 |
+| A new numbered script in `supabase/`, e.g. `…_push_notifications.sql` | `push_devices`, register/remove functions, sending from `start_voting` | ADR011 |
 | `supabase/functions/search-films/` (new) | TMDB search; excluded from `tsconfig.json` and Jest | ADR010 |
 | `src/types/MovieNight.ts`, `src/types/Film.ts` (new) | Types for nights and films | ADR009, ADR010 |
 | `src/services/movieNightService.ts`, `filmService.ts` (new) | Night functions; film search | ADR009, ADR010 |

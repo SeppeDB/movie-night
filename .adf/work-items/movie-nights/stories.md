@@ -17,14 +17,14 @@
 | ---: | --- | --- |
 | 1 | Story_011 Web login | Needed for all browser tests |
 | 2 | Story_012 Browser tests | Protects everything that follows |
-| 3–9 | Story_015–021 Suggest, vote, winner, new night | The core of the app |
-| 10 | Story_022 Swiping | The way of voting the idea is built around |
-| 11–12 | Story_023, Story_024 Notification | The native feature; also the biggest technical risk (R-13) |
-| 13 | Settings work item | Course requirement 6. **Still needs its own analysis and stories** |
-| 14–16 | Story_006, Story_007, Story_008 Offline and logout | Covers the night screens too |
-| 17 | Story_025 No notifications after logout | Builds on offline logout |
-| 18 | Story_005 Share invites | Small and independent |
-| 19–23 | Story_026, 027, 028, 013, 014 | Nice-to-have, as far as time allows |
+| 3–10 | Story_015, 016, 026, 017–021 Suggest, remove, vote, winner, new night | The core of the app. Story_026 was moved up (developer, 2026-12-23): a wrong tap would use up one of your 3 films |
+| 11 | Story_022 Swiping | The way of voting the idea is built around |
+| 12–13 | Story_023, Story_024 Notification | The native feature; also the biggest technical risk (R-13) |
+| 14 | Settings work item | Course requirement 6. **Still needs its own analysis and stories** |
+| 15–17 | Story_006, Story_007, Story_008 Offline and logout | Covers the night screens too |
+| 18 | Story_025 No notifications after logout | Builds on offline logout |
+| 19 | Story_005 Share invites | Small and independent |
+| 20–23 | Story_027, 028, 013, 014 | Nice-to-have, as far as time allows |
 | 24 | Story_029 Screen reader and large text | Checks every screen, once they are all there |
 | Last | Story_010 README and final APK | Contains everything above |
 

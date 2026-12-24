@@ -18,7 +18,7 @@ describe('List and ListRow (REF-001)', () => {
     );
 
     for (const text of ['Roommates', '2 members', 'avatar', 'crown', 'chevron']) {
-      expect(screen.getByText(text)).toBeTruthy();
+      expect(screen.getByText(text, { includeHiddenElements: true })).toBeTruthy();
     }
   });
 
@@ -35,6 +35,16 @@ describe('List and ListRow (REF-001)', () => {
     await render(<ListRow title="Alex" testID="row" />);
 
     expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByTestId('row')).toBeDisabled();
+    // Not disabled either: a button inside the row would then be announced as disabled (Story_026)
+    expect(screen.getByTestId('row')).toBeEnabled();
+    // Screen readers read the texts as one item (R-43)
+    expect(screen.getByTestId('row').children[0]).toHaveProp('accessible', true);
+  });
+
+  it('hides the leading decoration from screen readers (R-43)', async () => {
+    await render(<ListRow title="Alex" leading={<Text>A</Text>} />);
+
+    expect(screen.queryByText('A')).toBeNull();
+    expect(screen.getByText('A', { includeHiddenElements: true })).toBeTruthy();
   });
 });

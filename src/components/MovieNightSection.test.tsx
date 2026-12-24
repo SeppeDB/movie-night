@@ -12,7 +12,16 @@ const open: MovieNight = { id: 'n1', phase: 'SUGGESTING', films: [] };
 
 const show = (props: Partial<ComponentProps<typeof MovieNightSection>>) =>
   render(
-    <MovieNightSection night={open} error="" currentUserId="me" onRetry={jest.fn()} onSuggest={jest.fn()} {...props} />
+    <MovieNightSection
+      night={open}
+      error=""
+      currentUserId="me"
+      isOwner={false}
+      onRetry={jest.fn()}
+      onSuggest={jest.fn()}
+      onRemove={jest.fn()}
+      {...props}
+    />
   );
 
 describe('MovieNightSection (Story_016)', () => {
@@ -50,6 +59,39 @@ describe('MovieNightSection (Story_016)', () => {
     expect(screen.queryByTestId('suggest-film-button')).toBeNull();
   });
 
+  describe('removing a film (Story_026)', () => {
+    const mine = film(1, 'Heat', { id: 'me', name: 'Seppe' });
+    const films = [mine, film(2, 'Alien', { id: 'u2', name: 'Anna' }), film(3, 'Jaws', null)];
+
+    it('is offered to members for their own films only (AC1, AC2)', async () => {
+      const onRemove = jest.fn();
+      await show({ night: { ...open, films }, onRemove });
+
+      expect(screen.getAllByLabelText(/^Remove /)).toHaveLength(1);
+      await fireEvent.press(screen.getByLabelText('Remove Heat'));
+
+      expect(onRemove).toHaveBeenCalledWith(mine);
+    });
+
+    it('is offered to the owner for every film (AC3)', async () => {
+      await show({ night: { ...open, films }, isOwner: true });
+
+      expect(screen.getAllByLabelText(/^Remove /)).toHaveLength(3);
+    });
+
+    it('is not offered before the account is known', async () => {
+      await show({ night: { ...open, films }, currentUserId: undefined });
+
+      expect(screen.queryByLabelText(/^Remove /)).toBeNull();
+    });
+
+    it.each(['VOTING', 'FINISHED'] as const)('is not offered when the night is %s (AC4)', async (phase) => {
+      await show({ night: { ...open, phase, films }, isOwner: true });
+
+      expect(screen.queryByLabelText(/^Remove /)).toBeNull();
+    });
+  });
+
   it('keeps showing the films when a later refresh fails (R-38)', async () => {
     await show({ night: { ...open, films: [film(1, 'Heat', null)] }, error: 'No connection.' });
 
@@ -62,7 +104,16 @@ describe('MovieNightSection (Story_016)', () => {
     expect(screen.getByTestId('loading-state')).toBeTruthy();
 
     const onRetry = jest.fn();
-    await rerender(<MovieNightSection night={null} error="No connection." onRetry={onRetry} onSuggest={jest.fn()} />);
+    await rerender(
+      <MovieNightSection
+        night={null}
+        error="No connection."
+        isOwner={false}
+        onRetry={onRetry}
+        onSuggest={jest.fn()}
+        onRemove={jest.fn()}
+      />
+    );
     expect(screen.getByText('No connection.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('retry-button'));
 

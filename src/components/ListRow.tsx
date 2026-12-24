@@ -21,7 +21,10 @@ interface ListRowProps {
  * optional accessory next to it (e.g. the owner's crown), an optional subtitle, and optional
  * trailing content (e.g. a chevron) (REF-001, reusable component convention).
  *
- * The row is tappable only when `onPress` is given; otherwise it is plain content.
+ * The row is tappable only when `onPress` is given; otherwise it is plain content, so that a
+ * button in `trailing` is not announced as part of a disabled button (Story_026). Screen readers
+ * then read the title, accessory and subtitle as one item. They always skip `leading`, which is
+ * decoration (code review R-43).
  *
  * @param titleFont `display` for serif titles such as group names, `body` for names in a list.
  * @param titleLines Number of lines before a long title is cut off; 1 by default.
@@ -39,18 +42,10 @@ export function ListRow({
   onPress,
   testID,
 }: ListRowProps) {
-  const isTappable = onPress !== undefined;
-
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={!isTappable}
-      accessibilityRole={isTappable ? 'button' : undefined}
-      style={({ pressed }) => [styles.row, styles[size], pressed && styles.pressed]}
-      testID={testID}
-    >
-      {leading}
-      <View style={styles.text}>
+  const content = (
+    <>
+      {leading !== undefined && <View aria-hidden>{leading}</View>}
+      <View style={styles.text} accessible={onPress === undefined}>
         <View style={styles.titleRow}>
           <Text
             font={titleFont}
@@ -65,6 +60,20 @@ export function ListRow({
         {subtitle !== undefined && <Text size="sm" color={colors.textMuted}>{subtitle}</Text>}
       </View>
       {trailing}
+    </>
+  );
+
+  if (onPress === undefined) {
+    return <View style={[styles.row, styles[size]]} testID={testID}>{content}</View>;
+  }
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.row, styles[size], pressed && styles.pressed]}
+      testID={testID}
+    >
+      {content}
     </Pressable>
   );
 }

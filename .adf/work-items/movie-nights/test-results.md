@@ -1,10 +1,11 @@
 # Test Results — movie-nights
 
 - **Tester:** testing agent (ADF Core)
-- **Date:** 2026-12-23
+- **Date:** 2026-12-23, Story_026 on 2026-12-24
 - **Scope:**
   - Story_015 (uncommitted, after the review fixes), tested on commit `bed6f18` plus the uncommitted changes. Also the existing screens that use the changed `InputField`, `Screen` and `ListRow`.
   - Story_016 (uncommitted, after the review fixes), tested on commit `3fd3755` plus the uncommitted changes. Also the retest of D-6 and D-7, and the existing group, profile and login screens.
+  - Story_026 (uncommitted, after the review fixes), tested on commit `382709e` plus the uncommitted changes. Also the retest of D-9, and the existing group, profile and login screens.
 - **Defect numbers** continue from `native-foundation/test-results.md` (last used: D-5).
 
 ## Result
@@ -12,11 +13,12 @@
 | Story | Result | Still open |
 | --- | --- | --- |
 | Story_015 | Pass | Nothing: D-6 and D-7 are fixed and retested, D-8 is accepted |
-| Story_016 | Pass with notes | D-9, low |
+| Story_016 | Pass | Nothing: D-9 is fixed and retested |
+| Story_026 | Pass with notes | D-10, D-11 and D-12, all low |
 
-All acceptance criteria of both stories are met. No blocking defects. This is test evidence, not a release approval.
+All acceptance criteria of the three stories are met. No blocking defects. This is test evidence, not a release approval.
 
-The sections up to "Still to do (Story_015)" describe the first test of Story_015 and are kept as history. The retest and Story_016 follow after them.
+The sections up to "Still to do (Story_015)" describe the first test of Story_015 and are kept as history. The retests, Story_016 and Story_026 follow after them.
 
 ## Kinds of evidence
 
@@ -201,7 +203,7 @@ Tested against an imitated Supabase that runs the project's three SQL files on a
 
 | ID | Severity | Problem | How to reproduce | Proposed fix | Status |
 | --- | --- | --- | --- | --- | --- |
-| D-9 | Low | An unexpected but successful answer from `get_movie_night` breaks the group page, like D-6. Without a list of films the whole app becomes a blank page. With `null` it keeps loading, without an error or "Try again"; films that were already shown disappear. The current SQL only gives `null` for a group without a night, which the trigger prevents. A mistake in a later script could cause it | Let `get_movie_night` answer 200 with `{}` or `null` and open a group. For `{}` the error is "Cannot read properties of undefined (reading 'length')". Or delete the row in `movie_nights` in a test database: the answer is `null` | In `src/services/movieNightService.ts`, throw the general message when `data?.films` is not a list, with a test. No SQL needed. Not tried | Open |
+| D-9 | Low | An unexpected but successful answer from `get_movie_night` breaks the group page, like D-6. Without a list of films the whole app becomes a blank page. With `null` it keeps loading, without an error or "Try again"; films that were already shown disappear. The current SQL only gives `null` for a group without a night, which the trigger prevents. A mistake in a later script could cause it | Let `get_movie_night` answer 200 with `{}` or `null` and open a group. For `{}` the error is "Cannot read properties of undefined (reading 'length')". Or delete the row in `movie_nights` in a test database: the answer is `null` | In `src/services/movieNightService.ts`, throw the general message when `data?.films` is not a list, with a test. No SQL needed. Not tried | Fixed, retested on 2026-12-24 |
 
 ### Missing tests
 
@@ -230,3 +232,135 @@ Tested against an imitated Supabase that runs the project's three SQL files on a
 | Check | When |
 | --- | --- |
 | D-9 and the two missing tests | Preferably before Story_017, which builds on this night |
+
+---
+
+## Retest of D-9
+
+| ID | Result | Evidence |
+| --- | --- | --- |
+| D-9 | Fixed | In the browser, `get_movie_night` answered `{}`, `null`, plain text and `{"films": null}`. Films that were already shown stay, with the general message above them. When nothing was loaded yet, the message and "Try again" are shown, the members stay visible, and trying again works. The unit test fails when the check is removed |
+
+The two missing tests of Story_016 are there now.
+
+## Story_026 — Remove a suggested film
+
+Tested against the imitated Supabase that runs the project's four SQL files on a temporary Postgres, with made-up accounts and films. "Automated", "Observed" and "Reported" mean the same as above. Reported here are M-38 to M-42.
+
+### Checks
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` and `npx tsc --noEmit -p cypress` | Pass |
+| `npx jest` | Pass: 29 suites, 138 tests |
+| `npm run e2e` | Pass: 5 specs, 21 of 21 tests |
+| SQL: the 32 checks of Story_016 and 23 of Story_026 | Pass |
+| SQL: 11 situations with two users at the same moment, and a 15 second load test | Pass, on a separate temporary PostgreSQL 18 with real parallel connections |
+| Extra browser tests (temporary) | Pass, except for D-10, D-11 and D-12 |
+
+### Acceptance criteria
+
+| AC | Result | Evidence |
+| --- | --- | --- |
+| 1 — Own film disappears, another can be suggested | Pass | Automated: at the limit of 3, removing one makes room for exactly one more. Removing the last film shows "No films yet.". Reported: M-39 |
+| 2 — No option for someone else's film, direct request refused | Pass | Automated: a member only gets a bin on their own films; a direct request gets "You can only remove your own films.". Outsiders, someone who left, a removed member and requests without login are refused too |
+| 3 — Owner removes any film | Pass | Automated: the film is gone from the database, so for everyone. Also for a film of a deleted account |
+| 4 — Refused once voting has started | Pass | Automated: by the SQL in both later phases. In the browser, voting was started in the test database while the dialog was open: "Films can't be removed anymore." and the bins disappear |
+
+### Test scenario and definition of done
+
+| Point | Result |
+| --- | --- |
+| Component test: the option is shown only to the right people | Present; it fails when the rule is broken |
+| Android and browser | Browser tested here; Android only reported (M-39, M-42) |
+| Jest and Cypress tests | Present and passing |
+| 360, 384 and 412 px | Pass: no sideways scrolling, bins at least 48 × 48, long titles are cut off with "…" in the list and shown in full in the dialog |
+| Labels for screen readers | Each bin is a button named "Remove" with the title, and is not inside another button. Poster and initials are hidden. Reported: M-42 |
+| SQL named, existing data kept | Pass: running the script twice more changed nothing. Reported: M-38 |
+
+### Also tried
+
+| Situation | Result |
+| --- | --- |
+| Someone else already removed the film | "This film is no longer in the list." and the list is updated |
+| Ownership transferred while the page is open | The old owner is refused, but keeps the bins: D-11. The new owner can remove their own film, and gets the other bins after opening the page again |
+| Removed from the group while the dialog is open | Refused with "You are not a member of this group."; nothing is removed and the group is gone from the Groups tab |
+| Group deleted while the dialog is open | "This film is no longer in the list."; above the old list it says you are not a member |
+| No connection, or error 500, while removing | The dialog closes, the general message is shown and the list stays. Trying again works |
+| Removed, but the answer got lost | The general message, but the list is updated and right |
+| Removed, but reloading fails | "A was removed" with an error above the old list. Removing it again says it is no longer in the list, and updates the list |
+| No answer at all | The dialog stays locked: D-12 |
+| Three quick real mouse clicks on Remove | One request, one message |
+| Double click on the bin | Nothing is removed. The second click lands outside the dialog and closes it |
+| Cancel, the backdrop and Escape | Close the dialog when nothing is going on; ignored while removing |
+| Leaving with the browser's Back while removing | No jump to another page and no late message; the list is right afterwards |
+| Titles with quotes, HTML, backslashes, Japanese and an emoji | Shown as plain text in the dialog and the message |
+| Title of 191 characters, about the longest real one | The whole dialog fits, also at 360 × 640 |
+| Keyboard only | Tab and Enter reach the bin and both buttons, the focus stays in the dialog and is visible. After Escape it is back on the bin |
+
+### Two actions at the same moment
+
+Executed on a PostgreSQL 18 that was already installed on this computer, with its own temporary data folder and port. The existing database on this computer was not used.
+
+- The same film removed twice: the second waits and gets "This film is no longer in the list.".
+- Voting starts first: the removal waits and is refused. Removing first: starting the vote waits.
+- At the limit, removing and then suggesting: the suggestion waits and is accepted.
+- Someone else suggests the same film during the removal: accepted afterwards.
+- Deleting the group at the same moment, in both orders: a clear message or a normal end.
+- About 53,800 random actions over 10 connections (removing, suggesting, transferring, leaving, deleting): no deadlock, and never more than 3 films per member.
+- Without the lock, in a copy, a film was removed although voting had started. So the lock is needed and this test can fail.
+
+### Regression
+
+- Login, logging out, the profile, starting and joining a group, searching and suggesting still work (the existing browser tests).
+- Leaving, deleting, transferring and removing a member still work. For all four, Cancel is ignored while busy. Closing without doing anything was tried for leaving and transferring. Deleting without a connection closes the dialog, and works afterwards.
+- Member rows open their sheet for the owner. The groups list and the search results are still buttons and work with Enter.
+
+### Can the tests fail?
+
+| Mistake, in a copy | Result |
+| --- | --- |
+| 30 mistakes in the app, one at a time | Unit tests noticed 20. See "Missing tests" for the other 10 |
+| 6 mistakes in the SQL: anyone may remove, the owner may not, nothing is removed, also while voting, without membership, without login | The temporary SQL checks noticed all 6. `suggest.cy.ts` was run with the first 3 and noticed them |
+
+### Defects
+
+| ID | Severity | Problem | How to reproduce | Proposed fix | Status |
+| --- | --- | --- | --- | --- | --- |
+| D-10 | Low | After removing a member or transferring the group, the page stays busy until the members are reloaded, although the dialog is already closed. A dialog opened in that time shows a spinner and can't be closed. Without a connection this took 6.4 seconds. Before the fix of R-42, Cancel still worked here | As owner, let loading the group fail or be slow, remove a member, and directly tap the bin of a film. Tap Cancel: nothing happens | In `app/(app)/group/[id].tsx`, don't wait for `load()` after these two actions (`load();` instead of `await load();`). Tried in a copy: Cancel works and the existing screen tests pass | Open |
+| D-11 | Low | After ownership was transferred elsewhere, the old owner keeps the bins on all films. Each attempt is refused with "You can only remove your own films.", but the bins stay until the page is pulled down or opened again. Nothing is removed | Open a group as owner. Transfer it on another device. Remove a film of someone else, and look at the list after the refusal | In the same file, call `refresh()` instead of `reloadNight()` after a refused removal, so the owner is loaded again too. Tried in a copy: only the own film keeps its bin | Open |
+| D-12 | Low | When the server never answers, the dialog stays locked: Cancel, the backdrop and Escape do nothing. The app has no time limit of its own. In the browser, Back still leaves the page. On Android the back button uses the same function, so probably only restarting the app helps; not tried on a phone | Let `remove_suggestion` never answer and confirm. After 25 seconds and Cancel, the dialog was still open | Give requests a time limit, for example 15 seconds in `src/services/api.ts`, so the existing error message appears. Not tried | Open |
+
+### Missing tests
+
+None of these is broken now; the unit tests don't notice it when they break.
+
+- After a refused removal the dialog closes and the page is no longer busy. This is the most useful one to add.
+- Cancel closes the dialog when nothing is going on. The existing test only checks that nothing is removed.
+- The hint "You can suggest another film instead." only appears for your own film.
+- Leaving, deleting, transferring and removing a member. The browser tests only delete or leave while cleaning up; transferring and removing a member have no test at all.
+- "you" on your own member row, and that a plain row is read as one item.
+
+### Notes, no defects
+
+- Two clicks from a script within one instant send two requests, and the message then says the film is no longer in the list. Real mouse clicks did not do this.
+- A made-up title of 300 wide letters pushes both buttons of the dialog off the screen, because it doesn't scroll. With 300 normal characters only the edge of Cancel falls off, at 360 × 640. Real titles are shorter.
+- When a dialog opens with the keyboard, the focus starts on the invisible "Close" behind it. After removing a film it goes back to the top of the page. The first was already so.
+- Deleting a group without a connection shows "TypeError: Failed to fetch". Known as D-2, planned for Story_006/007.
+
+### What was not tested here
+
+- The real Supabase and its rights. Only M-38 and M-41 cover these.
+- Android: tapping quickly, the back button while busy, no connection, and TalkBack. Only M-39 and M-42 cover a part.
+- Voting started by the app itself: that comes with Story_017.
+- The deployed website, because the changes are not pushed.
+- `npm run e2e` may have loaded a poster from TMDB's image server, but did not contact the TMDB API.
+
+### Still to do
+
+| Check | When |
+| --- | --- |
+| D-10 and D-11 | Preferably before committing: one or two words each, already tried in a copy |
+| D-12 | Can wait; fits with Story_006/007, about working offline |
+| The missing test for a refused removal | Together with D-10 and D-11 |
+| Android back button while removing | Once, on the phone |

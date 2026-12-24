@@ -226,6 +226,7 @@ So that I'm not confused when something can't be done.
 - Connectivity state from NetInfo in a store (`isOnline`) and an offline banner at the top of every screen (ADR003).
 - Actions that change data are unavailable while offline: the "+" button, sheet submit buttons, group ⋮ actions that change data, Save name, Log in and Sign up show that they need a connection; service calls that change data throw an offline error.
 - The same applies to the movie night actions that exist by then (suggest, remove, start, vote, undo, end, new night; ADR009).
+- Every request to the server has a time limit, so the app never keeps waiting for an answer that does not come (test defect D-12 of Story_026).
 
 **Business rules**
 - BR-OFFLINE-001 An offline banner is shown whenever the phone has no connection.

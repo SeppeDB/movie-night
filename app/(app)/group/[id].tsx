@@ -12,10 +12,12 @@ import {
   renameGroup,
   transferOwnership,
 } from '../../../src/services/groupService';
+import { removeSuggestion } from '../../../src/services/movieNightService';
 import { useAuthStore } from '../../../src/state/useAuthStore';
 import { useMovieNight } from '../../../src/hooks/useMovieNight';
 import { useToast } from '../../../src/hooks/useToast';
 import type { GroupDetails, GroupMember } from '../../../src/types/Group';
+import type { Suggestion } from '../../../src/types/MovieNight';
 import { Stack } from '../../../src/components/primitives/Stack';
 import { Text } from '../../../src/components/primitives/Text';
 import { Icon } from '../../../src/components/primitives/Icon';
@@ -40,7 +42,7 @@ import { ListRow } from '../../../src/components/ListRow';
 import { colors, spacing } from '../../../src/theme';
 
 type Sheet = 'none' | 'invite' | 'rename' | 'member';
-type Confirm = 'none' | 'leave' | 'delete' | 'transfer' | 'remove';
+type Confirm = 'none' | 'leave' | 'delete' | 'transfer' | 'remove' | 'removeFilm';
 
 /**
  * Group page: the group's movie night (Story_016), members with the owner's crown, the ⋮ menu (invite, rename, leave, delete),
@@ -59,6 +61,7 @@ export default function GroupScreen() {
   const [sheet, setSheet] = useState<Sheet>('none');
   const [confirm, setConfirm] = useState<Confirm>('none');
   const [selectedMember, setSelectedMember] = useState<GroupMember | null>(null);
+  const [selectedFilm, setSelectedFilm] = useState<Suggestion | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [newName, setNewName] = useState('');
   const [renameError, setRenameError] = useState('');
@@ -104,6 +107,11 @@ export default function GroupScreen() {
   const openMember = (member: GroupMember) => {
     setSelectedMember(member);
     setSheet('member');
+  };
+
+  const openRemoveFilm = (film: Suggestion) => {
+    setSelectedFilm(film);
+    setConfirm('removeFilm');
   };
 
   const askConfirm = (next: Confirm) => {
@@ -181,19 +189,33 @@ export default function GroupScreen() {
         await transferOwnership(group.id, selectedMember.id);
         setConfirm('none');
         showToast(`${selectedMember.name} is now the owner`);
-        await load();
+        // Not awaited: a dialog opened meanwhile would stay locked until the group is loaded (D-10)
+        load();
       } else if (confirm === 'remove' && selectedMember !== null) {
         await removeMember(group.id, selectedMember.id);
         setConfirm('none');
         showToast(`${selectedMember.name} was removed`);
-        await load();
+        load();
+      } else if (confirm === 'removeFilm' && selectedFilm !== null) {
+        await removeSuggestion(selectedFilm.id);
+        // First the list, so the message doesn't appear while the film is still there (R-41)
+        await reloadNight();
+        setConfirm('none');
+        showToast(`${selectedFilm.title} was removed`);
       }
     } catch (e) {
       setConfirm('none');
+      // The page was out of date: the film is already gone, or someone else is the owner now (D-11)
+      if (confirm === 'removeFilm') refresh();
       showToast(e instanceof Error ? e.message : 'Something went wrong.');
     } finally {
       setIsBusy(false);
     }
+  };
+
+  // Closing while busy would look like cancelling, but the action goes on (R-42)
+  const handleCancel = () => {
+    if (!isBusy) setConfirm('none');
   };
 
   const leaveMessage =
@@ -203,7 +225,7 @@ export default function GroupScreen() {
         ? `${nextOwner.name} becomes the owner.`
         : 'You can rejoin later with the invite code.';
 
-  const dialogs: Record<Exclude<Confirm, 'none'>, { title: string; message: string; label: string; danger: boolean }> = {
+  const dialogs: Record<Exclude<Confirm, 'none'>, { title: string; message?: string; label: string; danger: boolean }> = {
     leave: { title: `Leave ${group?.name ?? 'group'}?`, message: leaveMessage, label: 'Leave', danger: true },
     delete: { title: `Delete ${group?.name ?? 'group'}?`, message: "This can't be undone.", label: 'Delete', danger: true },
     transfer: {
@@ -215,6 +237,12 @@ export default function GroupScreen() {
     remove: {
       title: `Remove ${selectedMember?.name ?? 'member'}?`,
       message: 'They can rejoin with the invite code.',
+      label: 'Remove',
+      danger: true,
+    },
+    removeFilm: {
+      title: `Remove ${selectedFilm?.title ?? 'film'}?`,
+      message: selectedFilm?.suggestedBy?.id === currentUserId ? 'You can suggest another film instead.' : undefined,
       label: 'Remove',
       danger: true,
     },
@@ -256,8 +284,10 @@ export default function GroupScreen() {
               night={night}
               error={nightError}
               currentUserId={currentUserId}
+              isOwner={isOwner}
               onRetry={reloadNight}
               onSuggest={() => router.push({ pathname: '/group/[id]/suggest', params: { id } })}
+              onRemove={openRemoveFilm}
             />
 
             <Stack gap="sm">
@@ -273,22 +303,22 @@ export default function GroupScreen() {
                       title={member.name}
                       leading={<Avatar name={member.name} size="sm" />}
                       titleAccessory={
-                        member.id === group.ownerId ? (
-                          <MaterialCommunityIcons
-                            name="crown"
-                            size={18}
-                            color={colors.primary}
-                            accessibilityLabel="Owner"
-                            testID="owner-crown"
-                          />
-                        ) : undefined
-                      }
-                      trailing={
                         <>
-                          {member.id === currentUserId && <Text size="sm" color={colors.textMuted}>you</Text>}
-                          {canManage && <Icon name="chevron-forward" size={20} color={colors.textMuted} />}
+                          {member.id === group.ownerId && (
+                            <MaterialCommunityIcons
+                              name="crown"
+                              size={18}
+                              color={colors.primary}
+                              accessibilityLabel="Owner"
+                              testID="owner-crown"
+                            />
+                          )}
+                          {member.id === currentUserId && (
+                            <Text size="sm" color={colors.textMuted} style={styles.you}>you</Text>
+                          )}
                         </>
                       }
+                      trailing={canManage ? <Icon name="chevron-forward" size={20} color={colors.textMuted} /> : undefined}
                       onPress={canManage ? () => openMember(member) : undefined}
                       testID={`member-${member.id}`}
                     />
@@ -356,7 +386,7 @@ export default function GroupScreen() {
         variant={dialog?.danger === true ? 'danger' : 'default'}
         isLoading={isBusy}
         onConfirm={handleConfirm}
-        onCancel={() => setConfirm('none')}
+        onCancel={handleCancel}
       />
 
       <Toast visible={toast !== ''} message={toast} bottomInset={insets.bottom} />
@@ -366,5 +396,6 @@ export default function GroupScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
+  you: { marginLeft: 'auto' },
   code: { fontSize: 44, lineHeight: 54, letterSpacing: 6, color: colors.primary, paddingVertical: spacing.sm },
 });

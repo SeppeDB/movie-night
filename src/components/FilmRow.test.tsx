@@ -11,13 +11,13 @@ describe('FilmRow (Story_015)', () => {
 
     expect(screen.getByText('Heat')).toBeTruthy();
     expect(screen.getByText('1995')).toBeTruthy();
-    expect(screen.getByTestId('poster').props.source.uri).toContain('/heat.jpg');
+    expect(screen.getByTestId('poster', { includeHiddenElements: true }).props.source.uri).toContain('/heat.jpg');
   });
 
   it('shows a placeholder and the title without a poster and year', async () => {
     await render(<FilmRow film={{ ...heat, year: null, posterPath: null }} />);
 
-    expect(screen.getByTestId('poster-placeholder')).toBeTruthy();
+    expect(screen.getByTestId('poster-placeholder', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText('Heat')).toBeTruthy();
     expect(screen.queryByText('null')).toBeNull();
   });
@@ -33,8 +33,8 @@ describe('FilmRow (Story_015)', () => {
   it('shows the placeholder when the poster cannot be loaded', async () => {
     await render(<FilmRow film={heat} />);
 
-    await fireEvent(screen.getByTestId('poster'), 'error');
+    await fireEvent(screen.getByTestId('poster', { includeHiddenElements: true }), 'error');
 
-    expect(screen.getByTestId('poster-placeholder')).toBeTruthy();
+    expect(screen.getByTestId('poster-placeholder', { includeHiddenElements: true })).toBeTruthy();
   });
 });

@@ -1,29 +1,41 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import GroupScreen from '../../app/(app)/group/[id]';
-import { getGroup } from '../../src/services/groupService';
-import { getMovieNight } from '../../src/services/movieNightService';
+import { router } from 'expo-router';
+import { deleteGroup, getGroup, leaveGroup, removeMember, transferOwnership } from '../../src/services/groupService';
+import { getMovieNight, removeSuggestion } from '../../src/services/movieNightService';
+import { useAuthStore } from '../../src/state/useAuthStore';
 import type { GroupDetails } from '../../src/types/Group';
 import type { MovieNight } from '../../src/types/MovieNight';
 
 jest.mock('../../src/services/api', () => ({ supabase: {} }));
-jest.mock('../../src/services/groupService', () => ({ getGroup: jest.fn() }));
-jest.mock('../../src/services/movieNightService', () => ({ getMovieNight: jest.fn() }));
+jest.mock('../../src/services/groupService', () => ({
+  getGroup: jest.fn(),
+  leaveGroup: jest.fn(),
+  deleteGroup: jest.fn(),
+  transferOwnership: jest.fn(),
+  removeMember: jest.fn(),
+}));
+jest.mock('../../src/services/movieNightService', () => ({ getMovieNight: jest.fn(), removeSuggestion: jest.fn() }));
 jest.mock('expo-router', () => ({
-  router: {},
+  router: { replace: jest.fn() },
   useLocalSearchParams: () => ({ id: 'g1' }),
   useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),
 }));
 
 const loadGroup = jest.mocked(getGroup);
 const loadNight = jest.mocked(getMovieNight);
+const remove = jest.mocked(removeSuggestion);
 
 const group: GroupDetails = {
   id: 'g1',
   name: 'Roommates',
   inviteCode: 'ABC234',
   ownerId: 'u1',
-  memberCount: 1,
-  members: [{ id: 'u1', name: 'Anna', joinedAt: '2026-01-01' }],
+  memberCount: 2,
+  members: [
+    { id: 'u1', name: 'Anna', joinedAt: '2026-01-01' },
+    { id: 'u2', name: 'Ben', joinedAt: '2026-01-02' },
+  ],
 };
 const night: MovieNight = {
   id: 'n1',
@@ -64,6 +76,132 @@ describe('Group page (Story_016)', () => {
 
     await pullDown();
     expect(screen.queryByText('No connection.')).toBeNull();
+  });
+
+  describe('removing a film (Story_026)', () => {
+    beforeEach(async () => {
+      remove.mockReset().mockResolvedValue();
+      useAuthStore.setState({ user: { id: 'u1', email: 'anna@example.test', name: 'Anna' } });
+      await render(<GroupScreen />);
+      await fireEvent.press(await screen.findByLabelText('Remove Heat'));
+    });
+
+    it('asks first, then removes the film from the list (AC1, AC3)', async () => {
+      expect(screen.getByText('Remove Heat?')).toBeTruthy();
+      expect(remove).not.toHaveBeenCalled();
+      loadNight.mockResolvedValue({ ...night, films: [] });
+
+      await fireEvent.press(screen.getByTestId('dialog-confirm'));
+
+      expect(remove).toHaveBeenCalledWith('s1');
+      expect(await screen.findByText('No films yet.')).toBeTruthy();
+      expect(screen.getByText('Heat was removed')).toBeTruthy();
+    });
+
+    it('shows the message only when the film is out of the list, and ignores Cancel until then (R-41, R-42)', async () => {
+      let finishLoading = (_night: MovieNight) => {};
+      loadNight.mockReturnValue(new Promise((resolve) => { finishLoading = resolve; }));
+      // The block body doesn't return the promise, so the test doesn't wait for the slow answer
+      await act(async () => { screen.getByTestId('dialog-confirm').props.onClick(); });
+
+      await fireEvent.press(screen.getByTestId('dialog-cancel'));
+      expect(screen.getByText('Remove Heat?')).toBeTruthy();
+      expect(screen.queryByText('Heat was removed')).toBeNull();
+
+      await act(async () => { finishLoading({ ...night, films: [] }); });
+      expect(screen.queryByText('Remove Heat?')).toBeNull();
+      expect(screen.getByText('Heat was removed')).toBeTruthy();
+      expect(screen.getByText('No films yet.')).toBeTruthy();
+    });
+
+    it('does nothing after Cancel', async () => {
+      await fireEvent.press(screen.getByTestId('dialog-cancel'));
+
+      expect(remove).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('dialog')).toBeNull();
+      expect(screen.getByText('Heat')).toBeTruthy();
+    });
+
+    it('says why it was refused and refreshes the list', async () => {
+      remove.mockRejectedValue(new Error('This film is no longer in the list.'));
+      loadNight.mockResolvedValue({ ...night, films: [] });
+
+      await fireEvent.press(screen.getByTestId('dialog-confirm'));
+
+      expect(await screen.findByText('This film is no longer in the list.')).toBeTruthy();
+      expect(await screen.findByText('No films yet.')).toBeTruthy();
+    });
+
+    it('works again after a refusal, without the bins of a former owner (D-11)', async () => {
+      const mine = { ...night.films[0], id: 's2', title: 'Alien', suggestedBy: { id: 'u1', name: 'Anna' } };
+      loadNight.mockResolvedValue({ ...night, films: [night.films[0], mine] });
+      loadGroup.mockResolvedValue({ ...group, ownerId: 'u2' });
+      remove.mockRejectedValueOnce(new Error('You can only remove your own films.'));
+
+      await fireEvent.press(screen.getByTestId('dialog-confirm'));
+
+      expect(await screen.findByText('You can only remove your own films.')).toBeTruthy();
+      expect(screen.queryByTestId('dialog')).toBeNull();
+      expect(await screen.findByLabelText('Remove Alien')).toBeTruthy();
+      expect(screen.queryByLabelText('Remove Heat')).toBeNull();
+
+      await fireEvent.press(screen.getByLabelText('Remove Alien'));
+      await fireEvent.press(screen.getByTestId('dialog-confirm'));
+      expect(remove).toHaveBeenLastCalledWith('s2');
+    });
+
+    it('mentions suggesting another film only for your own film', async () => {
+      const hint = 'You can suggest another film instead.';
+      expect(screen.queryByText(hint)).toBeNull();
+      await fireEvent.press(screen.getByTestId('dialog-cancel'));
+
+      const mine = { ...night.films[0], suggestedBy: { id: 'u1', name: 'Anna' } };
+      loadNight.mockResolvedValue({ ...night, films: [mine] });
+      await pullDown();
+      await fireEvent.press(screen.getByLabelText('Remove Heat'));
+
+      expect(screen.getByText(hint)).toBeTruthy();
+    });
+  });
+
+  describe('managing the group', () => {
+    beforeEach(async () => {
+      jest.mocked(router.replace).mockClear();
+      useAuthStore.setState({ user: { id: 'u1', email: 'anna@example.test', name: 'Anna' } });
+      await render(<GroupScreen />);
+      expect(await screen.findByText('you')).toBeTruthy();
+    });
+
+    it.each([
+      ['menu-leave', leaveGroup],
+      ['menu-delete', deleteGroup],
+    ])('goes to the groups after confirming %s', async (option, action) => {
+      await fireEvent.press(screen.getByTestId('group-menu-button'));
+      await fireEvent.press(await screen.findByTestId(option));
+      expect(action).not.toHaveBeenCalled();
+
+      await fireEvent.press(screen.getByTestId('dialog-confirm'));
+
+      expect(action).toHaveBeenCalledWith('g1');
+      expect(router.replace).toHaveBeenCalledWith('/');
+    });
+
+    it.each([
+      ['make-owner-option', transferOwnership, 'Ben is now the owner'],
+      ['remove-member-option', removeMember, 'Ben was removed'],
+    ])('confirms %s, and keeps other dialogs usable while the group reloads (D-10)', async (option, action, message) => {
+      await fireEvent.press(screen.getByTestId('member-u2'));
+      await fireEvent.press(await screen.findByTestId(option));
+      loadGroup.mockReturnValue(new Promise(() => {}));
+
+      await act(async () => { screen.getByTestId('dialog-confirm').props.onClick(); });
+      expect(action).toHaveBeenCalledWith('g1', 'u2');
+      expect(screen.getByText(message)).toBeTruthy();
+
+      await fireEvent.press(screen.getByLabelText('Remove Heat'));
+      await fireEvent.press(screen.getByTestId('dialog-cancel'));
+      expect(screen.queryByTestId('dialog')).toBeNull();
+    });
   });
 
   it('offers to try again when the group could not be loaded at all (R-38)', async () => {

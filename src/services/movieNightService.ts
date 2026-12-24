@@ -34,3 +34,14 @@ export async function suggestFilm(groupId: string, film: Film): Promise<void> {
   });
   if (error !== null) throw toUserError(error);
 }
+
+/**
+ * Removes a film from the night (Story_026, ADR009). The database checks the rules: only the member
+ * who suggested it or the group owner, and only until the voting starts.
+ *
+ * @throws When it is refused, with the reason for the user.
+ */
+export async function removeSuggestion(suggestionId: string): Promise<void> {
+  const { error } = await supabase.rpc('remove_suggestion', { target_suggestion: suggestionId });
+  if (error !== null) throw toUserError(error);
+}

@@ -99,3 +99,49 @@ The edge scenario "two members suggest the same film at the same moment" was jud
 **Recommendation: pass-with-notes** (0 blocking, 4 non-blocking)
 
 **Next action:** preferably fix R-37 and R-38 before committing; R-39 and R-40 are small. Then run `npm test` and `npm run e2e` once more, and check on the phone: tap a film on a slow connection and go back twice right away.
+
+---
+
+## Story_026 — Remove a suggested film
+
+Reviewed on 2026-12-24 against the uncommitted working tree (`git diff` and the new file).
+
+**Files reviewed:** `supabase/004_remove_suggestion.sql`, `src/services/movieNightService.ts`, `src/components/MovieNightSection.tsx`, `ListRow.tsx`, `app/(app)/group/[id].tsx`, the changed tests, `cypress/e2e/suggest.cy.ts`, `README.md` and the changed ADF documents; for context `001_groups.sql` to `003_movie_nights.sql`, ADR009, ADR012, `architecture.md`, `useMovieNight`, `useToast`, `errors.ts`, `Dialog`, `StyledButton`, `IconButton`, `FilmRow`, `FilmPoster`, `Avatar`, the other screens that use `ListRow`, and the installed React Native and React Native Web
+
+**Positive signals**
+- **Access:** `remove_suggestion` checks login, membership, phase and ownership itself, has an empty `search_path` and can't be called without login. A film without a suggester can't be removed by a regular member by accident (`is distinct from`).
+- **Races:** it locks the night first and only then reads the film, so a film that was removed in the meantime gets a clear refusal. Story_017 can rely on the same lock.
+- **Deadlocks:** `suggest_film` takes the same lock first, and deleting a group goes from group to night to films, the same order. No deadlock between these was found.
+- **Messages:** an outsider only gets "You are not a member of this group.", and only when they already know the random id of a film. No title, group or phase is revealed.
+- A refused removal shows the reason and reloads the list, as ADR009 §4 asks.
+- `ListRow`: the only tappable rows (groups, search results, members the owner can manage) have no button inside, so there are no nested touch targets. In the browser the plain rows add no extra tab stop.
+
+No finding needs a change to the SQL, so the script doesn't have to be run again.
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-41 | Non-blocking (fix recommended) | `app/(app)/group/[id].tsx:199-202` | The app says "Heat was removed" while Heat, with its bin icon, is still in the list until the reload is done. On a slow connection the toast can be gone before the film is. The confirm button of a next film also shows a spinner until then. If the reload fails, the film stays, next to an error. Reproduced in a temporary Jest test. | Reload first, then close the dialog and show the toast: `await removeSuggestion(…); await reloadNight(); setConfirm('none'); showToast(…)`. `reloadNight` never throws, so a failed reload still ends with the toast and the error above the list. |
+| R-42 | Non-blocking | `app/(app)/group/[id].tsx:382` | Cancel, the backdrop and Android's back button still close the dialog while the film is being removed. It looks cancelled, but the film is removed anyway. If the dialog of another film was opened meanwhile, it closes by itself when the first request finishes (reproduced in the temporary test). The other dialogs on this page already behaved this way. Waiting for the reload (R-41) makes this moment longer. | Ignore closing while busy: `onCancel={() => { if (!isBusy) setConfirm('none'); }}`. This fixes all dialogs on the page. |
+| R-43 | Non-blocking (fix recommended) | `src/components/ListRow.tsx:45-46`, `:60`, `app/(app)/group/[id].tsx:297`, `:311` | Only the text block of a plain row is now one item for a screen reader; what stands before and after it is separate. In the member list, TalkBack probably stops at the initials ("AN"), then the name, then "you", where it used to be one stop. This affects every row for a regular member, and the owner's own row. The film icon that replaces a missing poster may become an extra stop too, although `FilmPoster` says screen readers skip it. Found by reading the code, not tried on a phone. | Hide the decorative part: put `leading` in a `<View aria-hidden>`. Move "you" into `titleAccessory`, next to the crown, so it is read with the name. Tests that look for the poster may then need `includeHiddenElements`. Check with TalkBack together with M-39, on a film row **and** a member row. |
+| R-44 | Non-blocking | `.adf/project-context.md:42`, `README.md:40`, `.adf/architecture/architecture.md:117` | "Implemented today" and the README's screens table don't mention removing a film. The architecture still plans `004_push_notifications.sql`, but number 004 is now taken; two scripts with the same number would make the run order unclear. | Add removing to both descriptions, and drop the fixed number from the planned script in `architecture.md`, e.g. "a new numbered script". |
+
+**AC coverage**
+
+| AC | Result |
+| --- | --- |
+| 1 — Own film disappears, another can be suggested | Met: SQL check, screen and Cypress tests, M-39; it disappears only after the reload (R-41) |
+| 2 — No option for someone else's film, direct request refused | Met: SQL check, component and Cypress tests |
+| 3 — Owner removes any film | Met: SQL check, component and Cypress tests |
+| 4 — Refused once voting has started | Met: SQL check for both phases, component test; can't be tried in the browser before Story_017 |
+
+**Checks run in this review:** `npx tsc --noEmit` pass; `npx tsc --noEmit -p cypress` pass; `npx jest` pass (29 suites, 136 tests); the SQL checks of Story_016 and the 23 of Story_026 on the temporary Postgres pass. Locking and deadlocks were judged by reading the SQL only, because the temporary Postgres has one connection. R-41 and R-42 were reproduced in a temporary Jest test outside the repository, with mocked services; not on a phone. Not run, because it contacts the real Supabase and TMDB: `npm run e2e`. M-38, M-40 and the removing part of M-39 are taken from the developer's report; TalkBack has not been reported yet. `.env` and `cypress.env.json` were not opened.
+
+**Recommendation: pass-with-notes** (0 blocking, 4 non-blocking)
+
+**Next action:** preferably fix R-41 and R-43 before committing, with R-42 as one extra line; R-44 is small. Then run `npm test` and `npm run e2e` once more, and finish the TalkBack part of M-39.
