@@ -1,4 +1,4 @@
-import { getMovieNight, removeSuggestion, suggestFilm } from './movieNightService';
+import { getMovieNight, removeSuggestion, startVoting, suggestFilm } from './movieNightService';
 import { supabase } from './api';
 
 jest.mock('./api', () => ({ supabase: { rpc: jest.fn() } }));
@@ -52,6 +52,15 @@ describe('movieNightService (Story_016)', () => {
 
     rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'You can only remove your own films.' } });
     await expect(removeSuggestion('s1')).rejects.toThrow('You can only remove your own films.');
+  });
+
+  it('starts the voting, or passes on why that was refused (Story_017)', async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: null });
+    await startVoting('n1');
+    expect(rpc).toHaveBeenLastCalledWith('start_voting', { target_night: 'n1' });
+
+    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'The voting has already started.' } });
+    await expect(startVoting('n1')).rejects.toThrow('The voting has already started.');
   });
 
   it('hides technical errors behind a readable message (R-39)', async () => {

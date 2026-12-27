@@ -1,11 +1,12 @@
 # Test Results — movie-nights
 
 - **Tester:** testing agent (ADF Core)
-- **Date:** 2026-12-23, Story_026 on 2026-12-24
+- **Date:** 2026-12-23, Story_026 on 2026-12-24, Story_017 on 2026-12-27
 - **Scope:**
   - Story_015 (uncommitted, after the review fixes), tested on commit `bed6f18` plus the uncommitted changes. Also the existing screens that use the changed `InputField`, `Screen` and `ListRow`.
   - Story_016 (uncommitted, after the review fixes), tested on commit `3fd3755` plus the uncommitted changes. Also the retest of D-6 and D-7, and the existing group, profile and login screens.
   - Story_026 (uncommitted, after the review fixes), tested on commit `382709e` plus the uncommitted changes. Also the retest of D-9, and the existing group, profile and login screens.
+  - Story_017 (uncommitted, after the review fixes), tested on commit `f05b65e` plus the uncommitted changes.
 - **Defect numbers** continue from `native-foundation/test-results.md` (last used: D-5).
 
 ## Result
@@ -15,10 +16,11 @@
 | Story_015 | Pass | Nothing: D-6 and D-7 are fixed and retested, D-8 is accepted |
 | Story_016 | Pass | Nothing: D-9 is fixed and retested |
 | Story_026 | Pass with notes | D-10, D-11 and D-12, all low |
+| Story_017 | Pass | Nothing |
 
-All acceptance criteria of the three stories are met. No blocking defects. This is test evidence, not a release approval.
+All acceptance criteria of the four stories are met. No blocking defects. This is test evidence, not a release approval.
 
-The sections up to "Still to do (Story_015)" describe the first test of Story_015 and are kept as history. The retests, Story_016 and Story_026 follow after them.
+The sections up to "Still to do (Story_015)" describe the first test of Story_015 and are kept as history. The retests, Story_016, Story_026 and Story_017 follow after them.
 
 ## Kinds of evidence
 
@@ -364,3 +366,127 @@ None of these is broken now; the unit tests don't notice it when they break.
 | D-12 | Can wait; fits with Story_006/007, about working offline |
 | The missing test for a refused removal | Together with D-10 and D-11 |
 | Android back button while removing | Once, on the phone |
+
+---
+
+## Story_017 — Start the voting
+
+- **Date:** 2026-12-27
+- **Scope:** uncommitted, after the review fixes, tested on commit `f05b65e` plus the uncommitted changes.
+- **Result:** Pass. All five acceptance criteria are met, and there are no new defects. This is test evidence, not a release approval.
+
+Tested against the imitated Supabase that runs the project's five SQL files on a temporary Postgres, with made-up accounts and films. "Automated", "Observed" and "Reported" mean the same as above. Reported here are M-43 to M-45.
+
+### Checks
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` and `npx tsc --noEmit -p cypress` | Pass |
+| `npx jest` | Pass: 29 suites, 160 tests |
+| `voting.cy.ts` on a new build of the current code | Pass: 5 of 5 |
+| All browser tests (`npm run e2e`) | Not run again here. The main session reports 26 of 26 on this app code; only a text in the dialog changed since |
+| SQL: the 21 checks of Story_017 | Pass |
+| SQL: 19 situations with two users at the same moment, and a 40 second load test | Pass, on a separate temporary PostgreSQL 18 with real parallel connections |
+| Extra browser tests (temporary) | Pass: 26 situations. One first failed on Escape; that was the moment of pressing, see the notes |
+
+### Acceptance criteria
+
+| AC | Result | Evidence |
+| --- | --- | --- |
+| 1 — Owner starts and confirms, others see it | Pass | Automated: a member with the page open sees it after returning to the foreground and after reloading. Someone who just became owner can start too. Reported: M-44 |
+| 2 — Fewer than 2 films: not possible, and it says how many are needed | Pass | Automated: with 0 and 1 film the text is shown instead of the button. It comes back when the second film is removed. A direct request is refused |
+| 3 — No button for members, direct request refused | Pass | Automated: also for an outsider who owns another group, a former owner and without login |
+| 4 — Adding a film is refused, the page shows the voting | Pass | Automated, as one flow: a member is on the search screen, the owner starts, the member picks a film and gets "This night is no longer open for new films.". After Back, in the app and in the browser, the group page shows the voting without buttons, and the list is unchanged |
+| 5 — Starts only once | Pass | Automated: two requests at the same moment, three quick real mouse clicks (one request), and an outdated page: "The voting has already started." and the page shows the voting |
+
+### Business rules, test scenarios and definition of done
+
+| Point | Result |
+| --- | --- |
+| BR-START-001, only the owner | Pass: AC3 and the situations below |
+| BR-START-002, at least 2 films | Pass: also when a film is removed at the same moment |
+| INV-SUGGEST-002, films don't change after the start | Pass: also under load |
+| Component test: owner and member, with 0, 1 and 2 films | Present; it fails when a rule is broken |
+| Browser test: start as owner, see it as member | Present and passing |
+| Someone who just lost ownership | Present as unit test. Also tried in the browser: refused, the button and the bins on films of others disappear, nothing is started |
+| 360, 384 and 412 px | Pass: no sideways scrolling, the button is 56 px high, the dialog fits, also with a long title in the list |
+| Keyboard | Tab and Enter reach the button and start the voting |
+| SQL named, existing data kept | Pass: running it again before, during and after a start changes nothing. Reported: M-43 |
+
+### Two actions at the same moment
+
+Executed on the PostgreSQL 18 that is installed on this computer, with its own temporary data folder and port. The existing database on this computer was not used.
+
+| Situation | Result |
+| --- | --- |
+| Starting twice | The second waits, then "The voting has already started." |
+| Starting, then adding or removing a film | The film request waits and is refused |
+| Adding the second film, then starting | The start waits and is accepted |
+| Removing one of 2 films, then starting | The start waits and is refused: "You need at least 2 films to start voting." With 3 films it is accepted |
+| Ownership is transferred, or the owner leaves, while the start waits | Refused: "Only the owner of this group can do that." |
+| The transfer isn't finished yet when the start comes | The old owner can still start, the new owner not yet. That is as if the start came first |
+| Starting while a member leaves or is removed, or while the owner transfers or leaves just after | Nobody waits, both succeed |
+| Deleting the group, or the last member leaving, then starting | The start waits, then "This movie night no longer exists." |
+| Starting, then deleting the group | The delete waits, then everything is gone |
+
+- **Load test:** about 54,800 random actions over 20 connections (starting, suggesting, removing, transferring, leaving, removing a member, joining, creating and deleting groups). 1,032 votings started, each once and with 2 to 6 films. No film changed afterwards. No deadlock.
+- **Can this test fail?** Yes. Without the lock in `start_voting`, in a copy, 45 nights started more than once and 22 with fewer than 2 films. Without the lock in `remove_suggestion`, films changed after the start in 97 nights.
+
+### Also tried
+
+| Situation | Result |
+| --- | --- |
+| No connection, or error 500, while starting | The dialog closes, the general message is shown, nothing is started. Trying again works |
+| Started, but the answer got lost | The general message, but the page shows the voting |
+| Started, but reloading fails | See the notes |
+| Slow answer: Cancel, the backdrop and Escape | Ignored while busy; one request, one message |
+| Cancel, the backdrop and Escape when nothing is going on | Close the dialog, nothing is sent |
+| An older slow answer arrives after the start | The buttons don't come back |
+| Leaving with the browser's Back while starting | No jump to another page and no late message; the group shows the voting afterwards |
+| Started on another device while the dialog is open, also when the page reloads behind it | "The voting has already started." and the page shows the voting |
+| Film removed elsewhere while the dialog is open, one left | Refused with the reason; the button makes way for the text |
+| Group deleted, or removed from the group, while the dialog is open | Refused with a clear message; the old list stays with "This group does not exist, or you are not a member." |
+| Double click on "Start voting" | Only opens the dialog |
+| Owner leaves during the voting | The member becomes owner, sees the voting, and can delete the group |
+
+### Can the tests fail?
+
+| Mistake, in a copy | Result |
+| --- | --- |
+| 23 mistakes in the app, one at a time | Unit tests noticed 22. Not noticed: the warning in the dialog is missing |
+| 5 mistakes in the SQL: no owner check, no minimum, no check that it already started, the phase doesn't change, suggesting stays possible | `voting.cy.ts` noticed all 5 |
+
+### Defects
+
+None.
+
+### Missing tests
+
+- That the dialog warns that films can't be added or removed afterwards. One line in `group.test.tsx`; analysis §3.3 gives this as the reason for asking.
+- Optional: AC4 as one flow. `voting.cy.ts` opens the search page after the voting has started and stops at the refusal. Going back to the group page and expecting the voting would complete it.
+- No test in the project notices a missing lock. `voting.cy.ts` can't do this, because it sends one request at a time. Repeat the test with parallel connections when a function that changes a night is changed.
+
+### Notes, no defects
+
+- When starting works but reloading fails, the message says "Voting has started" while the page still shows the old list, with "Start voting", the bins and the general error above it. Tapping again says it has already started and repairs the page. Removing a film does the same.
+- When the page returns to the foreground just during that reload, "Voting has started" can appear a moment before the page shows it. This needed an answer that was slowed down by 2 seconds.
+- A dialog ignores Escape until its opening animation is done, in this test 0.3 to 0.6 seconds. This comes from React Native Web and is the same for removing a film.
+- A former member keeps seeing the old page, including "Start voting", with an error above it, until they leave the page. Starting the voting there was refused.
+
+### Test assumption
+
+- **TA-13:** the PostgreSQL 18 used here handles locks the same way as the version Supabase uses. That version was not checked.
+
+### What was not tested here
+
+- The real Supabase and its rights. Only M-43 and M-45 cover these.
+- Android and TalkBack. These are part of the later device test run (M-44).
+- Judged by reading only: that the app has no other way to change a night's films after the start. The tables can only be reached through the functions.
+- The deployed website, because the changes are not pushed.
+
+### Still to do
+
+| Check | When |
+| --- | --- |
+| The test for the warning in the dialog | Small; can go along with this commit |
+| M-44 on the phone, with TalkBack | In the device test run |

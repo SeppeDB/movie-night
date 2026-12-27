@@ -294,3 +294,79 @@ Source: `test-results.md`, defects D-10 to D-12 and missing tests.
 | Missing tests | **Added** to `group.test.tsx`: working again after a refusal, Cancel, the hint only for your own film, and leaving, deleting, transferring and removing a member. `ListRow.test.tsx` checks that a plain row is read as one item. |
 
 Verification: `npx tsc --noEmit` and `npm test` (29 suites, 144 tests) pass, and all 21 browser tests pass with the project's SQL on a temporary Postgres. The unit tests noticed all nine mistakes made on purpose in these parts.
+
+---
+
+## Story_017 — Start the voting
+
+- **Status:** implementation complete; M-43 and M-45 passed (reported by the developer, 2026-12-27). M-44 works in the browser; on the phone it is part of the later device test run.
+- **Date:** 2026-12-27
+
+### What changed
+
+| Part | Change |
+| --- | --- |
+| `supabase/005_start_voting.sql` (new) | Column `voting_started_at` and `start_voting(target_night)`: only the owner, at least 2 films, once per night. Locks the night like `suggest_film` and `remove_suggestion`. Can be run again safely. |
+| `movieNightService.ts` | `startVoting` |
+| `MovieNightSection.tsx` | "Start voting" for the owner from 2 films, before that how many are needed; "Voting has started." for everyone |
+| `app/(app)/group/[id].tsx` | Confirmation dialog, toast, and reloading the page, also after a refusal |
+| `cypress/support/groupPage.ts` (new) | Steps shared by `suggest.cy.ts` and the new `voting.cy.ts` |
+
+### Acceptance criteria
+
+| AC | Covered by |
+| --- | --- |
+| 1 — Owner starts and confirms, others see it | SQL check, `group.test.tsx`, `voting.cy.ts` |
+| 2 — Fewer than 2 films | SQL check, `MovieNightSection.test.tsx`, `voting.cy.ts` |
+| 3 — No button for members, direct request refused | SQL check, `MovieNightSection.test.tsx`, `voting.cy.ts` |
+| 4 — No films once voting has started | SQL check, `MovieNightSection.test.tsx`, `voting.cy.ts` |
+| 5 — Starts only once | SQL check, `group.test.tsx`, `voting.cy.ts` |
+
+### Choices
+
+- With too few films the owner sees a line of text instead of a disabled button.
+- Members do not see that line, because they can't start the voting.
+- Only the number of films counts: one person may have suggested both, and a group with one member can start too.
+
+### Known limits
+
+- **There is no way out of the voting yet.** Voting, the result and a new night follow in Story_018 to Story_021. Until then a group stays in this phase, so only try it in a group made for testing, and preferably push to the website after those stories.
+- The notification follows in Story_023.
+
+### Verification
+
+- `npx tsc --noEmit` (app and Cypress) and `npm test` (29 suites, 159 tests) pass.
+- 21 new SQL checks and the earlier 32 + 23 pass on a temporary Postgres.
+- All 26 browser tests pass with the project's SQL on that Postgres. Checked by eye at 360 px. Afterwards only the dialog's text was reworded.
+- The unit tests noticed all eight mistakes made on purpose in the new code.
+- Not checked: Android, TalkBack, and starting at the same instant as another change (the temporary Postgres has one connection; the lock covers it).
+
+### Manual steps
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-43 | Run `supabase/005_start_voting.sql` in the SQL Editor | No errors; existing groups and films are unchanged — **Passed** (reported by the developer, 2026-12-27) |
+| M-44 | On the phone: make a new group for testing, add 2 films and start the voting; open that group as another member | "Voting has started." for both, without buttons to suggest or remove — **Works in the browser** (reported by the developer, 2026-12-27); the phone follows in the device test run |
+| M-45 | Run `npm run e2e` with the real test accounts, after M-43 | All 26 pass — **Passed** (reported by the developer, 2026-12-27) |
+
+### Story_017 — Review resolutions
+
+Source: `code-review.md` → Story_017: *pass-with-notes*, 0 blocking, 2 non-blocking. The app code and the SQL have not changed.
+
+| Finding | Resolution |
+| --- | --- |
+| R-45 documents behind | **Updated:** README and project context. |
+| R-46 no test for the order of reloading and the message | **Added** to `group.test.tsx`; it fails when the order is wrong. |
+
+Verification after resolutions: `npx tsc --noEmit` and `npm test` (29 suites, 160 tests) pass.
+
+### Story_017 — Test resolutions
+
+Source: `test-results.md` → Story_017: *pass*, no defects, two small tests missing.
+
+| Finding | Resolution |
+| --- | --- |
+| The dialog's warning was not checked | **Added** to `group.test.tsx`. |
+| AC4 in the browser stopped at the refusal | **Added** to `voting.cy.ts`: a member with an outdated page suggests a film, is refused, goes back and sees the voting. |
+
+Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (29 suites, 160 tests) pass, and `voting.cy.ts` passes (6 tests) with the project's SQL on a temporary Postgres. `npm run e2e` now has 27 tests.

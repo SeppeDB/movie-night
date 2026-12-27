@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import GroupScreen from '../../app/(app)/group/[id]';
 import { router } from 'expo-router';
 import { deleteGroup, getGroup, leaveGroup, removeMember, transferOwnership } from '../../src/services/groupService';
-import { getMovieNight, removeSuggestion } from '../../src/services/movieNightService';
+import { getMovieNight, removeSuggestion, startVoting } from '../../src/services/movieNightService';
 import { useAuthStore } from '../../src/state/useAuthStore';
 import type { GroupDetails } from '../../src/types/Group';
 import type { MovieNight } from '../../src/types/MovieNight';
@@ -15,7 +15,11 @@ jest.mock('../../src/services/groupService', () => ({
   transferOwnership: jest.fn(),
   removeMember: jest.fn(),
 }));
-jest.mock('../../src/services/movieNightService', () => ({ getMovieNight: jest.fn(), removeSuggestion: jest.fn() }));
+jest.mock('../../src/services/movieNightService', () => ({
+  getMovieNight: jest.fn(),
+  removeSuggestion: jest.fn(),
+  startVoting: jest.fn(),
+}));
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn() },
   useLocalSearchParams: () => ({ id: 'g1' }),
@@ -25,6 +29,7 @@ jest.mock('expo-router', () => ({
 const loadGroup = jest.mocked(getGroup);
 const loadNight = jest.mocked(getMovieNight);
 const remove = jest.mocked(removeSuggestion);
+const start = jest.mocked(startVoting);
 
 const group: GroupDetails = {
   id: 'g1',
@@ -161,6 +166,90 @@ describe('Group page (Story_016)', () => {
       await fireEvent.press(screen.getByLabelText('Remove Heat'));
 
       expect(screen.getByText(hint)).toBeTruthy();
+    });
+  });
+
+  describe('starting the voting (Story_017)', () => {
+    const twoFilms: MovieNight = { ...night, films: [...night.films, { ...night.films[0], id: 's2', tmdbId: 2, title: 'Alien' }] };
+    const voting: MovieNight = { ...twoFilms, phase: 'VOTING' };
+
+    beforeEach(async () => {
+      start.mockReset().mockResolvedValue();
+      loadNight.mockResolvedValue(twoFilms);
+      useAuthStore.setState({ user: { id: 'u1', email: 'anna@example.test', name: 'Anna' } });
+      await render(<GroupScreen />);
+      await fireEvent.press(await screen.findByTestId('start-voting-button'));
+    });
+
+    it('asks first, then starts and shows the voting (AC1)', async () => {
+      expect(screen.getByText('Start voting?')).toBeTruthy();
+      expect(screen.getByText("After this, films can't be added or removed.")).toBeTruthy();
+      expect(start).not.toHaveBeenCalled();
+      loadNight.mockResolvedValue(voting);
+
+      await fireEvent.press(screen.getByTestId('dialog-confirm'));
+
+      expect(start).toHaveBeenCalledWith('n1');
+      expect(screen.queryByTestId('dialog')).toBeNull();
+      expect(screen.getByTestId('voting-status')).toBeTruthy();
+      expect(screen.getByText('Voting has started')).toBeTruthy();
+      expect(screen.queryByLabelText(/^Remove /)).toBeNull();
+    });
+
+    it('shows the message only when the page shows the voting (R-46)', async () => {
+      let finishLoading = (_night: MovieNight) => {};
+      loadNight.mockReturnValue(new Promise((resolve) => { finishLoading = resolve; }));
+      // The block body doesn't return the promise, so the test doesn't wait for the slow answer
+      await act(async () => { screen.getByTestId('dialog-confirm').props.onClick(); });
+
+      expect(screen.getByText('Start voting?')).toBeTruthy();
+      expect(screen.queryByText('Voting has started')).toBeNull();
+
+      await act(async () => { finishLoading(voting); });
+      expect(screen.queryByTestId('dialog')).toBeNull();
+      expect(screen.getByText('Voting has started')).toBeTruthy();
+      expect(screen.getByTestId('voting-status')).toBeTruthy();
+    });
+
+    it('starts only once when tapped twice (AC5)', async () => {
+      let finish = () => {};
+      start.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+      // The block body doesn't return the promise, so the test doesn't wait for the slow answer
+      await act(async () => { screen.getByTestId('dialog-confirm').props.onClick(); });
+
+      await fireEvent.press(screen.getByTestId('dialog-confirm'));
+      await act(async () => { finish(); });
+
+      expect(start).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing after Cancel', async () => {
+      await fireEvent.press(screen.getByTestId('dialog-cancel'));
+
+      expect(start).not.toHaveBeenCalled();
+      expect(screen.getByTestId('start-voting-button')).toBeTruthy();
+    });
+
+    it('shows the voting when it had already started (AC5)', async () => {
+      start.mockRejectedValue(new Error('The voting has already started.'));
+      loadNight.mockResolvedValue(voting);
+
+      await fireEvent.press(screen.getByTestId('dialog-confirm'));
+
+      expect(screen.getByText('The voting has already started.')).toBeTruthy();
+      expect(screen.queryByTestId('dialog')).toBeNull();
+      expect(await screen.findByTestId('voting-status')).toBeTruthy();
+    });
+
+    it('takes the button away from someone who just lost ownership (AF-START-002)', async () => {
+      start.mockRejectedValue(new Error('Only the owner of this group can do that.'));
+      loadGroup.mockResolvedValue({ ...group, ownerId: 'u2' });
+
+      await fireEvent.press(screen.getByTestId('dialog-confirm'));
+
+      expect(screen.getByText('Only the owner of this group can do that.')).toBeTruthy();
+      expect(await screen.findByText('Alien')).toBeTruthy();
+      expect(screen.queryByTestId('start-voting-button')).toBeNull();
     });
   });
 

@@ -45,3 +45,14 @@ export async function removeSuggestion(suggestionId: string): Promise<void> {
   const { error } = await supabase.rpc('remove_suggestion', { target_suggestion: suggestionId });
   if (error !== null) throw toUserError(error);
 }
+
+/**
+ * Closes the list of films so the group can vote (Story_017, ADR009). The database checks the
+ * rules: only the group owner, at least 2 films, and only once per night.
+ *
+ * @throws When it is refused, with the reason for the user.
+ */
+export async function startVoting(nightId: string): Promise<void> {
+  const { error } = await supabase.rpc('start_voting', { target_night: nightId });
+  if (error !== null) throw toUserError(error);
+}

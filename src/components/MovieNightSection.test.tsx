@@ -20,6 +20,7 @@ const show = (props: Partial<ComponentProps<typeof MovieNightSection>>) =>
       onRetry={jest.fn()}
       onSuggest={jest.fn()}
       onRemove={jest.fn()}
+      onStartVoting={jest.fn()}
       {...props}
     />
   );
@@ -92,6 +93,50 @@ describe('MovieNightSection (Story_016)', () => {
     });
   });
 
+  describe('starting the voting (Story_017)', () => {
+    const films = [film(1, 'Heat', null), film(2, 'Alien', null)];
+    const hint = 'You need at least 2 films to start voting.';
+
+    it('is offered to the owner from 2 films (AC1)', async () => {
+      const onStartVoting = jest.fn();
+      await show({ night: { ...open, films }, isOwner: true, onStartVoting });
+      expect(screen.queryByText(hint)).toBeNull();
+
+      await fireEvent.press(screen.getByTestId('start-voting-button'));
+
+      expect(onStartVoting).toHaveBeenCalled();
+    });
+
+    it.each([0, 1])('tells the owner how many films are needed when there are %i (AC2)', async (count) => {
+      await show({ night: { ...open, films: films.slice(0, count) }, isOwner: true });
+
+      expect(screen.getByText(hint)).toBeTruthy();
+      expect(screen.queryByTestId('start-voting-button')).toBeNull();
+    });
+
+    it.each([0, 1, 2])('is not mentioned to other members, with %i films (AC3)', async (count) => {
+      await show({ night: { ...open, films: films.slice(0, count) } });
+
+      expect(screen.queryByText(hint)).toBeNull();
+      expect(screen.queryByTestId('start-voting-button')).toBeNull();
+    });
+
+    it.each([true, false])('shows that the voting has started, with the films (owner: %s) (AC1, AC4)', async (isOwner) => {
+      await show({ night: { ...open, phase: 'VOTING', films }, isOwner });
+
+      expect(screen.getByText('Voting has started.')).toBeTruthy();
+      expect(screen.getByText('Heat')).toBeTruthy();
+      expect(screen.queryByTestId('start-voting-button')).toBeNull();
+      expect(screen.queryByTestId('suggest-film-button')).toBeNull();
+    });
+
+    it('says nothing about voting while films can still be suggested', async () => {
+      await show({ night: { ...open, films }, isOwner: true });
+
+      expect(screen.queryByTestId('voting-status')).toBeNull();
+    });
+  });
+
   it('keeps showing the films when a later refresh fails (R-38)', async () => {
     await show({ night: { ...open, films: [film(1, 'Heat', null)] }, error: 'No connection.' });
 
@@ -112,6 +157,7 @@ describe('MovieNightSection (Story_016)', () => {
         onRetry={onRetry}
         onSuggest={jest.fn()}
         onRemove={jest.fn()}
+        onStartVoting={jest.fn()}
       />
     );
     expect(screen.getByText('No connection.')).toBeTruthy();

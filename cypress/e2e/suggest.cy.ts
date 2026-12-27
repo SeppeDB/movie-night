@@ -1,13 +1,7 @@
+import { joinAsMember, openGroup, pickFilm } from '../support/groupPage';
 import { TEST_GROUP_PREFIX } from '../support/testData';
 
 const GROUP = `${TEST_GROUP_PREFIX}Suggest`;
-
-/** Searches for a film from the open group page and picks the one from that year. */
-function pickFilm(title: string, year: number) {
-  cy.getByTestId('suggest-film-button').filter(':visible').click();
-  cy.getByTestId('film-input').type(title);
-  cy.contains('[data-testid^="film-"]:visible', `${title}${year}`).click();
-}
 
 /** Removes a film from the open group page and waits until the dialog is gone. */
 function removeFilm(title: string) {
@@ -16,10 +10,6 @@ function removeFilm(title: string) {
   cy.getByTestId('toast').should('have.text', `${title} was removed`);
   cy.get(`[aria-label="Remove ${title}"]`).should('not.exist');
   cy.getByTestId('dialog').should('not.exist');
-}
-
-function openGroup() {
-  cy.contains('[data-testid^="group-"]', GROUP).click();
 }
 
 /** Suggesting films for a group's night, with the rules of the database (Story_016, NFR-TEST-003). */
@@ -48,7 +38,7 @@ describe('Suggesting films', () => {
 
   it('refuses someone who is not in the group', () => {
     cy.login('owner');
-    openGroup();
+    openGroup(GROUP);
     cy.location('pathname')
       .should('include', '/group/')
       .then((pathname) => {
@@ -83,16 +73,8 @@ describe('Suggesting films', () => {
 
   it('shows the films to other members, who can add their own', () => {
     cy.login('owner');
-    openGroup();
-    cy.getByTestId('group-menu-button').click();
-    cy.getByTestId('menu-invite').click();
-    cy.getByTestId('invite-code')
-      .invoke('text')
-      .then((code) => {
-        cy.login('member');
-        cy.submitInviteCode(code);
-      });
-    cy.waitForSheetToClose();
+    openGroup(GROUP);
+    joinAsMember();
     cy.contains('3 films').should('be.visible');
     cy.contains('1979 · suggested by').should('be.visible').and('not.have.text', '1979 · suggested by you');
 
@@ -104,7 +86,7 @@ describe('Suggesting films', () => {
 
   it('stays where the member went when adding a film is slow (R-37)', () => {
     cy.login('member');
-    openGroup();
+    openGroup(GROUP);
     cy.intercept('POST', '**/rpc/suggest_film', (request) => {
       request.on('response', (response) => { response.setDelay(2000); });
     }).as('suggest');
@@ -124,7 +106,7 @@ describe('Suggesting films', () => {
   it('lets members remove only their own films (Story_026)', () => {
     cy.intercept('POST', '**/rpc/get_movie_night').as('night');
     cy.login('member');
-    openGroup();
+    openGroup(GROUP);
     cy.contains('5 films').should('be.visible');
     cy.get('[aria-label^="Remove "]').should('have.length', 2);
 
@@ -149,7 +131,7 @@ describe('Suggesting films', () => {
 
   it('lets the owner remove any film, and makes room for another one (Story_026)', () => {
     cy.login('owner');
-    openGroup();
+    openGroup(GROUP);
     removeFilm('Aliens');
     cy.contains('3 films').should('be.visible');
 

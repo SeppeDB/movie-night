@@ -12,7 +12,7 @@ import {
   renameGroup,
   transferOwnership,
 } from '../../../src/services/groupService';
-import { removeSuggestion } from '../../../src/services/movieNightService';
+import { removeSuggestion, startVoting } from '../../../src/services/movieNightService';
 import { useAuthStore } from '../../../src/state/useAuthStore';
 import { useMovieNight } from '../../../src/hooks/useMovieNight';
 import { useToast } from '../../../src/hooks/useToast';
@@ -42,10 +42,10 @@ import { ListRow } from '../../../src/components/ListRow';
 import { colors, spacing } from '../../../src/theme';
 
 type Sheet = 'none' | 'invite' | 'rename' | 'member';
-type Confirm = 'none' | 'leave' | 'delete' | 'transfer' | 'remove' | 'removeFilm';
+type Confirm = 'none' | 'leave' | 'delete' | 'transfer' | 'remove' | 'removeFilm' | 'startVoting';
 
 /**
- * Group page: the group's movie night (Story_016), members with the owner's crown, the ⋮ menu (invite, rename, leave, delete),
+ * Group page: the group's movie night (Story_016), which the owner can put to the vote (Story_017), members with the owner's crown, the ⋮ menu (invite, rename, leave, delete),
  * member management sheets, confirmation dialogs and toasts.
  *
  * Content and toasts keep clear of Android's navigation bar using the bottom safe-area
@@ -202,11 +202,17 @@ export default function GroupScreen() {
         await reloadNight();
         setConfirm('none');
         showToast(`${selectedFilm.title} was removed`);
+      } else if (confirm === 'startVoting' && night !== null) {
+        await startVoting(night.id);
+        await reloadNight();
+        setConfirm('none');
+        showToast('Voting has started');
       }
     } catch (e) {
       setConfirm('none');
-      // The page was out of date: the film is already gone, or someone else is the owner now (D-11)
-      if (confirm === 'removeFilm') refresh();
+      // The page was out of date: the film is already gone, the voting has already started, or
+      // someone else is the owner now (D-11, Story_017 AC5)
+      if (confirm === 'removeFilm' || confirm === 'startVoting') refresh();
       showToast(e instanceof Error ? e.message : 'Something went wrong.');
     } finally {
       setIsBusy(false);
@@ -245,6 +251,12 @@ export default function GroupScreen() {
       message: selectedFilm?.suggestedBy?.id === currentUserId ? 'You can suggest another film instead.' : undefined,
       label: 'Remove',
       danger: true,
+    },
+    startVoting: {
+      title: 'Start voting?',
+      message: "After this, films can't be added or removed.",
+      label: 'Start voting',
+      danger: false,
     },
   };
   const dialog = confirm !== 'none' ? dialogs[confirm] : null;
@@ -288,6 +300,7 @@ export default function GroupScreen() {
               onRetry={reloadNight}
               onSuggest={() => router.push({ pathname: '/group/[id]/suggest', params: { id } })}
               onRemove={openRemoveFilm}
+              onStartVoting={() => setConfirm('startVoting')}
             />
 
             <Stack gap="sm">

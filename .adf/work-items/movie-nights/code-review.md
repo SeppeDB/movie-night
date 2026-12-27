@@ -145,3 +145,46 @@ None.
 **Recommendation: pass-with-notes** (0 blocking, 4 non-blocking)
 
 **Next action:** preferably fix R-41 and R-43 before committing, with R-42 as one extra line; R-44 is small. Then run `npm test` and `npm run e2e` once more, and finish the TalkBack part of M-39.
+
+## Story_017 — Start the voting
+
+Reviewed on 2026-12-27 against the uncommitted working tree (`git diff` and the three new files).
+
+**Files reviewed:** `supabase/005_start_voting.sql`, `src/services/movieNightService.ts`, `src/components/MovieNightSection.tsx`, `app/(app)/group/[id].tsx`, the changed tests, `cypress/e2e/voting.cy.ts`, `cypress/e2e/suggest.cy.ts`, `cypress/support/groupPage.ts`, `README.md` and the changed ADF documents; for context `001_groups.sql` to `004_remove_suggestion.sql`, analysis §3.3, ADR009, ADR012, `useMovieNight`, `useToast`, `Dialog`, `StyledButton`, `ListRow`, `Toast` and the suggest screen
+
+**Positive signals**
+- **Access:** `start_voting` checks login, ownership, phase and number of films itself, has an empty `search_path` and can't be called without login. Someone who isn't the owner never learns the phase or the number of films.
+- **Races:** it locks the night first and only then checks the rules, like `suggest_film` and `remove_suggestion`. Films can't change while they are counted, and a second start sees that the voting has already started. An ownership transfer that finished while it waited is seen too.
+- **Deadlocks:** after locking the night, it doesn't wait for any other lock, so it can't be part of a deadlock. That includes transferring ownership, leaving and deleting the group.
+- **Outdated screens:** the request uses the night's id, and after a refusal both the group and the night are reloaded. A former owner loses the button, and a started voting becomes visible.
+- **Dialog:** it stays locked until the night is reloaded, so a second tap or Cancel does nothing meanwhile.
+- With too few films there is a readable line of text instead of a disabled button, which also works for a screen reader.
+
+No finding needs a change to the SQL or the app code, so the script doesn't have to be run again.
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-45 | Non-blocking | `README.md:40`, `.adf/project-context.md:99` | The README's screens table doesn't say that the owner can start the voting. The project context still says the night's tables are only reached through `get_movie_night`, `suggest_film` and `remove_suggestion`. | Add "from 2 films the owner can start the voting" to the Group row, and `start_voting` to the list of functions. |
+| R-46 | Non-blocking | `__tests__/screens/group.test.tsx:184-196` | No test notices when the dialog closes and "Voting has started" appears before the night is reloaded, the mistake of R-41. With those lines swapped in a temporary copy of the project, all 37 tests of the page and the section still passed. The current code has the right order. | Add a test with a slow reload, like the one for R-41: until the reload is done, the dialog stays open and there is no message. |
+
+**AC coverage**
+
+| AC | Result |
+| --- | --- |
+| 1 — Owner starts and confirms, others see it | Met: SQL check, screen and Cypress tests |
+| 2 — Fewer than 2 films: not possible, and it says how many are needed | Met: SQL check, component and Cypress tests |
+| 3 — No button for members, direct request refused | Met: SQL check, component and Cypress tests |
+| 4 — Adding a film is refused, the page shows the voting | Met: SQL check, component and Cypress tests. The refusal appears on the search screen; the group page shows the voting after going back, because it reloads on focus. That last step was judged by reading, not tried as one flow |
+| 5 — Starts only once | Met: SQL check, screen and Cypress tests; two requests at the same instant only judged by reading |
+
+**Checks run in this review:** `npx tsc --noEmit` pass; `npx tsc --noEmit -p cypress` pass; `npx jest` pass (29 suites, 159 tests); the 21 SQL checks of Story_017 and the earlier ones of Story_016 and Story_026 on the temporary Postgres pass. Four mistakes made on purpose in a temporary copy of the group page: the tests noticed three (no reload after a refusal, reloading only the night, dialog not locked), not the fourth (R-46). Locking and deadlocks were judged by reading the SQL only, because the temporary Postgres has one connection. Not run, because it contacts the real Supabase and TMDB: `npm run e2e`. M-43, M-45 and the browser part of M-44 are taken from the developer's report. Accessibility was judged by reading; not tried on a phone or with TalkBack. `.env` and `cypress.env.json` were not opened.
+
+**Recommendation: pass-with-notes** (0 blocking, 2 non-blocking)
+
+**Next action:** update the two documents (R-45) and preferably add the test (R-46), then run `npm test` once more. The story can go to testing.

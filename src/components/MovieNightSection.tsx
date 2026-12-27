@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { EmptyState } from './primitives/EmptyState';
 import { Stack } from './primitives/Stack';
 import { Text } from './primitives/Text';
@@ -8,8 +9,11 @@ import { List } from './List';
 import { LoadingState } from './LoadingState';
 import { StyledButton } from './StyledButton';
 import { filmCountLabel } from '../utils/format';
-import { colors } from '../theme';
+import { colors, fonts } from '../theme';
 import type { MovieNight, Suggestion } from '../types/MovieNight';
+
+// The database checks this too (BR-START-002)
+const MIN_FILMS_TO_VOTE = 2;
 
 interface MovieNightSectionProps {
   night: MovieNight | null;
@@ -19,6 +23,7 @@ interface MovieNightSectionProps {
   onRetry: () => void;
   onSuggest: () => void;
   onRemove: (film: Suggestion) => void;
+  onStartVoting: () => void;
 }
 
 function suggesterName({ suggestedBy }: Suggestion, currentUserId?: string): string {
@@ -33,6 +38,9 @@ function suggesterName({ suggestedBy }: Suggestion, currentUserId?: string): str
  * While the night is open, members get a remove button on their own films and the owner on every
  * film (Story_026, BR-SUGGEST-004). The database checks this again.
  *
+ * The owner can start the voting once there are enough films, and sees how many are needed until
+ * then. Everyone sees that the voting has started (Story_017, BR-START-001, BR-START-002).
+ *
  * When the night can't be loaded, only this part shows an error, so the rest of the group page
  * keeps working. A night that was loaded before stays visible (code review R-38).
  */
@@ -44,6 +52,7 @@ export function MovieNightSection({
   onRetry,
   onSuggest,
   onRemove,
+  onStartVoting,
 }: MovieNightSectionProps) {
   if (night === null) return error !== '' ? <ErrorState message={error} onRetry={onRetry} /> : <LoadingState />;
 
@@ -53,6 +62,12 @@ export function MovieNightSection({
 
   return (
     <Stack gap="lg">
+      {night.phase === 'VOTING' && (
+        <Stack gap="sm">
+          <Text size="lg" style={styles.votingTitle} testID="voting-status">Voting has started.</Text>
+          <Text color={colors.textMuted}>The list of films is closed.</Text>
+        </Stack>
+      )}
       {night.films.length === 0 ? (
         <EmptyState title="No films yet." description="What do you want to watch?" />
       ) : (
@@ -81,8 +96,22 @@ export function MovieNightSection({
         </Stack>
       )}
       {isOpen && (
-        <StyledButton label="Suggest a film" onPress={onSuggest} testID="suggest-film-button" />
+        <Stack gap="sm">
+          <StyledButton label="Suggest a film" onPress={onSuggest} testID="suggest-film-button" />
+          {isOwner && night.films.length >= MIN_FILMS_TO_VOTE && (
+            <StyledButton label="Start voting" variant="secondary" onPress={onStartVoting} testID="start-voting-button" />
+          )}
+          {isOwner && night.films.length < MIN_FILMS_TO_VOTE && (
+            <Text size="sm" color={colors.textMuted}>
+              {`You need at least ${MIN_FILMS_TO_VOTE} films to start voting.`}
+            </Text>
+          )}
+        </Stack>
       )}
     </Stack>
   );
 }
+
+const styles = StyleSheet.create({
+  votingTitle: { fontFamily: fonts.displayItalic },
+});
