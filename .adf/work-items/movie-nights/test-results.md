@@ -1,7 +1,7 @@
 # Test Results — movie-nights
 
 - **Tester:** testing agent (ADF Core)
-- **Date:** 2026-12-23, Story_026 on 2026-12-24, Story_017 on 2026-12-27, Story_018 to Story_021 on 2026-12-28
+- **Date:** 2026-12-23, Story_026 on 2026-12-24, Story_017 on 2026-12-27, Story_018 to Story_022 on 2026-12-28
 - **Scope:**
   - Story_015 (uncommitted, after the review fixes), tested on commit `bed6f18` plus the uncommitted changes. Also the existing screens that use the changed `InputField`, `Screen` and `ListRow`.
   - Story_016 (uncommitted, after the review fixes), tested on commit `3fd3755` plus the uncommitted changes. Also the retest of D-6 and D-7, and the existing group, profile and login screens.
@@ -11,6 +11,7 @@
   - Story_019 (uncommitted, after the fixes of R-52 to R-55), tested on commit `1cf58dd` plus the uncommitted changes.
   - Story_020 (uncommitted, after the fixes of R-56 and R-57), tested on commit `02118e5` plus the uncommitted changes.
   - Story_021 (uncommitted, after the fixes of R-58 and R-59), tested on commit `f028378` plus the uncommitted changes.
+  - Story_022 (uncommitted, after the fixes of R-60 to R-63), tested on commit `edb2485` plus the uncommitted changes.
 - **Defect numbers** continue from `native-foundation/test-results.md` (last used: D-5).
 
 ## Result
@@ -25,10 +26,11 @@
 | Story_019 | Pass | Nothing |
 | Story_020 | Pass | Nothing |
 | Story_021 | Pass | Nothing |
+| Story_022 | Fail | D-15 (high), D-16 (high), D-17 (medium) |
 
-All acceptance criteria of the eight stories are met in code and browser; TalkBack is still M-49 for Story_018, M-56 for Story_019, M-63 for Story_020 and M-68 for Story_021. No blocking defects. This is test evidence, not a release approval.
+All acceptance criteria of the first eight stories are met in code and browser; TalkBack is still M-49 for Story_018, M-56 for Story_019, M-63 for Story_020 and M-68 for Story_021. No blocking defects in those stories. Story_022 doesn't meet AC1 and AC2 with touch in the tested browser: fix D-15 to D-17 before committing. This is test evidence, not a release approval.
 
-The sections up to "Still to do (Story_015)" describe the first test of Story_015 and are kept as history. The retests, Story_016, Story_026, Story_017, Story_018, Story_019, Story_020 and Story_021 follow after them.
+The sections up to "Still to do (Story_015)" describe the first test of Story_015 and are kept as history. The retests, Story_016, Story_026, Story_017, Story_018, Story_019, Story_020, Story_021 and Story_022 follow after them.
 
 ## Kinds of evidence
 
@@ -1030,3 +1032,126 @@ Both optional, for `voting.cy.ts`. Tried in a copy: all 17 tests pass with them,
 | --- | --- |
 | The two test additions above | Optional, before committing |
 | **M-68:** on the phone with TalkBack, start a new night as the owner. Expected: the title and text of the dialog are read, both buttons can be reached, and "New night started" and the empty night are read afterwards. Then open the dialog again after a next voting, start the new night on another device and return to the app: the dialog closes | In the device test run |
+
+## Story_022 — Vote by swiping
+
+- **Date:** 2026-12-28
+- **Scope:** uncommitted, after the fixes of R-60 to R-63, tested on commit `edb2485` plus the uncommitted changes. A lighter round: no SQL or concurrency tests, because the database didn't change.
+- **Result:** Fail. AC1 and AC2 are not met with touch in the tested browser. Three open defects: D-15 and D-17 can save a wrong vote, which can't be changed; D-16 leaves the voting screen. This is test evidence, not a release approval.
+
+"Automated", "Observed" and "Reported" mean the same as above. Reported here are M-70 and M-71.
+
+**How touch was tested:** in Microsoft Edge 159 on Windows, without a window, with a temporary profile and phone emulation (384 × 832 unless stated otherwise). The touches were sent through the browser's own input (`Input.dispatchTouchEvent`), so the browser scrolled, zoomed and went back by itself. It was not a real finger, not Chrome on Android and not the Android app. A second way of making touches (`Input.synthesizeScrollGesture`) sent no movements to the page, so its results are not used.
+
+### Checks
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` and `npx tsc --noEmit -p cypress` | Pass |
+| `npx jest` | Pass: 32 suites, 238 tests |
+| All browser tests, on a new build of the current code, run from a copy, imitated Supabase | Pass: 39 tests. They swipe with mouse events made in JavaScript, so they can't notice D-15 to D-17 |
+| Extra tests with touch, mouse and keyboard (temporary) | Three defects, see below |
+
+### Acceptance criteria
+
+| AC | Result | Evidence |
+| --- | --- | --- |
+| 1 — A long swipe votes, the next film appears | **Not met** for touch to the right (D-15, D-16). Met to the left and with the mouse | Automated. Reported: M-70 (mouse) |
+| 2 — A short swipe comes back, nothing saved | **Not met** right after a swipe to the right (D-15). Otherwise met | Automated. Reported: M-70 (mouse) |
+| 3 — Icon and colour while dragging | Pass | Automated: the icon is full exactly at the limit, at four widths; seen in screenshots |
+| 4 — A long synopsis scrolls without a vote | Pass with one finger; two fingers: D-17 | Automated |
+| 5 — Not saved: the card comes back with a message | Pass | Automated |
+| 6 — The buttons work as before | Pass | Automated: the existing tests, Enter and Space |
+
+### Defects
+
+**D-15 (high): after a Yes swipe, a small movement on the next film saves No**
+
+- **Steps:** open the voting screen from the group page. Swipe the first film 170 px to the right. On the next film, move a finger 30 px to the right and let go.
+- **Expected:** the first film gets Yes, the second card comes back without a vote.
+- **Actual:** the second film gets No.
+- **How often:** 30 px to the right: 8 of 8, in 4 of them after waiting 3 seconds. 80 px to the right: 4 of 4. A second Yes swipe of 170 px saved nothing, 4 of 4. No wrong vote after 20 px to the right, 30 px to the left or a slightly slanted scroll (4 each), or after a No swipe. Without a page to go back to: 0 of 8 with 30 px.
+- **Cause:** the event log shows that the browser keeps the last movement of the Yes swipe and delivers it during the next touch. The card then calculates a large distance to the left. It only happened when the browser had a page to go back to, so its own back swipe is probably involved.
+- **Real or test setup:** the wrong votes were really saved in the imitated database. The late movement comes from Edge with emulated touch; whether a real phone does this is not known (M-73).
+
+**D-16 (high): a longer swipe to the right leaves the voting screen**
+
+- **Steps:** open the voting screen from the group page and swipe a film 220 px or more to the right.
+- **Expected:** Yes is saved and the next film appears.
+- **Actual:** the browser goes back to the group page. A normal swipe is saved as Yes, a very fast one (4 movements) isn't saved.
+- **How often:** 20 of 20 with 220 and 300 px: the vote was saved in 12 and lost in 8. Swipes of 150 to 200 px stayed, 12 of 12, and so did all swipes to the left.
+- **Cause:** `overscroll-behavior-x: none` is set on `body` in `+html.tsx`, and has no effect there: with the rule removed the result was the same (12 of 12). On `html` it does work.
+- **Real or test setup:** this is the browser's own back swipe, in Edge on Windows with emulated touch. Chrome on Android was not tested (M-73).
+
+**D-17 (medium): zooming or moving with two fingers votes**
+
+- **Steps:** put two fingers on a film, keep one still and move the other sideways, as when zooming; let go.
+- **Expected:** no vote.
+- **Actual:** moving a finger to the right saves Yes, to the left No.
+- **How often:** 12 of 12 in three repeated situations: spreading with one finger still, pinching with one finger still, and a second finger that lands during a swipe. Of nine two-finger gestures tried once, five voted; those in which both fingers moved evenly, or up, didn't. On a page that is already zoomed in (1.5, 2 and 3 times), moving the page sideways with one finger also voted, at each size.
+- **Cause:** `SwipeCard` doesn't look at the number of fingers or the zoom. React Native's `PanResponder` counts the distance of the finger that moves.
+- **Real or test setup:** the mistake is in the app's own code, so it doesn't depend on Edge. The Android app uses the same code, but was not tested.
+
+**Fixes tried in a copy**
+
+| Fix | Result |
+| --- | --- |
+| Only move the rule from `body` to `html` | **Not enough.** D-16 is gone (12 of 12 swipes stay), but D-15 stays: No was saved 8 of 8 times. Very fast swipes to the right are still not saved (4 of 4) |
+| `touch-action: pan-y` on the card, and swipes with two fingers ignored | D-15: 0 wrong votes in 8 tries with 30 px and 4 with 80 px, and a second Yes swipe is saved. D-16: 8 of 8 swipes stay and are saved, also fast ones. D-17: 0 votes in 12 tries. Scrolling still works. The 32 unit tests of the card and the screen pass |
+
+- Suggested: the second fix. `touchAction` in `StyleSheet` gives a type error, so put the rule in the page styles of `+html.tsx`. As a CSS rule on the card alone, with `pan-y pinch-zoom`, swiping and scrolling also worked.
+- `pan-y` stops zooming with two fingers on the card. With `pinch-zoom` added, zooming stays possible, but then swipes must also be ignored while the page is zoomed in. That choice is open.
+- Not checked with the fix: a page that is already zoomed in, all 39 browser tests, and the Android app.
+
+### Also tried
+
+In most of these there was no page to go back to, so that D-15 and D-16 didn't get in the way (TA-16).
+
+| Situation | Result |
+| --- | --- |
+| Scrolling up and down, slanted, in an arc, in a zigzag, and 24 quick slanted scrolls | No vote |
+| Scroll first, then 270 px sideways without lifting the finger | No vote |
+| Swipe first, then up | The card follows the sideways distance only; the page doesn't scroll. Past the limit it votes |
+| Out and back to the middle | No vote. Right and then far left: No |
+| Swipe from the title, poster, synopsis, top edge of the card, or the edges of the screen; after scrolling down | Votes as expected; the next film starts at its top |
+| Finger down on the previous film (R-60), film replaced during a swipe | No vote on the next film. In the second case the first new swipe is ignored, the next one works (3 of 3) |
+| Quick swipes in a row (R-61), 16 combinations of speed and slow answers | 96 votes, each for the film on which the swipe began, one per film |
+| Swipe and button together, in both orders; button tapped during a swipe | One vote: the first one |
+| Double tap on Yes, double tap on the card, finger from No to Yes | One vote; nothing; nothing |
+| Vote refused, failed, or slow and then failed | Card back, message shown. After the failed vote the next swipe was saved |
+| Saved, but the answer got lost | The next film appears. If loading the night fails too, the film stays with the general message; the next swipe gives "You already voted on this film." and the first vote stays |
+| Voting ended during a swipe; new night with the same film | No vote, clear message; a swipe on the new night works |
+| Last vote of the group; going back while saving or during a swipe | Winner shown; saved once; not saved |
+| Cancelled touch | Card back, no vote, the next swipe works |
+| 360, 384, 412 and 1440 px, with a long title | No sideways scrolling, also while dragging. The card leaves the view completely (R-62) |
+| Mouse, right mouse button, arrow keys, icons for screen readers | Votes; nothing; nothing; hidden with `aria-hidden` |
+
+### Can the tests fail?
+
+Ten new mistakes in a copy, only with the unit tests of the card and the screen. Five were noticed: a cancelled touch votes, 45 degrees counts as a swipe, speed counts, yes and no swapped in the screen, two saves at once. Five were not: the scroll view may take over a swipe, the card takes every touch (no scrolling or taps), the icons are not hidden from screen readers, the icons catch taps, text can be selected. The code is right on these.
+
+### Missing tests
+
+- D-17: a second finger during a swipe, and two fingers from the start, must not vote (`SwipeCard.test.tsx`).
+- D-15 and D-16: a test with real browser touch. Cypress can send it with `Cypress.automation('remote:debugger:protocol', …)`, but its built-in browser may not have a back swipe; not tried.
+- That putting a finger down returns `false`, so scrolling and taps still work, and that the icons are hidden from screen readers.
+
+### Test assumptions
+
+- TA-15: touch sent by the browser's developer tools behaves like a finger. Only a phone can confirm this.
+- TA-16: the results without a page to go back to also hold with one, apart from D-15 and D-16.
+
+### Not checked
+
+- Chrome on Android, the Android app, a real finger, the back gesture of the phone, TalkBack, smoothness (M-72, M-73).
+- The limit in detail with touch at 360 and 412 px (only with the mouse); landscape; holding a finger still for a long time; a sideways swipe on a touchpad that goes back.
+- The two buttons one after the other with a finger at 360, 384 and 412 px: only Yes was tapped, because the voting was then done.
+- Whether the five unnoticed mistakes are noticed by the browser tests.
+- The real Supabase, except M-70 and M-71 (reported), and the deployed website.
+
+### Still to do
+
+| Check | When |
+| --- | --- |
+| Fix D-15, D-16 and D-17, then test them again | Before committing |
+| **M-73:** on the phone, in Chrome and in the app: open the voting from the group page. Swipe a film far to the right; then move the next one a little to the right and let go. Then zoom with two fingers on a film. Expected: the voting screen stays, only the first film gets a vote | After the fixes; doing it in Chrome before them would show whether D-15 and D-16 happen on a phone |

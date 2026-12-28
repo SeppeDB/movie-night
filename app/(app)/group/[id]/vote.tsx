@@ -6,6 +6,7 @@ import { ErrorState } from '../../../../src/components/ErrorState';
 import { LoadingState } from '../../../../src/components/LoadingState';
 import { PageContent } from '../../../../src/components/PageContent';
 import { StyledButton } from '../../../../src/components/StyledButton';
+import { SwipeCard } from '../../../../src/components/SwipeCard';
 import { VoteButtons } from '../../../../src/components/VoteButtons';
 import { VotingCard } from '../../../../src/components/VotingCard';
 import { WinnerCard } from '../../../../src/components/WinnerCard';
@@ -19,7 +20,8 @@ import { votingProgressLabel } from '../../../../src/utils/format';
 const BUTTON_BAR_HEIGHT = 88;
 
 /**
- * Voting screen of a group: one film at a time with yes and no (Story_018, ADR012 §2).
+ * Voting screen of a group: one film at a time with yes and no (Story_018, ADR012 §2), by button or
+ * by swiping; both save the vote in the same way (Story_022, BR-VOTE-002).
  *
  * After the last film the member sees that they are done and how many members have finished
  * (AC3); screen readers read that by themselves (AC6). When everyone has voted on everything, the
@@ -32,13 +34,15 @@ export default function VoteScreen() {
   const { night, error, reload, film, position, choice, vote } = useVoting(id);
   const { toast, showToast } = useToast();
 
-  const handleVote = async (wantsToWatch: boolean) => {
+  const handleVote = async (wantsToWatch: boolean, isSwipe = false) => {
     try {
-      const isSaved = await vote(wantsToWatch);
+      const isSaved = await vote(wantsToWatch, isSwipe);
       // An earlier error isn't about the next film (D-14)
       if (isSaved) showToast('');
+      return isSaved;
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not save your vote.');
+      return false;
     }
   };
 
@@ -57,7 +61,9 @@ export default function VoteScreen() {
       <AppBar title="Vote" showBack />
       {isVoting ? (
         <>
-          <VotingCard film={film} position={position} total={night.films.length} />
+          <SwipeCard cardId={film.id} isDisabled={choice !== null} onSwipe={(isRight) => handleVote(isRight, true)}>
+            <VotingCard film={film} position={position} total={night.films.length} />
+          </SwipeCard>
           <VoteButtons choice={choice} onVote={handleVote} bottomInset={insets.bottom} />
         </>
       ) : (

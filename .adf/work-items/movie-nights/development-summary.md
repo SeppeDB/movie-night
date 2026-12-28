@@ -619,7 +619,7 @@ Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (31 suites, 21
 
 ## Story_021 — Start a new night
 
-- **Status:** implementation complete; M-65 to M-67 passed (reported by the developer, 2026-12-28). M-69 open. M-68 is for the device test run.
+- **Status:** implementation complete; M-65 to M-67 and M-69 passed (reported by the developer, 2026-12-28). M-68 is for the device test run.
 - **Date:** 2026-12-28
 
 ### What changed
@@ -688,4 +688,92 @@ Verification: `npx tsc --noEmit -p cypress` passes, and `voting.cy.ts` passes (1
 | ID | Step | Expected |
 | --- | --- | --- |
 | M-68 | Device test run: as the owner, start a new night with TalkBack on | The dialog and the message are read aloud, and the empty night can be used |
-| M-69 | Run `npm run e2e` again with the real test accounts, after the test changes | All 38 pass |
+| M-69 | Run `npm run e2e` again with the real test accounts, after the test changes | All 38 pass — **Passed** (reported by the developer, 2026-12-28) |
+
+---
+
+## Story_022 — Vote by swiping
+
+- **Status:** implementation complete, D-15 to D-17 fixed; M-70, M-71, M-73 and M-74 passed (reported by the developer, 2026-12-28). M-72 is for the device test run.
+- **Date:** 2026-12-28
+
+### What changed
+
+| Part | Change |
+| --- | --- |
+| `SwipeCard.tsx` (new) | Makes the film swipeable with React Native's `PanResponder` and `Animated` (ADR012 §1); no new package |
+| `group/[id]/vote.tsx` | The film is inside a `SwipeCard`. A swipe and a button call the same function |
+
+### Acceptance criteria
+
+| AC | Covered by |
+| --- | --- |
+| 1 — A long swipe votes, the next film appears | `SwipeCard.test.tsx`, `vote.test.tsx`, `voting.cy.ts` |
+| 2 — A short swipe comes back | `SwipeCard.test.tsx`, `voting.cy.ts` |
+| 3 — Icon and colour while dragging | `SwipeCard.test.tsx`, checked by eye |
+| 4 — A long synopsis still scrolls | `SwipeCard.test.tsx` (vertical and slanted movements); on the phone in M-72 |
+| 5 — Comes back with a message when not saved | `SwipeCard.test.tsx`, `vote.test.tsx` |
+| 6 — The buttons work as before | The existing tests of Story_018, unchanged |
+
+### Choices
+
+- A vote counts from 30% of the screen width, with a maximum of 120 px. The icon is fully visible from exactly that point.
+- Only the distance counts, not the speed, so a short quick swipe never votes by accident. A vote can't be changed.
+- The vote is saved as soon as you let go, during the animation.
+- When the film is replaced during a swipe, letting go does nothing: the swipe was meant for the previous film.
+- Text on the voting screen can't be selected with the mouse, because selecting stops the swipe.
+
+### Verification
+
+- `npx tsc --noEmit` (app and Cypress) and `npm test` (32 suites, 236 tests) pass.
+- All 39 browser tests pass with the project's SQL on a temporary Postgres.
+- The unit tests noticed all 11 mistakes made on purpose.
+- Tried with the mouse at 360 px: both sides, back to the middle, a short and a long swipe.
+- Not checked: a finger, so also Android's back gesture, scrolling by touch and how smooth it is (M-72); and whether Chrome on Android now stays on the page.
+
+### Manual steps
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-70 | In the browser: drag a film a little and let go, then far to the right, and the next one far to the left | The first comes back without a vote; then yes and no are saved. The buttons still work — **Passed** (reported by the developer, 2026-12-28) |
+| M-71 | Run `npm run e2e` with the real test accounts | All 39 pass — **Passed** after the review fixes (reported by the developer, 2026-12-28) |
+| M-72 | Device test run: swipe on the phone, also from the edge of the screen; scroll a long synopsis; also in Chrome | Swiping is smooth. The edge gives Android's back gesture without a vote. Scrolling never votes |
+
+### Story_022 — Review resolutions
+
+Source: `code-review.md` → Story_022: *pass-with-notes*, no blocking findings.
+
+| Finding | Resolution |
+| --- | --- |
+| R-60 | **Fixed**: the card remembers which film was on screen when the finger went down, and ignores the swipe when that is another film by then. Test added, also with a second finger. |
+| R-61 | **Fixed**: the pause of 500 ms after a new film is only for the buttons now. After R-60, a swipe can't be left over from the previous film. |
+| R-62 | **Fixed**: the card flies 1.25 times the screen width, so no corner stays in view. |
+| R-63 | **Test added** for a screen of 360 px (107 px comes back, 108 px votes), and the comment corrected. |
+
+Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (32 suites, 238 tests) pass. All 39 browser tests pass with the project's SQL on a temporary Postgres; the swipes in them no longer wait for the pause. Eleven mistakes made on purpose in the changed parts were noticed; one of them only after the test with the second finger was added.
+
+### Story_022 — Test resolutions
+
+Source: `test-results.md` → Story_022: *fail*, D-15 to D-17.
+
+| Finding | Resolution |
+| --- | --- |
+| D-15, D-16 | **Fixed**: `touch-action: pan-y` on the card, so the browser only scrolls up and down there and leaves sideways movements to the card. The rule in `+html.tsx` had no effect and is removed. |
+| D-17 | **Fixed**: a gesture with two fingers, or on a zoomed page, never votes. When a second finger touches during a swipe, the card comes back. |
+| Missing tests | **Added** in `SwipeCard.test.tsx`: two fingers, zoom, the browser rule, going down with a finger, and the icons for screen readers. |
+
+- Choice: zooming with two fingers no longer works on the film card in the browser. It still works next to the card.
+- `touchAction` needs an `as ViewStyle`, because React Native's types don't know it. The rule stays with the card that needs it.
+
+Verification:
+
+- `npx tsc --noEmit` (app and Cypress) and `npm test` (32 suites, 245 tests) pass. All 39 browser tests pass with the project's SQL on a temporary Postgres.
+- The tester's touch checks for D-15 to D-17 were repeated on a new build, in the same way (Edge with emulated touch, with a page to go back to): no wrong votes, every long swipe was saved and the voting screen stayed. Also checked: a zoomed page, three swipes in a row, and scrolling followed by a swipe.
+- Ten mistakes made on purpose in the changed parts were all noticed.
+- No automated test uses real touch in a browser: the Cypress swipes are mouse events, so they can't notice D-15 or D-16.
+- A real finger, in Chrome on Android and in the Android app: M-73.
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-73 | On the phone, in the app and in Chrome: open the voting from the group page. Swipe a film far to the right, then move the next one a little to the right and let go. Then move two fingers on a film | The voting screen stays, and only the first film gets a vote — **Passed** (reported by the developer, 2026-12-28) |
+| M-74 | Run `npm run e2e` with the real test accounts | All 39 pass — **Passed** (reported by the developer, 2026-12-28) |

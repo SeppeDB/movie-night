@@ -368,3 +368,48 @@ Judged by reading only: the lock order and requests at the same instant (the tem
 **Recommendation: pass-with-notes** (0 blocking, 2 non-blocking)
 
 **Next action:** fix R-58 with its test and add the line of R-59. Run `npm test` again and finish M-67, then the story can go to testing.
+
+## Story_022 — Vote by swiping
+
+Reviewed on 2026-12-28 against the uncommitted working tree (`git diff` and the new `SwipeCard.tsx` and `SwipeCard.test.tsx`).
+
+**Files reviewed:** `src/components/SwipeCard.tsx` and its test, `app/(app)/group/[id]/vote.tsx`, `app/+html.tsx`, `__tests__/screens/vote.test.tsx`, `cypress/e2e/voting.cy.ts`, `README.md` and the changed ADF documents; for context ADR012, `useVoting`, `useMovieNight`, `VotingCard`, `VoteButtons`, `PageContent`, `Screen`, `FilmPoster`, and in `node_modules` React Native's `PanResponder`, `JSResponderHandler`, `SurfaceMountingManager` and `ReactScrollView`, and the responder system and `ScrollView` of react-native-web
+
+**Positive signals**
+- **One path:** a swipe and a button call the same `handleVote`, so saving, messages and the lock against double votes are the same.
+- **Android, by reading:** once the card has the gesture, React Native keeps the touches away from the `ScrollView` inside it, so the list can't take over a swipe. When the list scrolls first, React Native cancels the touch for the card, so scrolling can't vote.
+- **Browser:** a swipe still counts when the mouse is released outside the card. After a cancelled touch or when the window loses focus, the card comes back without a vote.
+- **Order of events:** a fast and a slow failed save both bring the card back. The next film starts in the middle. It also works in React's strict mode.
+- **Accessibility:** the buttons stay, the icons are hidden from screen readers, and yes and no differ in icon as well as colour.
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-60 | Non-blocking | `src/components/SwipeCard.tsx:58-59`, `:81-83` | A finger that went down on the previous film can still vote on the next one. `draggedId` is set when the card starts to react, not when the finger goes down. Scenario: a member taps No on a slow connection and, while it is saving, starts to drag the same film. The card is off, so nothing moves. Then the vote is saved, the next film appears under the moving finger, and the card starts to react after all. Moving on past the limit and letting go more than 500 ms after the new film appeared votes on that film. The member does see it move, but a vote can't be changed, and the development summary says such a swipe does nothing. Reproduced in a temporary Jest test with the real card and screen. | Set `draggedId` when the first finger goes down (`onStartShouldSetPanResponderCapture`, only with one touch, returning `false`) instead of in `onPanResponderGrant`, and let `isSwipe` also require that it equals the current `cardId`. Tried in the copy: the vote is gone and the existing tests pass. Add a test for it. |
+| R-61 | Non-blocking | `src/hooks/useVoting.ts:34`, `app/(app)/group/[id]/vote.tsx:39-42` | A quick swipe on a new film is ignored without a reason. Within 500 ms after a vote is saved, `vote` gives `false`, so a long, correct swipe makes the card fly off and come back, with no vote and no message. Scenario: a member who already knows the films swipes through them quickly. The pause was made for the second tap of a double tap (R-48); a swipe that starts on the new film can't be meant for the previous one. Reproduced in a temporary Jest test (let go after 450 ms). How often it happens can only be seen on the phone. | After fixing R-60, skip the pause for swipes, for example with a second parameter on `vote`. Tried in the copy: the second swipe votes and the existing tests pass. Or keep the pause on purpose, write that down, and look at it in M-72. |
+| R-62 | Non-blocking | `src/components/SwipeCard.tsx:71`, `:94` | The card doesn't leave the screen completely. It moves exactly one screen width but is also turned 8 degrees, so a lower corner stays in view until the vote is saved. Calculated for a card of 384 × 620: about 41 px of the card and up to 17 px of the synopsis text at the bottom. It shows with a long synopsis on a slow connection. Calculated, not seen on a screen. | Let it fly further, for example 1.25 times the width. By calculation that is enough at 360, 384 and 412 px; the existing tests pass with it. |
+| R-63 | Non-blocking | `src/components/SwipeCard.tsx:10`, `:37`, `src/components/SwipeCard.test.tsx:65-88` | The limit on phones is not tested, and its comment is the wrong way round. The tests run at a width of 750, where the limit is always 120 px. Phones up to 400 px wide use 30% of the width (108 px at 360). Changing `0.3` to `0.9` in the copy breaks no test. The comment says a smaller part of the width is enough on narrow screens, but that is true for wide ones. | Add a test at 360 px wide: 107 comes back, 108 votes. Change the comment to, for example, "On wide screens a smaller part of the width is enough". |
+
+**AC coverage**
+
+| AC | Result |
+| --- | --- |
+| 1 — A long swipe votes, the next film appears | Met, except for a quick swipe right after a vote (R-61): component, screen and Cypress tests |
+| 2 — A short swipe comes back | Met: component and Cypress tests; the phone limit is untested (R-63) |
+| 3 — Icon and colour while dragging | Met: component test |
+| 4 — A long synopsis scrolls without a vote | Met by the component test and by reading; on the phone in M-72 |
+| 5 — Comes back with a message when not saved | Met: component and screen tests, and tried here with both together |
+| 6 — The buttons work as before | Met: the existing tests of Story_018 pass unchanged |
+
+**Checks run in this review:** `npx tsc --noEmit` pass; `npx tsc --noEmit -p cypress` pass; `npm test` pass (32 suites, 236 tests). In a temporary copy: four extra tests with the real card inside the voting screen (R-60, R-61, a fast and a slow failed save), eight tests of the card with react-native-web in a simulated browser (mouse, touch, scrolling, cancelled touch, losing focus, selecting text, context menu, dragging an element), one mistake made on purpose (R-63), and the suggested changes of R-60 to R-62. The imitated finger in `SwipeCard.test.tsx` follows the same order of calls as `PanResponder` expects.
+
+Judged by reading only: everything about Android, two fingers, rotation, layout at 360, 384 and 412 px and on wide screens, screen readers and the documents. For M-72: a real finger, smoothness, the back gesture, and scrolling and `overscroll-behavior-x` in Chrome; a simulated browser doesn't scroll or go back by itself. Accepted: `overscroll-behavior-x` holds for the whole app, so swiping back with a touchpad may also stop working on other pages; the app has its own back button. Selecting text doesn't stop a swipe by itself, as the comment at `SwipeCard.tsx:122` says, but dragging text that is already selected does, so `userSelect: 'none'` is needed. Not run, because it contacts the real Supabase: `npm run e2e` (M-71). M-70 is taken from the developer's report. `.env` and `cypress.env.json` were not opened.
+
+**Recommendation: pass-with-notes** (0 blocking, 4 non-blocking)
+
+**Next action:** fix R-60 with its test, then decide on R-61, and take R-62 and R-63 along. Run `npm test` again and finish M-71, then the story can go to testing.

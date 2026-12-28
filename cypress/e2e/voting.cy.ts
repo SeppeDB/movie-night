@@ -33,6 +33,18 @@ function vote(title: string, choice: 'yes' | 'no') {
   cy.getByTestId(`vote-${choice}-button`).click();
 }
 
+/** Drags the film on screen sideways with the mouse and lets go: right is yes, left is no (Story_022). */
+function swipe(title: string, distance: number) {
+  cy.getByTestId('voting-film').should('contain.text', title);
+  const mouse = { button: 0, buttons: 1, eventConstructor: 'MouseEvent', force: true };
+  const y = 300;
+  cy.getByTestId('swipe-card')
+    .trigger('mousedown', { ...mouse, clientX: 200, clientY: y })
+    .trigger('mousemove', { ...mouse, clientX: 200 + Math.sign(distance) * 15, clientY: y })
+    .trigger('mousemove', { ...mouse, clientX: 200 + Math.sign(distance) * 15 + distance, clientY: y })
+    .trigger('mouseup', { ...mouse, buttons: 0, clientX: 200 + Math.sign(distance) * 15 + distance, clientY: y });
+}
+
 /** Starts a group with only the owner and two films, starts the voting and votes the same on both. */
 function voteAlone(name: string, choice: 'yes' | 'no') {
   cy.login('owner');
@@ -46,7 +58,7 @@ function voteAlone(name: string, choice: 'yes' | 'no') {
   vote('Alien', choice);
 }
 
-/** Starting the voting, voting and the winner, with the rules of the database (Story_017 to Story_021, NFR-TEST-003). */
+/** Starting the voting, voting and the winner, with the rules of the database (Story_017 to Story_022, NFR-TEST-003). */
 describe('Voting', () => {
   beforeEach(() => {
     cy.intercept('POST', '**/rpc/get_movie_night').as('night');
@@ -319,6 +331,27 @@ describe('Voting', () => {
     cy.login('owner');
     openGroup(`${GROUP} nobody`);
     cy.getByTestId('winner').should('contain.text', 'No winner.');
+  });
+
+  it('votes by swiping, but not with a short swipe (Story_022, AC1, AC2)', () => {
+    const name = `${GROUP} swipe`;
+    cy.login('owner');
+    cy.startGroup(name);
+    pickFilm('Heat', 1995);
+    pickFilm('Alien', 1979);
+    cy.getByTestId('start-voting-button').click();
+    cy.getByTestId('dialog-confirm').click();
+    cy.getByTestId('vote-button').click();
+
+    cy.intercept('POST', '**/rpc/cast_vote').as('vote');
+    swipe('Heat', 60);
+    cy.getByTestId('voting-film').should('contain.text', 'Heat');
+    cy.get('@vote.all').should('have.length', 0);
+    swipe('Heat', -150);
+    swipe('Alien', 150);
+
+    cy.getByTestId('winner').should('contain.text', 'Alien').and('contain.text', '1 yes vote');
+    cy.get('@vote.all').should('have.length', 2);
   });
 
   // A test instead of an `after` hook: Cypress doesn't wait for pages in a hook after a failed test (D-5)

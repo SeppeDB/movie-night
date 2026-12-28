@@ -11,7 +11,8 @@ const NEW_FILM_PAUSE_MS = 500;
  * Starts at the first film without a vote, so a member who stopped halfway continues with the
  * remaining films (AC2). Only one vote is saved at a time. After the last vote, and after a
  * refused one, the night is loaded again before the buttons work again. A vote can't be changed, so
- * taps right after a new film appears are ignored: they were meant for the previous film.
+ * taps right after a new film appears are ignored: they were meant for the previous film. A swipe
+ * can't be, because `SwipeCard` checks that itself (R-61).
  *
  * @returns The night with its error and `reload`, the `film` to vote on (`null` when done), its
  *   `position` in the list, the `choice` being saved (`null` when idle), and `vote`, which gives
@@ -29,9 +30,9 @@ export function useVoting(groupId: string) {
   const remaining = films.filter(({ id, myVote }) => myVote === null && !votedIds.includes(id));
   const film = remaining[0] ?? null;
 
-  const vote = async (wantsToWatch: boolean) => {
+  const vote = async (wantsToWatch: boolean, isSwipe = false) => {
     if (film === null || isSaving.current) return false;
-    if (Date.now() - savedAt.current < NEW_FILM_PAUSE_MS) return false;
+    if (!isSwipe && Date.now() - savedAt.current < NEW_FILM_PAUSE_MS) return false;
     isSaving.current = true;
     setChoice(wantsToWatch);
     try {

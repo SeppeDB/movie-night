@@ -39,7 +39,7 @@ You can also create your own account with **Create an account** on the login scr
 | Groups | `/` | See your groups. Tap **+** to start a group or join one with an invite code. |
 | Group | `/group/<id>` | See the films for the next movie night and the members; the owner has a crown. Remove a film you suggested with the bin icon; the owner can remove any film. From 2 films, the owner can start the voting; the page then shows how many members are done, and the winner once everyone has voted. The owner can also end the voting early, and starts a new night after the result. Use **⋮** to invite friends or leave. The owner can also rename or delete the group, and tap a member to make them owner or remove them. |
 | Suggest a film | `/group/<id>/suggest` | Search for a film by title and tap it to add it to the group's list (up to 3 per person) |
-| Vote | `/group/<id>/vote` | Say yes or no to one film at a time. You can stop and continue later. The last missing vote shows the winner. |
+| Vote | `/group/<id>/vote` | Say yes or no to one film at a time: swipe right for yes and left for no, or use the buttons. You can stop and continue later. The last missing vote shows the winner. |
 | Profile | `/profile` | Change your display name or log out |
 
 Switch between *Groups* and *Profile* with the tab bar at the bottom.
@@ -68,7 +68,7 @@ Typical user: 18–35, watches through several streaming services, and plans the
 - [x] Movie search through the TMDB API, via a Supabase Edge Function so the API key stays secret
 - [x] Movie nights: each group runs one night at a time (suggesting → voting → results)
 - [x] Suggest films for the current night, with poster and year, and remove them again
-- [ ] Swipe voting: one card per film, swipe right for yes and left for no
+- [x] Swipe voting: one card per film, swipe right for yes and left for no
 - [x] Results: the winner, and the other films ranked by votes
 - [x] Start a new night after the result
 - [ ] Live updates with Supabase Realtime, e.g. "waiting for 2 others"

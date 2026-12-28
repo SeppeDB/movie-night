@@ -2,10 +2,15 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import VoteScreen from '../../app/(app)/group/[id]/vote';
 import { router } from 'expo-router';
 import { castVote, getMovieNight } from '../../src/services/movieNightService';
+import { SwipeCard } from '../../src/components/SwipeCard';
 import type { MovieNight, Suggestion } from '../../src/types/MovieNight';
 
 jest.mock('../../src/services/api', () => ({ supabase: {} }));
 jest.mock('../../src/services/movieNightService', () => ({ castVote: jest.fn(), getMovieNight: jest.fn() }));
+jest.mock('../../src/components/SwipeCard', () => ({
+  // The gesture itself is tested with SwipeCard
+  SwipeCard: jest.fn(({ children }) => children),
+}));
 jest.mock('expo-router', () => ({
   router: { dismissTo: jest.fn() },
   useLocalSearchParams: () => ({ id: 'g1' }),
@@ -223,6 +228,56 @@ describe('Voting screen (Story_018)', () => {
 
     expect(await screen.findByText('There is no voting right now.')).toBeTruthy();
     expect(screen.queryByTestId('vote-yes-button')).toBeNull();
+  });
+
+  // The clock stands still here: a quick swipe on a new film counts, unlike a quick tap (R-61)
+  describe('swiping (Story_022)', () => {
+    const swipeCard = () => jest.mocked(SwipeCard).mock.lastCall![0];
+    const swipe = async (isRight: boolean) => {
+      let hasEffect: boolean | undefined;
+      await act(async () => { hasEffect = await swipeCard().onSwipe(isRight); });
+      return hasEffect;
+    };
+
+    it('saves yes and no in the same way as the buttons (AC1)', async () => {
+      await render(<VoteScreen />);
+      await screen.findByText('Heat');
+      expect(swipeCard().cardId).toBe('s1');
+
+      expect(await swipe(true)).toBe(true);
+      expect(cast).toHaveBeenLastCalledWith('s1', true);
+      expect(swipeCard().cardId).toBe('s2');
+
+      await swipe(false);
+      expect(cast).toHaveBeenLastCalledWith('s2', false);
+      expect(screen.getByText("You're done.")).toBeTruthy();
+    });
+
+    it('says why a vote is not saved, and lets the card come back (AC5)', async () => {
+      cast.mockRejectedValue(new Error('No connection.'));
+      await render(<VoteScreen />);
+      await screen.findByText('Heat');
+
+      expect(await swipe(true)).toBe(false);
+
+      expect(screen.getByText('No connection.')).toBeTruthy();
+      expect(screen.getByText('Heat')).toBeTruthy();
+    });
+
+    it('is off while a vote is being saved', async () => {
+      let finish = () => {};
+      cast.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      await render(<VoteScreen />);
+      await screen.findByText('Heat');
+      expect(swipeCard().isDisabled).toBe(false);
+
+      // The block body doesn't return the promise, so the test doesn't wait for the slow answer
+      await act(async () => { screen.getByTestId('vote-no-button').props.onClick(); });
+      expect(swipeCard().isDisabled).toBe(true);
+
+      await act(async () => { finish(); });
+      expect(swipeCard().isDisabled).toBe(false);
+    });
   });
 
   describe('when everyone has voted (Story_019)', () => {
