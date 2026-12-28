@@ -1,7 +1,7 @@
 # Test Results — movie-nights
 
 - **Tester:** testing agent (ADF Core)
-- **Date:** 2026-12-23, Story_026 on 2026-12-24, Story_017 on 2026-12-27, Story_018, Story_019 and Story_020 on 2026-12-28
+- **Date:** 2026-12-23, Story_026 on 2026-12-24, Story_017 on 2026-12-27, Story_018 to Story_021 on 2026-12-28
 - **Scope:**
   - Story_015 (uncommitted, after the review fixes), tested on commit `bed6f18` plus the uncommitted changes. Also the existing screens that use the changed `InputField`, `Screen` and `ListRow`.
   - Story_016 (uncommitted, after the review fixes), tested on commit `3fd3755` plus the uncommitted changes. Also the retest of D-6 and D-7, and the existing group, profile and login screens.
@@ -10,6 +10,7 @@
   - Story_018 (uncommitted, after the fixes of R-47, R-48, R-49 and R-51), tested on commit `be3662a` plus the uncommitted changes.
   - Story_019 (uncommitted, after the fixes of R-52 to R-55), tested on commit `1cf58dd` plus the uncommitted changes.
   - Story_020 (uncommitted, after the fixes of R-56 and R-57), tested on commit `02118e5` plus the uncommitted changes.
+  - Story_021 (uncommitted, after the fixes of R-58 and R-59), tested on commit `f028378` plus the uncommitted changes.
 - **Defect numbers** continue from `native-foundation/test-results.md` (last used: D-5).
 
 ## Result
@@ -23,10 +24,11 @@
 | Story_018 | Pass with notes | Nothing: D-13 and D-14 are fixed after this test, see `development-summary.md` |
 | Story_019 | Pass | Nothing |
 | Story_020 | Pass | Nothing |
+| Story_021 | Pass | Nothing |
 
-All acceptance criteria of the seven stories are met in code and browser; TalkBack is still M-49 for Story_018, M-56 for Story_019 and M-63 for Story_020. No blocking defects. This is test evidence, not a release approval.
+All acceptance criteria of the eight stories are met in code and browser; TalkBack is still M-49 for Story_018, M-56 for Story_019, M-63 for Story_020 and M-68 for Story_021. No blocking defects. This is test evidence, not a release approval.
 
-The sections up to "Still to do (Story_015)" describe the first test of Story_015 and are kept as history. The retests, Story_016, Story_026, Story_017, Story_018, Story_019 and Story_020 follow after them.
+The sections up to "Still to do (Story_015)" describe the first test of Story_015 and are kept as history. The retests, Story_016, Story_026, Story_017, Story_018, Story_019, Story_020 and Story_021 follow after them.
 
 ## Kinds of evidence
 
@@ -889,3 +891,142 @@ None. D-15 is still free.
 | --- | --- |
 | The test for ending twice | Optional, before committing: one line |
 | **M-63:** on the phone with TalkBack, end a voting early as the owner. Expected: the title and text of the dialog are read, both buttons can be reached, and the winner and "Voting has ended" are read afterwards | In the device test run |
+
+---
+
+## Story_021 — Start a new night
+
+- **Date:** 2026-12-28
+- **Scope:** uncommitted, after the fixes of R-58 and R-59, tested on commit `f028378` plus the uncommitted changes. A full round, because the function deletes data and decides which night a group sees.
+- **Result:** Pass. All four acceptance criteria are met in code and browser. No defects. This is test evidence, not a release approval.
+
+Tested against the imitated Supabase with the project's nine SQL files and made-up accounts. "Automated", "Observed" and "Reported" mean the same as above. Reported here are M-65, M-66 and M-67.
+
+### Checks
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` and `npx tsc --noEmit -p cypress` | Pass |
+| `npx jest` | Pass: 31 suites, 223 tests |
+| All browser tests, on a new build of the current code, run from a copy | Pass: 38 tests |
+| SQL on the temporary Postgres: the 20 checks for Story_021, and 15 rounds in a row in one group | Pass |
+| SQL on a separate temporary PostgreSQL 18 with real parallel connections: 33 situations in a fixed order and 1,100 groups at the same instant | Pass |
+| Extra browser tests (temporary) | Pass: 35. Two failed first because of a wrong film title in the test itself |
+
+### Acceptance criteria
+
+| AC | Result | Evidence |
+| --- | --- | --- |
+| 1 — An empty night, with or without a winner | Pass | Automated: both cases on the page and in the database. Reported: M-66 |
+| 2 — Old result gone, 3 films each again | Pass | Automated: for both accounts; the owner adds 3 films, two of them the same as last time, and a fourth is refused; then a second full round with a new winner. Reported: M-66 |
+| 3 — Not offered to members, direct request refused | Pass | Automated: no button, "Only the owner of this group can do that.", and the result stays. Reported: M-66 |
+| 4 — Twice makes one night, new films are kept | Pass | Automated: see the next table and "Also tried" |
+
+BR-NEW-001 and BR-NEW-002 are met: the result stays after Cancel and after every refusal, and no film or vote of the old night is left.
+
+### Two actions at the same moment
+
+Executed on the PostgreSQL 18 on this computer, with its own temporary data folder and port. The existing database was not used.
+
+| Situation | Result |
+| --- | --- |
+| New night twice | The second waits, then "A new night has already started." If the first fails in the end, the second goes on normally |
+| New night and suggesting a film | The film waits, and is then refused with "This night is no longer open for new films."; trying again works. See the notes |
+| New night and deleting the group, or the last member leaving, in both orders | One waits. The group is gone, with everything in it; a later new night gets "A new night has already started." |
+| New night and the owner leaving, in both orders | One waits. When the owner left first: "Only the owner of this group can do that.", and the result stays for the next owner |
+| New night while a member leaves, is removed or joins, or a new invite code is made | One new night, and the members are right |
+| New night while ownership moves | Works. As long as the move isn't final, the old owner can still start it |
+| New night, then a vote, ending or starting the voting, or removing a film with the old ids | Refused with a clear message; the new night isn't touched |
+| The last vote or ending the voting, then a new night | The new night waits and then starts. The other way round: "The voting hasn't ended yet." |
+| New night while a member reads the group | The complete old result until the new night is final, never a mix |
+| New night while the account of a member is deleted, in both orders | One waits, both succeed |
+| Running `009_new_night.sql` during a new night, and the other way round | Nobody waits, nothing is lost |
+
+- **Same instant:** 1,100 groups in eleven kinds of situations, with 2 to 5 connections each; the actions overlapped in 1,093. Meanwhile `009_new_night.sql` was run again 10 times. All 900 of these groups that still existed had exactly one night, and no night was replaced twice. None of the 697 accepted new films was lost, nothing of an old night was left, and 40 other groups were unchanged. 8,502 reads never showed a mix. Every refusal had a clear message and there was no deadlock.
+- The account of the owner who made the group, deleted at the same instant as a new night: 200 times without an error or deadlock. The group then goes too, as before this story.
+- **Locking the group first is needed.** The same 500 groups (deleting, owner leaving, last member leaving, members leaving) gave 47 failed requests with a deadlock without that lock, in a copy, and none with it. The deadlocks were only in groups that were being deleted.
+- **Locking the night is needed too.** Without `for update`, in a copy, 392 second requests in 400 groups failed with a technical database error instead of the clear message. No film was lost there, because a group can only have one night.
+
+### Rights
+
+Asked directly as an app user, without the app. After the refusals the night, films, votes and groups were unchanged.
+
+| Who or what | Result |
+| --- | --- |
+| Member, outsider, former owner (still a member, or left) | "Only the owner of this group can do that." |
+| No user id | "You need to be logged in." |
+| Not logged in (`anon`), also with the owner's id | "permission denied" |
+| Unknown or empty id, or the id of the group | "A new night has already started." |
+| Owner, while suggesting or voting | "The voting hasn't ended yet." |
+| New owner | Allowed |
+
+App users still can't read or change the tables themselves. Fifteen rounds in a row, with and without a winner, ended by the last vote or by the owner: each started empty, with 3 films per member and the same films allowed again.
+
+### Also tried
+
+| Situation | Result |
+| --- | --- |
+| R-58: each of the four dialogs about the night, with a newer night in the same phase and with the next phase, then back to the foreground | The dialog closes and nothing is sent (8 cases) |
+| R-58: Leave, Delete and Make owner, the rename sheet with text in it | Stay open |
+| R-58: nothing changed, or only a film was added | The dialog stays open |
+| New night started on another device, page not refreshed, then confirm | "A new night has already started.", and the new films show |
+| Member on the voting screen | The next vote gives "This film is no longer in the list." and "There is no voting right now."; if the new night is already being voted on, its first film shows. The vote isn't saved |
+| Member looking at the winner on the voting screen, or at the old result on the group page, back to the foreground | "There is no voting right now.", and the empty night |
+| Member on the suggest screen of the old night | The film goes into the new night, as the review accepted |
+| Member removes a film of the old night | "This film is no longer in the list."; the same film in the new night stays |
+| Saved, but the answer got lost | The general message, but the page shows the empty night |
+| Error 500, not saved | The general message, the result stays; trying again works |
+| Saved, but loading the new night fails | See the notes |
+| Two taps on confirm, 40 and 150 ms apart | One request, one message |
+| Cancel while saving | Ignored |
+| Ownership moved while the dialog is open | Refused with the reason, the button disappears, the result stays; the new owner can start it |
+| Group deleted while the dialog is open | "A new night has already started." and "This group does not exist, or you are not a member." (accepted in the review) |
+| 360 × 640, 384 × 832 and 412 × 915 | No sideways scrolling. "New night" and the confirm button are 56 px high, Cancel 48 px |
+| Keyboard | Enter and Space open the dialog, Tab stays inside it, Escape closes it and returns to the button. The focus is lost after confirming (R-50, Story_029) |
+
+### Can the tests fail?
+
+| Mistake, in a copy | Result |
+| --- | --- |
+| 5 new mistakes in the app: wrong id, refusal ignored in the service or on the page, confirm not locked while saving, numbers in "End voting" not loaded again | Unit tests noticed all 5 |
+| 7 mistakes in `009_new_night.sql` | `voting.cy.ts` noticed 4: no owner check, any member may start it, no check of the phase, no check whether the old night still exists. Not noticed: refused only during the voting and not while suggesting, the finished nights of all groups are deleted, and no locks |
+
+The code is right on all of these.
+
+### Defects
+
+None. D-15 is still free.
+
+### Missing tests
+
+Both optional, for `voting.cy.ts`. Tried in a copy: all 17 tests pass with them, and both mistakes are noticed.
+
+- **While suggesting:** in "needs at least 2 films", after the refusal of `start_voting`: `expectRefused('start_new_night', "The voting hasn't ended yet.");`. Without this check in the SQL, a direct request could throw away the films that were just suggested.
+- **Other groups:** at the end of "starts an empty night after the result, only once", log in as the owner, open `${GROUP} nobody` and check that `winner` still contains "No winner.". Without the right condition in the SQL, a new night could delete the results of other groups.
+- No test in the project notices a missing lock, as with the earlier stories.
+
+### Notes, no defects
+
+- A film suggested in the few milliseconds in which the new night is being saved is refused with "This night is no longer open for new films.", although a new one has just started. Nothing is lost, and trying again works.
+- When the new night is saved but loading it fails, the message says "New night started" while the old result stays with the general error at the top of the page. Tapping "New night" again gives "A new night has already started." and shows the new night; its films are kept. This is the same as when starting or ending the voting.
+- On a very slow connection, going to another app and back while the new night is being saved can close the dialog before the answer arrives. Another dialog opened in that time is locked, and closes when the answer arrives. Nothing wrong is sent.
+- Two clicks in the very same instant, which a finger can't do, send two requests. There is still one new night; "A new night has already started." shows briefly before "New night started".
+
+- The existing test "picks one winner after a tie" (Story_019) can fail without a mistake in the app. It compares the whole text of the winner, and when a poster can't be loaded, the film icon that replaces it counts as text. Here it failed in 2 of the 11 runs of that file with posters blocked, when Heat won. With working posters this shouldn't happen. Comparing only the title would prevent it.
+
+### Test assumptions
+
+- TA-13 (locks work the same in Supabase's version) and TA-14 (foreground imitated in the browser) also apply here. No new ones.
+
+### What was not tested here
+
+- The real Supabase. Only M-65, M-66 and M-67 cover it.
+- Android and TalkBack.
+- The deployed website, because the changes are not pushed.
+
+### Still to do
+
+| Check | When |
+| --- | --- |
+| The two test additions above | Optional, before committing |
+| **M-68:** on the phone with TalkBack, start a new night as the owner. Expected: the title and text of the dialog are read, both buttons can be reached, and "New night started" and the empty night are read afterwards. Then open the dialog again after a next voting, start the new night on another device and return to the app: the dialog closes | In the device test run |

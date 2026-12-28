@@ -5,11 +5,11 @@ const GROUP = `${TEST_GROUP_PREFIX}Voting`;
 const FILMS_NEEDED = 'You need at least 2 films to start voting.';
 
 /**
- * Asks the database directly to start or end the voting, or to vote on the first film, without the
- * app, and checks why it is refused. Uses the login and the night of the first `@night` request in
+ * Asks the database directly to start or end the voting, to start a new night, or to vote on the
+ * first film, without the app, and checks why it is refused. Uses the login and the night of the first `@night` request in
  * the test.
  */
-function expectRefused(action: 'start_voting' | 'end_voting' | 'cast_vote', message: string) {
+function expectRefused(action: 'start_voting' | 'end_voting' | 'start_new_night' | 'cast_vote', message: string) {
   cy.wait('@night').then(({ request, response }) => {
     const { apikey, authorization } = request.headers;
     const { id, films } = response?.body;
@@ -46,7 +46,7 @@ function voteAlone(name: string, choice: 'yes' | 'no') {
   vote('Alien', choice);
 }
 
-/** Starting the voting, voting and the winner, with the rules of the database (Story_017 to Story_020, NFR-TEST-003). */
+/** Starting the voting, voting and the winner, with the rules of the database (Story_017 to Story_021, NFR-TEST-003). */
 describe('Voting', () => {
   beforeEach(() => {
     cy.intercept('POST', '**/rpc/get_movie_night').as('night');
@@ -62,6 +62,7 @@ describe('Voting', () => {
     cy.contains(FILMS_NEEDED).should('be.visible');
     cy.getByTestId('start-voting-button').should('not.exist');
     expectRefused('start_voting', FILMS_NEEDED);
+    expectRefused('start_new_night', "The voting hasn't ended yet.");
 
     pickFilm('Alien', 1979);
     cy.getByTestId('start-voting-button').should('be.visible');
@@ -100,6 +101,7 @@ describe('Voting', () => {
     cy.getByTestId('suggest-film-button').should('not.exist');
     cy.get('[aria-label^="Remove "]').should('not.exist');
     expectRefused('start_voting', 'The voting has already started.');
+    expectRefused('start_new_night', "The voting hasn't ended yet.");
   });
 
   it('shows other members that it started', () => {
@@ -239,11 +241,13 @@ describe('Voting', () => {
       .should('contain.text', '1 yes vote')
       .and('contain.text', 'It was a tie, so one film was picked at random.')
       .invoke('text')
-      .then((winner) => {
+      .then((text) => {
+        // Only the title: the icon that replaces a missing poster counts as text too
+        const title = text.includes('Heat') ? 'Heat' : 'Alien';
         cy.reload();
-        cy.getByTestId('winner').should('have.text', winner);
+        cy.getByTestId('winner').should('contain.text', title);
         cy.getByTestId('back-to-group-button').click();
-        cy.getByTestId('winner').filter(':visible').should('have.text', winner);
+        cy.getByTestId('winner').filter(':visible').should('contain.text', title);
       });
   });
 
@@ -280,6 +284,41 @@ describe('Voting', () => {
     cy.getByTestId('end-voting-button').should('not.exist');
     // Ending it twice could pick another winner after a tie
     expectRefused('end_voting', 'The voting has already ended.');
+  });
+
+  it('lets only the owner start a new night (Story_021, AC3)', () => {
+    cy.login('member');
+    openGroup(`${GROUP} early`);
+    cy.getByTestId('winner').should('be.visible');
+    cy.getByTestId('new-night-button').should('not.exist');
+    expectRefused('start_new_night', 'Only the owner of this group can do that.');
+  });
+
+  it('starts an empty night after the result, only once (Story_021, AC1, AC2, AC4)', () => {
+    cy.login('owner');
+    openGroup(`${GROUP} early`);
+    cy.getByTestId('new-night-button').click();
+    cy.getByTestId('dialog-confirm').click();
+    cy.getByTestId('toast').should('have.text', 'New night started');
+    cy.contains('No films yet.').should('be.visible');
+    cy.getByTestId('winner').should('not.exist');
+
+    // The same film as in the last night
+    pickFilm('Heat', 1995);
+    cy.contains('1 film').should('be.visible');
+    expectRefused('start_new_night', 'A new night has already started.');
+
+    cy.login('member');
+    openGroup(`${GROUP} early`);
+    cy.contains('1 film').should('be.visible');
+    cy.contains('Heat').should('be.visible');
+    cy.getByTestId('winner').should('not.exist');
+    cy.getByTestId('suggest-film-button').should('be.visible');
+
+    // Other groups keep their result
+    cy.login('owner');
+    openGroup(`${GROUP} nobody`);
+    cy.getByTestId('winner').should('contain.text', 'No winner.');
   });
 
   // A test instead of an `after` hook: Cypress doesn't wait for pages in a hook after a failed test (D-5)

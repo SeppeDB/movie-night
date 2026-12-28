@@ -12,7 +12,7 @@ import {
   renameGroup,
   transferOwnership,
 } from '../../../src/services/groupService';
-import { endVoting, removeSuggestion, startVoting } from '../../../src/services/movieNightService';
+import { endVoting, removeSuggestion, startNewNight, startVoting } from '../../../src/services/movieNightService';
 import { useAuthStore } from '../../../src/state/useAuthStore';
 import { useMovieNight } from '../../../src/hooks/useMovieNight';
 import { useToast } from '../../../src/hooks/useToast';
@@ -42,12 +42,14 @@ import { ListRow } from '../../../src/components/ListRow';
 import { colors, spacing } from '../../../src/theme';
 
 type Sheet = 'none' | 'invite' | 'rename' | 'member';
-type Confirm = 'none' | 'leave' | 'delete' | 'transfer' | 'remove' | 'removeFilm' | 'startVoting' | 'endVoting';
+type Confirm = 'none' | 'leave' | 'delete' | 'transfer' | 'remove' | 'removeFilm' | 'startVoting' | 'endVoting' | 'newNight';
+
+const NIGHT_DIALOGS: Confirm[] = ['removeFilm', 'startVoting', 'endVoting', 'newNight'];
 
 /**
  * Group page: the group's movie night (Story_016), where the owner starts the voting (Story_017)
- * and can end it early (Story_020), members with the owner's crown, the ⋮ menu (invite, rename,
- * leave, delete), member management sheets, confirmation dialogs and toasts.
+ * and can end it early (Story_020), and a new night after the result (Story_021), members with the
+ * owner's crown, the ⋮ menu (invite, rename, leave, delete), member management sheets, confirmation dialogs and toasts.
  *
  * Content and toasts keep clear of Android's navigation bar using the bottom safe-area
  * inset, because this screen has no tab bar (Story_001, AC5).
@@ -83,6 +85,13 @@ export default function GroupScreen() {
     load();
   }, [load]);
 
+  // A dialog about the night no longer applies when another device ended it or started a new one (R-56, R-58)
+  const nightId = night?.id;
+  const nightPhase = night?.phase;
+  useEffect(() => {
+    setConfirm((current) => (NIGHT_DIALOGS.includes(current) ? 'none' : current));
+  }, [nightId, nightPhase]);
+
   const refresh = async () => {
     await Promise.all([load(), reloadNight()]);
   };
@@ -115,14 +124,10 @@ export default function GroupScreen() {
     setConfirm('removeFilm');
   };
 
-  const openEndVoting = async () => {
+  const openEndVoting = () => {
     setConfirm('endVoting');
     // The dialog says how many members haven't finished, which may have changed meanwhile
-    const latest = await reloadNight();
-    // The voting has ended meanwhile: show the result instead (R-56), unless another dialog is open now
-    if (latest !== null && latest.phase !== 'VOTING') {
-      setConfirm((current) => (current === 'endVoting' ? 'none' : current));
-    }
+    reloadNight();
   };
 
   const askConfirm = (next: Confirm) => {
@@ -223,12 +228,17 @@ export default function GroupScreen() {
         await reloadNight();
         setConfirm('none');
         showToast('Voting has ended');
+      } else if (confirm === 'newNight' && night !== null) {
+        await startNewNight(night.id);
+        await reloadNight();
+        setConfirm('none');
+        showToast('New night started');
       }
     } catch (e) {
       setConfirm('none');
       // The page was out of date: the film is already gone, the voting has already started or ended,
-      // or someone else is the owner now (D-11, Story_017 AC5)
-      if (confirm === 'removeFilm' || confirm === 'startVoting' || confirm === 'endVoting') refresh();
+      // there already is a new night, or someone else is the owner now (D-11, Story_017 AC5)
+      if (NIGHT_DIALOGS.includes(confirm)) refresh();
       showToast(e instanceof Error ? e.message : 'Something went wrong.');
     } finally {
       setIsBusy(false);
@@ -281,6 +291,12 @@ export default function GroupScreen() {
       danger: false,
     },
     endVoting: { title: 'End voting?', message: endVotingMessage, label: 'End voting', danger: true },
+    newNight: {
+      title: 'Start a new night?',
+      message: 'The films and votes of this night will be deleted.',
+      label: 'New night',
+      danger: false,
+    },
   };
   const dialog = confirm !== 'none' ? dialogs[confirm] : null;
 
@@ -326,6 +342,7 @@ export default function GroupScreen() {
               onStartVoting={() => setConfirm('startVoting')}
               onVote={() => router.push({ pathname: '/group/[id]/vote', params: { id } })}
               onEndVoting={openEndVoting}
+              onNewNight={() => setConfirm('newNight')}
             />
 
             <Stack gap="sm">

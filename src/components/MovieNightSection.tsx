@@ -27,6 +27,7 @@ interface MovieNightSectionProps {
   onStartVoting: () => void;
   onVote: () => void;
   onEndVoting: () => void;
+  onNewNight: () => void;
 }
 
 function suggesterName({ suggestedBy }: Suggestion, currentUserId?: string): string {
@@ -48,7 +49,8 @@ function suggesterName({ suggestedBy }: Suggestion, currentUserId?: string): str
  * (Story_018, AC3). The owner can end the voting early (Story_020, BR-FINISH-002).
  *
  * After the voting, everyone sees the winner and the other films ranked by yes votes (Story_019,
- * AC2). The films already arrive in that order.
+ * AC2). The films already arrive in that order. This stays until the owner starts a new night
+ * (Story_021, BR-NEW-001).
  *
  * When the night can't be loaded, only this part shows an error, so the rest of the group page
  * keeps working. A night that was loaded before stays visible (code review R-38).
@@ -64,6 +66,7 @@ export function MovieNightSection({
   onStartVoting,
   onVote,
   onEndVoting,
+  onNewNight,
 }: MovieNightSectionProps) {
   if (night === null) return error !== '' ? <ErrorState message={error} onRetry={onRetry} /> : <LoadingState />;
 
@@ -94,6 +97,7 @@ export function MovieNightSection({
         </Stack>
       )}
       {isFinished && <WinnerCard night={night} />}
+      {isFinished && isOwner && <StyledButton label="New night" onPress={onNewNight} testID="new-night-button" />}
       {night.films.length === 0 ? (
         <EmptyState title="No films yet." description="What do you want to watch?" />
       ) : (

@@ -23,6 +23,7 @@ const show = (props: Partial<ComponentProps<typeof MovieNightSection>>) =>
       onStartVoting={jest.fn()}
       onVote={jest.fn()}
       onEndVoting={jest.fn()}
+      onNewNight={jest.fn()}
       {...props}
     />
   );
@@ -229,11 +230,27 @@ describe('MovieNightSection (Story_016)', () => {
       }
     });
 
+    it.each(['s2', null])('lets the owner start a new night, with winner %s (Story_021, AC1)', async (winnerId) => {
+      const onNewNight = jest.fn();
+      await show({ night: { ...finished, winnerId }, isOwner: true, onNewNight });
+
+      await fireEvent.press(screen.getByTestId('new-night-button'));
+
+      expect(onNewNight).toHaveBeenCalled();
+    });
+
+    it('does not offer other members a new night (Story_021, AC3)', async () => {
+      await show({ night: finished });
+
+      expect(screen.queryByTestId('new-night-button')).toBeNull();
+    });
+
     it.each(['SUGGESTING', 'VOTING'] as const)('shows no result while the night is %s', async (phase) => {
-      await show({ night: { ...open, phase, films: [film(1, 'Heat', null)] } });
+      await show({ night: { ...open, phase, films: [film(1, 'Heat', null)] }, isOwner: true });
 
       expect(screen.queryByTestId('winner')).toBeNull();
       expect(screen.queryByText(/yes vote/)).toBeNull();
+      expect(screen.queryByTestId('new-night-button')).toBeNull();
     });
   });
 
@@ -260,6 +277,7 @@ describe('MovieNightSection (Story_016)', () => {
         onStartVoting={jest.fn()}
         onVote={jest.fn()}
         onEndVoting={jest.fn()}
+        onNewNight={jest.fn()}
       />
     );
     expect(screen.getByText('No connection.')).toBeTruthy();

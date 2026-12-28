@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import GroupScreen from '../../app/(app)/group/[id]';
 import { router } from 'expo-router';
 import { deleteGroup, getGroup, leaveGroup, removeMember, transferOwnership } from '../../src/services/groupService';
-import { endVoting, getMovieNight, removeSuggestion, startVoting } from '../../src/services/movieNightService';
+import { endVoting, getMovieNight, removeSuggestion, startNewNight, startVoting } from '../../src/services/movieNightService';
 import { useAuthStore } from '../../src/state/useAuthStore';
 import type { GroupDetails } from '../../src/types/Group';
 import type { MovieNight } from '../../src/types/MovieNight';
@@ -20,6 +20,7 @@ jest.mock('../../src/services/movieNightService', () => ({
   removeSuggestion: jest.fn(),
   startVoting: jest.fn(),
   endVoting: jest.fn(),
+  startNewNight: jest.fn(),
 }));
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn() },
@@ -32,6 +33,7 @@ const loadNight = jest.mocked(getMovieNight);
 const remove = jest.mocked(removeSuggestion);
 const start = jest.mocked(startVoting);
 const end = jest.mocked(endVoting);
+const startNew = jest.mocked(startNewNight);
 
 const group: GroupDetails = {
   id: 'g1',
@@ -354,6 +356,102 @@ describe('Group page (Story_016)', () => {
       expect(screen.getByText('The voting has already ended.')).toBeTruthy();
       expect(screen.queryByTestId('dialog')).toBeNull();
       expect(await screen.findByTestId('winner')).toBeTruthy();
+    });
+  });
+
+  describe('starting a new night (Story_021)', () => {
+    const finished: MovieNight = { ...night, phase: 'FINISHED', winnerId: 's1', films: [{ ...night.films[0], yesVotes: 1 }] };
+    const empty: MovieNight = { ...night, id: 'n2', films: [] };
+
+    beforeEach(async () => {
+      startNew.mockReset().mockResolvedValue();
+      loadNight.mockResolvedValue(finished);
+      useAuthStore.setState({ user: { id: 'u1', email: 'anna@example.test', name: 'Anna' } });
+      await render(<GroupScreen />);
+      await fireEvent.press(await screen.findByTestId('new-night-button'));
+    });
+
+    it('asks first, and keeps the result after Cancel (BR-NEW-001)', async () => {
+      expect(screen.getByText('The films and votes of this night will be deleted.')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('dialog-cancel'));
+
+      expect(startNew).not.toHaveBeenCalled();
+      expect(screen.getByTestId('winner')).toBeTruthy();
+    });
+
+    it('shows the empty night before the message, after confirming (AC1)', async () => {
+      let finishLoading = (_night: MovieNight) => {};
+      loadNight.mockReturnValue(new Promise((resolve) => { finishLoading = resolve; }));
+      // The block body doesn't return the promise, so the test doesn't wait for the slow answer
+      await act(async () => { screen.getByTestId('dialog-confirm').props.onClick(); });
+      expect(startNew).toHaveBeenCalledWith('n1');
+      expect(screen.queryByText('New night started')).toBeNull();
+
+      await act(async () => { finishLoading(empty); });
+
+      expect(screen.queryByTestId('dialog')).toBeNull();
+      expect(screen.getByText('New night started')).toBeTruthy();
+      expect(screen.getByText('No films yet.')).toBeTruthy();
+      expect(screen.queryByTestId('winner')).toBeNull();
+      expect(screen.getByTestId('suggest-film-button')).toBeTruthy();
+    });
+
+    it('shows the new night when it was already started on another device (AC4)', async () => {
+      startNew.mockRejectedValue(new Error('A new night has already started.'));
+      loadNight.mockResolvedValue(empty);
+
+      await fireEvent.press(screen.getByTestId('dialog-confirm'));
+
+      expect(screen.getByText('A new night has already started.')).toBeTruthy();
+      expect(screen.queryByTestId('dialog')).toBeNull();
+      expect(await screen.findByText('No films yet.')).toBeTruthy();
+    });
+  });
+
+  describe('when another device changes the night while a dialog is open (R-58)', () => {
+    const twoFilms: MovieNight = { ...night, films: [...night.films, { ...night.films[0], id: 's2', tmdbId: 2, title: 'Alien' }] };
+    const voting: MovieNight = { ...twoFilms, phase: 'VOTING' };
+    const finished: MovieNight = { ...twoFilms, phase: 'FINISHED' };
+
+    const openDialog = async (before: MovieNight, button: string) => {
+      loadNight.mockResolvedValue(before);
+      useAuthStore.setState({ user: { id: 'u1', email: 'anna@example.test', name: 'Anna' } });
+      await render(<GroupScreen />);
+      await fireEvent.press(await screen.findByTestId(button));
+      expect(screen.getByTestId('dialog')).toBeTruthy();
+    };
+
+    it.each([
+      ['remove-film-1', twoFilms],
+      ['start-voting-button', twoFilms],
+      ['end-voting-button', voting],
+      ['new-night-button', finished],
+    ])('closes the dialog of %s over a newer night, even in the same phase', async (button, before) => {
+      await openDialog(before, button);
+      loadNight.mockResolvedValue({ ...before, id: 'n2' });
+
+      await pullDown();
+
+      expect(screen.queryByTestId('dialog')).toBeNull();
+    });
+
+    it('closes the dialog when the voting has started', async () => {
+      await openDialog(twoFilms, 'remove-film-1');
+      loadNight.mockResolvedValue(voting);
+
+      await pullDown();
+
+      expect(screen.queryByTestId('dialog')).toBeNull();
+    });
+
+    it('keeps the dialog open when only the films changed', async () => {
+      await openDialog(twoFilms, 'start-voting-button');
+      loadNight.mockResolvedValue({ ...twoFilms, films: [...twoFilms.films, { ...night.films[0], id: 's3', title: 'Avatar' }] });
+
+      await pullDown();
+
+      expect(screen.getByText('Avatar')).toBeTruthy();
+      expect(screen.getByTestId('dialog')).toBeTruthy();
     });
   });
 

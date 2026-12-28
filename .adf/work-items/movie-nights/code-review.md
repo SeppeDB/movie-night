@@ -325,3 +325,46 @@ Judged by reading only: the end and a last vote at the same instant (the tempora
 **Recommendation: pass-with-notes** (0 blocking, 2 non-blocking)
 
 **Next action:** fix R-56 and add the test of R-57; both are a few lines. Run `npm test` again and finish M-62, then the story can go to testing.
+
+## Story_021 — Start a new night
+
+Reviewed on 2026-12-28 against the uncommitted working tree (`git diff` and the new `supabase/009_new_night.sql`).
+
+**Files reviewed:** `supabase/009_new_night.sql`, `src/services/movieNightService.ts`, `src/components/MovieNightSection.tsx`, `app/(app)/group/[id].tsx`, all changed tests, `cypress/e2e/voting.cy.ts`, `README.md` and the changed ADF documents; for context the SQL scripts 002 to 008, BR-NEW-001/002, ADR009, `useMovieNight`, `useVoting`, `Dialog`, `StyledButton`, `vote.tsx` and `suggest.tsx`
+
+**Positive signals**
+- **Lock order:** `start_new_night` locks the group and then the night, the same order as `delete_group` and leaving as the last member. No other function locks a night and then its group, so the comment in the script is right.
+- **Only once:** the function takes the id of the old night. A second request finds nothing and can't touch the new films.
+- **Clean start:** films, votes and `winner_id` go with the old night, and other groups are untouched. It also works after the account of a voter was deleted.
+- **Outdated pages:** ending or starting the voting, voting on or removing a film of the old night is refused with a readable reason.
+- **Lost answer or failed reload:** after a lost answer the page loads the new night by itself. When only the reload fails, the old result stays with an error, and trying again is harmless.
+
+No finding changes the SQL, so no script has to be run again.
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-58 | Non-blocking | `app/(app)/group/[id].tsx:226-227`, `:340` | The dialog stays open when the night behind it is replaced, and confirming then uses the id of the newer night. Scenario: the owner opens "Start a new night?" on the phone, switches away, starts the new night on the computer and returns to the phone. The page reloads, but the dialog still says "The films and votes of this night will be deleted." over the new films. Confirming only gives "The voting hasn't ended yet." If that newer night is also finished by then, confirming deletes its result. That is rare, but can't be undone, and ADR009 says an outdated screen never affects a newer night. Both reproduced in temporary Jest tests. | Close this dialog when the id of the night changes: a `useEffect` on `night?.id` with `setConfirm((current) => (current === 'newNight' ? 'none' : current))`. Tried in the copy: both cases are solved and the existing page tests pass. Add a test for it. |
+| R-59 | Non-blocking | `cypress/e2e/voting.cy.ts:285-313`, `supabase/009_new_night.sql:33-35` | No test in the project checks that a new night is refused while the voting is open. If a later script replaces the function and loses that check, a direct request or the outdated dialog of R-58 deletes a running voting with all its votes, and no test would notice (found by reading and searching the tests). Tried on the temporary Postgres: without the check the voting is gone. The current SQL is right, but only the temporary SQL checks cover it, while ADR009 expects the browser tests to cover the rules. | In "asks the owner first, then starts only once", add `expectRefused('start_new_night', "The voting hasn't ended yet.")` at the end. The owner is logged in there and the voting is open. Not run in this review. |
+
+**AC coverage**
+
+| AC | Result |
+| --- | --- |
+| 1 — An empty night, with or without a winner | Met: SQL check, component, screen and Cypress tests |
+| 2 — Old result gone, 3 films each again | Met: SQL check; Cypress for the old result and one new film |
+| 3 — Not offered to members, direct request refused | Met: SQL check, component and Cypress tests |
+| 4 — Twice makes one night, new films are kept | Met: SQL check, screen and Cypress tests |
+
+**Checks run in this review:** `npx tsc --noEmit` pass; `npx tsc --noEmit -p cypress` pass; `npm test` pass (31 suites, 217 tests); the SQL checks t021 (20), t020, t019, t018, t017, t026 and t016 pass on the temporary Postgres, plus nine extra steps (deleted account, outdated requests, deleted group). In a temporary copy: five extra page tests (the two cases of R-58, failed reload, lost answer, Cancel and a second tap while busy) and eight mistakes made on purpose. The tests noticed seven; the eighth is only the colour of the dialog button, which needs no test.
+
+Judged by reading only: the lock order and requests at the same instant (the temporary Postgres has one connection), the voting and suggest screens of other members during a new night, wording, button order, screen reader labels and small widths. Accepted: when the group itself was deleted elsewhere, the message is "A new night has already started."; the page then also shows that the group can't be loaded. Someone whose suggest screen was still open from the old night adds the film to the new one, which is harmless. Not run, because it contacts the real Supabase: `npm run e2e` (M-67). M-65 and M-66 are taken from the developer's report. `.env` and `cypress.env.json` were not opened.
+
+**Recommendation: pass-with-notes** (0 blocking, 2 non-blocking)
+
+**Next action:** fix R-58 with its test and add the line of R-59. Run `npm test` again and finish M-67, then the story can go to testing.

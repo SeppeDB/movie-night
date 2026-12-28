@@ -83,3 +83,14 @@ export async function endVoting(nightId: string): Promise<void> {
   const { error } = await supabase.rpc('end_voting', { target_night: nightId });
   if (error !== null) throw toUserError(error);
 }
+
+/**
+ * Replaces a finished night by an empty one (Story_021, ADR009). Its films and votes are deleted.
+ * The database checks the rules: only the group owner, and only once per night.
+ *
+ * @throws When it is refused, with the reason for the user.
+ */
+export async function startNewNight(nightId: string): Promise<void> {
+  const { error } = await supabase.rpc('start_new_night', { target_night: nightId });
+  if (error !== null) throw toUserError(error);
+}

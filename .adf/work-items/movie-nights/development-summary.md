@@ -547,7 +547,7 @@ Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (31 suites, 19
 
 ## Story_020 — End the voting early
 
-- **Status:** implementation complete; M-60 to M-62 passed (reported by the developer, 2026-12-28). M-64 open. M-63 is for the device test run.
+- **Status:** implementation complete; M-60 to M-62 and M-64 passed (reported by the developer, 2026-12-28). M-63 is for the device test run.
 - **Date:** 2026-12-28
 
 ### What changed
@@ -613,4 +613,79 @@ Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (31 suites, 21
 | ID | Step | Expected |
 | --- | --- | --- |
 | M-63 | Device test run: as the owner, end a voting early with TalkBack on | The dialog and the winner are read aloud |
-| M-64 | Run `npm run e2e` again with the real test accounts, after the test additions | All 36 pass |
+| M-64 | Run `npm run e2e` again with the real test accounts, after the test additions | All 36 pass — **Passed** (reported by the developer, 2026-12-28) |
+
+---
+
+## Story_021 — Start a new night
+
+- **Status:** implementation complete; M-65 to M-67 passed (reported by the developer, 2026-12-28). M-69 open. M-68 is for the device test run.
+- **Date:** 2026-12-28
+
+### What changed
+
+| Part | Change |
+| --- | --- |
+| `supabase/009_new_night.sql` (new) | `start_new_night(target_night)`: owner only, on a finished night. Deletes the night with its films and votes and creates an empty one. Can be run again safely. |
+| `MovieNightSection.tsx` | "New night" button for the owner below the winner, or below "No winner." |
+| `group/[id].tsx` | Dialog first; then the empty night and a short message. After a refusal the page loads again. |
+| `movieNightService.ts` | `startNewNight` |
+
+### Acceptance criteria
+
+| AC | Covered by |
+| --- | --- |
+| 1 — An empty night, with or without a winner | SQL check, `MovieNightSection.test.tsx`, `group.test.tsx`, `voting.cy.ts` (with a winner) |
+| 2 — Old result gone, 3 films each again | SQL check, `voting.cy.ts` (old result gone, one new film) |
+| 3 — Not offered to members, direct request refused | SQL check, `MovieNightSection.test.tsx`, `voting.cy.ts` |
+| 4 — Twice makes one night, new films are kept | SQL check, `group.test.tsx`, `voting.cy.ts` |
+
+### Choices
+
+- There is a dialog, because the result disappears for everyone and can't be brought back.
+- A second request gets "A new night has already started.", because the old night no longer exists then.
+- The function locks the group before the night. Deleting a group uses that order too, so the two can't wait for each other.
+
+### Verification
+
+- `npx tsc --noEmit` (app and Cypress) and `npm test` (31 suites, 217 tests) pass.
+- 20 new SQL checks and the earlier 144 pass on a temporary Postgres.
+- All 38 browser tests pass with the project's SQL on that Postgres. Button, dialog and new night checked by eye at 360 px.
+- The unit tests noticed all 7 mistakes made on purpose.
+- Not checked: Android, and actions at the same instant on several connections (for the tester).
+
+### Manual steps
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-65 | Run `supabase/009_new_night.sql` in the SQL Editor | No errors; nothing changes in existing groups — **Passed** (reported by the developer, 2026-12-28) |
+| M-66 | In the browser: in a group with a winner, tap "New night" as the owner, then suggest a film; open the group with the other account before and after | The night is empty and open for films; the other account has no "New night" button and sees the new film afterwards — **Passed** (reported by the developer, 2026-12-28) |
+| M-67 | Run `npm run e2e` with the real test accounts, after M-65 | All 38 pass — **Passed** after the review fixes (reported by the developer, 2026-12-28) |
+
+### Story_021 — Review resolutions
+
+Source: `code-review.md` → Story_021: *pass-with-notes*, no blocking findings. The SQL has not changed.
+
+| Finding | Resolution |
+| --- | --- |
+| R-58 | **Fixed** for all four dialogs about the night (remove film, start voting, end voting, new night): they close when the page shows a newer night or another phase. This replaces the separate solution of R-56. Six tests added. |
+| R-59 | **Test added** to `voting.cy.ts`: a new night is refused while the voting is open. |
+
+Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (31 suites, 223 tests) pass. All 38 browser tests pass with the project's SQL on a temporary Postgres. Eight mistakes made on purpose in the new part were all noticed.
+
+### Story_021 — Test resolutions
+
+Source: `test-results.md` → Story_021: *pass*, no defects. The app code and the SQL have not changed; all three changes are in `voting.cy.ts`.
+
+| Finding | Resolution |
+| --- | --- |
+| Nothing checked that a new night is refused while suggesting | **Added**. |
+| Nothing checked that other groups keep their result | **Added**. |
+| The tie test of Story_019 could fail without a mistake in the app, when a poster can't load | **Fixed**: it compares only the title of the winner. |
+
+Verification: `npx tsc --noEmit -p cypress` passes, and `voting.cy.ts` passes (17 tests) with the project's SQL on a temporary Postgres.
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-68 | Device test run: as the owner, start a new night with TalkBack on | The dialog and the message are read aloud, and the empty night can be used |
+| M-69 | Run `npm run e2e` again with the real test accounts, after the test changes | All 38 pass |
