@@ -5,17 +5,19 @@ const GROUP = `${TEST_GROUP_PREFIX}Voting`;
 const FILMS_NEEDED = 'You need at least 2 films to start voting.';
 
 /**
- * Asks the database directly to start the voting, without the app, and checks why it is refused.
- * Uses the login and the night of the first `@night` request in the test.
+ * Asks the database directly to start the voting or to vote on the first film, without the app,
+ * and checks why it is refused. Uses the login and the night of the first `@night` request in the
+ * test.
  */
-function expectStartRefused(message: string) {
+function expectRefused(action: 'start_voting' | 'cast_vote', message: string) {
   cy.wait('@night').then(({ request, response }) => {
     const { apikey, authorization } = request.headers;
+    const { id, films } = response?.body;
     cy.request({
       method: 'POST',
-      url: request.url.replace('get_movie_night', 'start_voting'),
+      url: request.url.replace('get_movie_night', action),
       headers: { apikey, authorization },
-      body: { target_night: response?.body.id },
+      body: action === 'start_voting' ? { target_night: id } : { target_suggestion: films[0].id, wants_to_watch: true },
       failOnStatusCode: false,
     })
       .its('body.message')
@@ -23,8 +25,16 @@ function expectStartRefused(message: string) {
   });
 }
 
-/** Starting the voting for a group's night, with the rules of the database (Story_017, NFR-TEST-003). */
-describe('Starting the voting', () => {
+/** Votes on the film that is on screen, after checking that it is the expected one. */
+function vote(title: string, choice: 'yes' | 'no') {
+  cy.getByTestId('voting-film').should('contain.text', title);
+  // Taps right after a new film appears are ignored (R-48)
+  cy.wait(600);
+  cy.getByTestId(`vote-${choice}-button`).click();
+}
+
+/** Starting the voting and voting, with the rules of the database (Story_017, Story_018, NFR-TEST-003). */
+describe('Voting', () => {
   beforeEach(() => {
     cy.intercept('POST', '**/rpc/get_movie_night').as('night');
   });
@@ -38,7 +48,7 @@ describe('Starting the voting', () => {
     cy.contains('1 film').should('be.visible');
     cy.contains(FILMS_NEEDED).should('be.visible');
     cy.getByTestId('start-voting-button').should('not.exist');
-    expectStartRefused(FILMS_NEEDED);
+    expectRefused('start_voting', FILMS_NEEDED);
 
     pickFilm('Alien', 1979);
     cy.getByTestId('start-voting-button').should('be.visible');
@@ -51,7 +61,14 @@ describe('Starting the voting', () => {
     openGroup(GROUP);
     cy.contains('2 films').should('be.visible');
     cy.getByTestId('start-voting-button').should('not.exist');
-    expectStartRefused('Only the owner of this group can do that.');
+    expectRefused('start_voting', 'Only the owner of this group can do that.');
+  });
+
+  it('refuses votes before the voting has started (Story_018)', () => {
+    cy.login('member');
+    openGroup(GROUP);
+    cy.contains('2 films').should('be.visible');
+    expectRefused('cast_vote', "The voting hasn't started yet.");
   });
 
   it('asks the owner first, then starts only once', () => {
@@ -69,7 +86,7 @@ describe('Starting the voting', () => {
     cy.getByTestId('start-voting-button').should('not.exist');
     cy.getByTestId('suggest-film-button').should('not.exist');
     cy.get('[aria-label^="Remove "]').should('not.exist');
-    expectStartRefused('The voting has already started.');
+    expectRefused('start_voting', 'The voting has already started.');
   });
 
   it('shows other members that it started', () => {
@@ -95,6 +112,85 @@ describe('Starting the voting', () => {
     cy.getByTestId('voting-status').should('be.visible');
     cy.getByTestId('suggest-film-button').should('not.exist');
     cy.contains('2 films').should('be.visible');
+  });
+
+  it('saves votes one by one and continues later with the films that are left (Story_018)', () => {
+    cy.login('member');
+    openGroup(GROUP);
+    cy.getByTestId('my-voting').should('have.text', 'You still have to vote on 2 films.');
+    cy.getByTestId('voting-progress').should('have.text', 'Done voting: 0 of 2 members');
+    cy.getByTestId('vote-button').click();
+    vote('Heat', 'no');
+    cy.getByTestId('voting-film').should('contain.text', 'Film 2 of 2').and('contain.text', 'Alien');
+
+    cy.getByTestId('back-button').filter(':visible').click();
+    cy.getByTestId('my-voting').should('have.text', 'You still have to vote on 1 film.');
+
+    cy.reload();
+    cy.getByTestId('vote-button').click();
+    vote('Alien', 'yes');
+    cy.contains("You're done.").should('be.visible');
+    cy.getByTestId('back-to-group-button').click();
+    cy.getByTestId('my-voting').should('have.text', "You're done.");
+    cy.getByTestId('voting-progress').should('have.text', 'Done voting: 1 of 2 members');
+    cy.getByTestId('vote-button').should('not.exist');
+  });
+
+  it("keeps a film when a vote can't be saved (Story_018)", () => {
+    cy.login('owner');
+    openGroup(GROUP);
+    cy.getByTestId('vote-button').click();
+    // Not `forceNetworkError`: the browser itself sends a request again after a broken connection
+    cy.intercept({ method: 'POST', url: '**/rpc/cast_vote', times: 1 }, { statusCode: 500, body: {} });
+
+    vote('Heat', 'yes');
+    cy.getByTestId('toast').should('have.text', 'Something went wrong. Check your connection and try again.');
+    cy.getByTestId('voting-film').should('contain.text', 'Film 1 of 2');
+
+    vote('Heat', 'yes');
+    cy.getByTestId('voting-film').should('contain.text', 'Film 2 of 2');
+
+    // This one is saved, but its answer gets lost (R-47)
+    cy.intercept({ method: 'POST', url: '**/rpc/cast_vote', times: 1 }, (request) => {
+      request.continue((response) => { response.send({ statusCode: 500, body: {} }); });
+    }).as('lostAnswer');
+    vote('Alien', 'yes');
+    cy.wait('@lostAnswer').its('response.statusCode').should('equal', 500);
+    cy.contains("You're done.").should('be.visible');
+    cy.contains('Done voting: 2 of 2 members').should('be.visible');
+  });
+
+  it('keeps votes secret, and refuses someone who left the group (Story_018)', () => {
+    cy.login('member');
+    openGroup(GROUP);
+    cy.wait('@night').then(({ request, response }) => {
+      const { apikey, authorization } = request.headers;
+      // The owner voted yes on Heat in the previous test; the member's answer only has their own no
+      const heat = response?.body.films.find((film: { title: string }) => film.title === 'Heat');
+      expect(heat.myVote).to.equal(false);
+
+      cy.request({
+        url: request.url.replace('rpc/get_movie_night', 'movie_votes'),
+        headers: { apikey, authorization },
+        failOnStatusCode: false,
+      })
+        .its('status')
+        .should('equal', 403);
+
+      cy.getByTestId('group-menu-button').click();
+      cy.getByTestId('menu-leave').click();
+      cy.getByTestId('dialog-confirm').click();
+      cy.location('pathname').should('not.include', '/group/');
+      cy.request({
+        method: 'POST',
+        url: request.url.replace('get_movie_night', 'cast_vote'),
+        headers: { apikey, authorization },
+        body: { target_suggestion: heat.id, wants_to_watch: true },
+        failOnStatusCode: false,
+      })
+        .its('body.message')
+        .should('equal', 'You are not a member of this group.');
+    });
   });
 
   // A test instead of an `after` hook: Cypress doesn't wait for pages in a hook after a failed test (D-5)

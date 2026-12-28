@@ -8,7 +8,7 @@ import { IconButton } from './IconButton';
 import { List } from './List';
 import { LoadingState } from './LoadingState';
 import { StyledButton } from './StyledButton';
-import { filmCountLabel } from '../utils/format';
+import { filmCountLabel, votingProgressLabel } from '../utils/format';
 import { colors, fonts } from '../theme';
 import type { MovieNight, Suggestion } from '../types/MovieNight';
 
@@ -24,6 +24,7 @@ interface MovieNightSectionProps {
   onSuggest: () => void;
   onRemove: (film: Suggestion) => void;
   onStartVoting: () => void;
+  onVote: () => void;
 }
 
 function suggesterName({ suggestedBy }: Suggestion, currentUserId?: string): string {
@@ -41,6 +42,9 @@ function suggesterName({ suggestedBy }: Suggestion, currentUserId?: string): str
  * The owner can start the voting once there are enough films, and sees how many are needed until
  * then. Everyone sees that the voting has started (Story_017, BR-START-001, BR-START-002).
  *
+ * During the voting, members see whether they still have to vote and how many members are done
+ * (Story_018, AC3).
+ *
  * When the night can't be loaded, only this part shows an error, so the rest of the group page
  * keeps working. A night that was loaded before stays visible (code review R-38).
  */
@@ -53,19 +57,29 @@ export function MovieNightSection({
   onSuggest,
   onRemove,
   onStartVoting,
+  onVote,
 }: MovieNightSectionProps) {
   if (night === null) return error !== '' ? <ErrorState message={error} onRetry={onRetry} /> : <LoadingState />;
 
   const isOpen = night.phase === 'SUGGESTING';
+  const filmsToVote = night.films.filter(({ myVote }) => myVote === null).length;
   const canRemove = ({ suggestedBy }: Suggestion) =>
     isOpen && (isOwner || (suggestedBy !== null && suggestedBy.id === currentUserId));
 
   return (
     <Stack gap="lg">
       {night.phase === 'VOTING' && (
-        <Stack gap="sm">
-          <Text size="lg" style={styles.votingTitle} testID="voting-status">Voting has started.</Text>
-          <Text color={colors.textMuted}>The list of films is closed.</Text>
+        <Stack gap="md">
+          <Stack gap="sm">
+            <Text size="lg" style={styles.votingTitle} testID="voting-status">Voting has started.</Text>
+            <Text testID="my-voting">
+              {filmsToVote > 0 ? `You still have to vote on ${filmCountLabel(filmsToVote)}.` : "You're done."}
+            </Text>
+            <Text color={colors.textMuted} testID="voting-progress">
+              {votingProgressLabel(night.membersDone, night.memberCount)}
+            </Text>
+          </Stack>
+          {filmsToVote > 0 && <StyledButton label="Vote" onPress={onVote} testID="vote-button" />}
         </Stack>
       )}
       {night.films.length === 0 ? (

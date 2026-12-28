@@ -12,3 +12,8 @@ export function filmCountLabel(count: number): string {
 export function memberCountLabel(count: number): string {
   return `${count} ${count === 1 ? 'member' : 'members'}`;
 }
+
+/** How many members voted on every film, e.g. "Done voting: 1 of 3 members" (Story_018, AC3). */
+export function votingProgressLabel(done: number, total: number): string {
+  return `Done voting: ${done} of ${memberCountLabel(total)}`;
+}

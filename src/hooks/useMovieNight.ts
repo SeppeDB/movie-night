@@ -12,7 +12,8 @@ import type { MovieNight } from '../types/MovieNight';
  * the foreground while the screen is open. The previous night stays while loading, and also when
  * that fails. Only the answer to the last request counts, so a slow older one never replaces it.
  *
- * @returns The night (`null` until loaded), an error message or an empty string, and `reload`.
+ * @returns The night (`null` until loaded), an error message or an empty string, and `reload`,
+ *   which gives the loaded night, or `null` when loading failed.
  */
 export function useMovieNight(groupId: string) {
   const [night, setNight] = useState<MovieNight | null>(null);
@@ -25,11 +26,13 @@ export function useMovieNight(groupId: string) {
     setError('');
     try {
       const latest = await getMovieNight(groupId);
-      if (request !== lastRequest.current) return;
-      setNight(latest);
+      if (request === lastRequest.current) setNight(latest);
+      return latest;
     } catch (e) {
-      if (request !== lastRequest.current) return;
-      setError(e instanceof Error ? e.message : 'Could not load the movie night.');
+      if (request === lastRequest.current) {
+        setError(e instanceof Error ? e.message : 'Could not load the movie night.');
+      }
+      return null;
     }
   }, [groupId]);
 

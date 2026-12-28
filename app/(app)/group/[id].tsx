@@ -301,6 +301,7 @@ export default function GroupScreen() {
               onSuggest={() => router.push({ pathname: '/group/[id]/suggest', params: { id } })}
               onRemove={openRemoveFilm}
               onStartVoting={() => setConfirm('startVoting')}
+              onVote={() => router.push({ pathname: '/group/[id]/vote', params: { id } })}
             />
 
             <Stack gap="sm">

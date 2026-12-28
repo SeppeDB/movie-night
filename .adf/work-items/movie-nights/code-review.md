@@ -1,7 +1,7 @@
 # Code Review — movie-nights
 
 - **Reviewer:** code-reviewer agent (ADF Core)
-- **Inputs:** `development-summary.md`, `stories.md`, `analysis.md` (CAP-011), `.adf/project-context.md`, ADR008, ADR010, ADR012
+- **Inputs:** `development-summary.md`, `stories.md`, `analysis.md` (CAP-011, CAP-012, CAP-014), `.adf/project-context.md`, ADR008, ADR009, ADR010, ADR012
 - **Finding numbers** continue from `native-foundation/code-review.md` (last used: R-31).
 
 ---
@@ -188,3 +188,51 @@ None.
 **Recommendation: pass-with-notes** (0 blocking, 2 non-blocking)
 
 **Next action:** update the two documents (R-45) and preferably add the test (R-46), then run `npm test` once more. The story can go to testing.
+
+## Story_018 — Vote yes or no on each film
+
+Reviewed on 2026-12-28 against the uncommitted working tree (`git diff` and the six new files).
+
+**Files reviewed:** `supabase/006_votes.sql`, `src/types/MovieNight.ts`, `src/services/movieNightService.ts`, `src/services/filmService.ts`, `src/hooks/useVoting.ts`, `src/components/VotingCard.tsx`, `VoteButtons.tsx`, `MovieNightSection.tsx`, `FilmPoster.tsx`, `src/utils/format.ts`, `app/(app)/group/[id]/vote.tsx`, `app/(app)/group/[id].tsx`, all new and changed tests, `cypress/e2e/voting.cy.ts`, `README.md` and the changed ADF documents; for context `001_groups.sql` to `005_start_voting.sql`, analysis §3.5, ADR009, ADR012, `useMovieNight`, `useToast`, `StyledButton`, `EmptyState`, `Toast`, `PageContent`, `Screen`, `AppBar` and `errors.ts`
+
+**Positive signals**
+- **Secrecy:** nobody has rights on `movie_votes`, and there is no policy. `get_movie_night` only returns the caller's own votes and two numbers.
+- **Rules in the database:** `cast_vote` locks the night first and then checks membership, phase and an earlier vote. The primary key also prevents a second vote.
+- **Safe to run again:** the table and index are only made when missing, and the functions keep their signatures and rights.
+- **Members who change:** progress is counted over the current members, so someone who joins counts straight away and someone who left doesn't.
+- **One vote at a time:** a second tap while a vote is being saved does nothing, on either button. A test notices when this lock is removed.
+- **Current numbers:** the night is reloaded after the last vote, and the group page reloads when you go back to it.
+- The film's title and the buttons stay in place while a long synopsis scrolls.
+
+No finding needs a change to the SQL, so the script doesn't have to be run again.
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-47 | Non-blocking (fix recommended) | `src/hooks/useVoting.ts:36-39`, `app/(app)/group/[id]/vote.tsx:36` | When a vote is saved but the answer gets lost, the reload finds the vote and the next film appears, together with "Something went wrong. Check your connection and try again." Someone who does try again votes on the next film by mistake, and can't change that. Tried in a temporary copy: after the lost answer on film 1, a second tap on Yes was saved for film 2. The existing test (`vote.test.tsx:79`) only checks that the next film appears, not the message. The development summary describes this case differently: it says voting again gives "You already voted on this film." | After the reload, don't show an error when the film now has the vote that was just given. `reload` can return the night for this. Extend the test: next film, no message. Correct the line under "Choices". |
+| R-48 | Non-blocking (fix recommended) | `src/hooks/useVoting.ts:40-43`, `src/components/VoteButtons.tsx` | A double tap can vote on two films. The buttons work again as soon as the vote is saved, and the next film's buttons are in the same place. If saving is faster than the second tap, that tap counts for a film the member hasn't seen, and it can't be changed. Tried in a temporary copy with an answer after 100 ms and 250 ms between the taps: both films got a yes. The current test only covers a second tap during saving. | Ignore taps for a short time (about half a second) after a new film appears, and test it with a fast answer. |
+| R-49 | Non-blocking (fix recommended) | `app/(app)/group/[id]/vote.tsx:54-62`, `src/components/primitives/EmptyState.tsx:17` | After the last vote, a screen reader isn't told that you are done. The film's live region and the button that had the focus both disappear, and "You're done." is not in a live region. Every earlier vote is announced, only the last one isn't. Found by reading, not tried with TalkBack. | Make the "You're done." part a polite live region and add this step to M-49. |
+| R-50 | Non-blocking | `src/components/StyledButton.tsx:31`, `src/components/VoteButtons.tsx` | In the browser, every vote takes the keyboard focus away. `StyledButton` is a real `<button>` there and becomes `disabled` while saving. Tried with a small test page in headless Edge: the focus moves to the page and doesn't come back when the button works again. Someone using a keyboard or a desktop screen reader has to find the buttons again for every film. `StyledButton` already did this, but here the same buttons are used again and again. | Give the focus back to the pressed button after saving, or leave it for the accessibility check in Story_029 and note it there. |
+| R-51 | Non-blocking | `src/components/VotingCard.tsx:29`, `__tests__/screens/vote.test.tsx` | No test notices when `key={film.tmdbId}` is removed. Then a poster that failed to load also hides the poster of the next film, and a long synopsis starts halfway. With the key removed in a temporary copy, all 93 tests of the two screens, the components and the hooks still passed. The current code is right. | Add a test: film 1's poster fails to load, vote, and film 2 shows its own poster. |
+
+**AC coverage**
+
+| AC | Result |
+| --- | --- |
+| 1 — Vote saved, next film appears | Met: screen and Cypress tests; see R-48 for a fast double tap |
+| 2 — Only the remaining films later | Met: screen and Cypress tests |
+| 3 — Done, and how many members have finished | Met: screen, component and Cypress tests |
+| 4 — A vote that can't be saved keeps the film and tells the member | Met: screen and Cypress tests. The message is wrong when the vote was saved after all (R-47) |
+| 5 — No access to the votes of others | Met: SQL read, Cypress test (direct request refused with 403) |
+| 6 — Every film can be read and voted on with a screen reader | Met in code for reading and voting; the end isn't announced (R-49). TalkBack itself is M-49 |
+
+**Checks run in this review:** `npx tsc --noEmit` pass; `npx tsc --noEmit -p cypress` pass; `npm test` pass (30 suites, 177 tests). In a temporary copy: two extra tests for R-47 and R-48, and six mistakes made on purpose. The tests noticed four (no reload after the last vote, no reload after a refusal, buttons never working again, no lock). They didn't notice the missing key (R-51), nor the message no longer being lifted above the buttons, which is layout and was not made a finding. The SQL, including locking and deadlocks, was judged by reading only. Not run, because it contacts the real Supabase and TMDB: `npm run e2e`. M-46 to M-48 and the SQL checks are taken from the developer's report. Layout at small widths was judged by reading; nothing was tried on a phone. `.env` and `cypress.env.json` were not opened.
+
+**Recommendation: pass-with-notes** (0 blocking, 5 non-blocking)
+
+**Next action:** fix R-47 and R-48 first, because a wrong vote can't be changed yet, then R-49. R-51 is a small test; R-50 can wait for Story_029. Run `npm test` again, then the story can go to testing.

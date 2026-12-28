@@ -10,7 +10,7 @@ jest.mock('expo-router', () => ({
 }));
 
 const load = jest.mocked(getMovieNight);
-const night = (id: string): MovieNight => ({ id, phase: 'SUGGESTING', films: [] });
+const night = (id: string): MovieNight => ({ id, phase: 'SUGGESTING', films: [], memberCount: 1, membersDone: 0 });
 
 describe('useMovieNight (Story_016)', () => {
   beforeEach(() => load.mockReset());

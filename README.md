@@ -37,8 +37,9 @@ You can also create your own account with **Create an account** on the login scr
 |---|---|---|
 | Login | `/login` | Log in or create an account |
 | Groups | `/` | See your groups. Tap **+** to start a group or join one with an invite code. |
-| Group | `/group/<id>` | See the films for the next movie night and the members; the owner has a crown. Remove a film you suggested with the bin icon; the owner can remove any film. From 2 films, the owner can start the voting. Use **⋮** to invite friends or leave. The owner can also rename or delete the group, and tap a member to make them owner or remove them. |
+| Group | `/group/<id>` | See the films for the next movie night and the members; the owner has a crown. Remove a film you suggested with the bin icon; the owner can remove any film. From 2 films, the owner can start the voting; the page then shows how many members are done. Use **⋮** to invite friends or leave. The owner can also rename or delete the group, and tap a member to make them owner or remove them. |
 | Suggest a film | `/group/<id>/suggest` | Search for a film by title and tap it to add it to the group's list (up to 3 per person) |
+| Vote | `/group/<id>/vote` | Say yes or no to one film at a time. You can stop and continue later. |
 | Profile | `/profile` | Change your display name or log out |
 
 Switch between *Groups* and *Profile* with the tab bar at the bottom.
@@ -103,7 +104,7 @@ Movie Night fills the gap between these: a small, focused tool for the **decisio
    EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
    EXPO_PUBLIC_SUPABASE_ANON_KEY=your-publishable-key
    ```
-3. In the Supabase dashboard, open the **SQL Editor** and run the files in [`supabase/`](supabase/) in order: `001_groups.sql`, `002_group_management.sql`, `003_movie_nights.sql`, `004_remove_suggestion.sql`, then `005_start_voting.sql`. They create the tables, security rules and functions.
+3. In the Supabase dashboard, open the **SQL Editor** and run the files in [`supabase/`](supabase/) in order: `001_groups.sql`, `002_group_management.sql`, `003_movie_nights.sql`, `004_remove_suggestion.sql`, `005_start_voting.sql`, then `006_votes.sql`. They create the tables, security rules and functions.
 4. Set up the film search:
    - Create a free [TMDB](https://www.themoviedb.org) account and copy the **API Read Access Token** from **Settings → API**.
    - In Supabase, open **Edge Functions → Secrets** and save the token as `TMDB_TOKEN`. Don't put it in `.env`.
@@ -140,6 +141,7 @@ app/                  Screens (Expo Router: every file is a route)
       profile.tsx     Profile: display name and log out
     group/[id].tsx    One group: members, invite, leave
     group/[id]/suggest.tsx  Find and suggest a film
+    group/[id]/vote.tsx     Vote yes or no on the films
   +html.tsx           HTML template: PWA manifest, icons, service worker
 src/
   components/         Reusable UI (buttons, inputs, text, …)

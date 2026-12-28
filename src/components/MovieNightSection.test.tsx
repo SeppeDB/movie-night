@@ -6,9 +6,9 @@ import type { MovieNight, Suggestion } from '../types/MovieNight';
 jest.mock('../services/api', () => ({ supabase: {} }));
 
 const film = (tmdbId: number, title: string, suggestedBy: Suggestion['suggestedBy']): Suggestion => ({
-  id: `s${tmdbId}`, tmdbId, title, year: 1995, posterPath: null, synopsis: null, suggestedBy,
+  id: `s${tmdbId}`, tmdbId, title, year: 1995, posterPath: null, synopsis: null, suggestedBy, myVote: null,
 });
-const open: MovieNight = { id: 'n1', phase: 'SUGGESTING', films: [] };
+const open: MovieNight = { id: 'n1', phase: 'SUGGESTING', films: [], memberCount: 3, membersDone: 0 };
 
 const show = (props: Partial<ComponentProps<typeof MovieNightSection>>) =>
   render(
@@ -21,6 +21,7 @@ const show = (props: Partial<ComponentProps<typeof MovieNightSection>>) =>
       onSuggest={jest.fn()}
       onRemove={jest.fn()}
       onStartVoting={jest.fn()}
+      onVote={jest.fn()}
       {...props}
     />
   );
@@ -137,6 +138,41 @@ describe('MovieNightSection (Story_016)', () => {
     });
   });
 
+  describe('during the voting (Story_018)', () => {
+    const heat = film(1, 'Heat', null);
+    const alien = film(2, 'Alien', null);
+    const voting: MovieNight = { ...open, phase: 'VOTING', films: [heat, alien], membersDone: 1 };
+
+    it.each([
+      ['2 films', [heat, alien]],
+      ['1 film', [{ ...heat, myVote: false }, alien]],
+    ])('says there are %s left to vote on, and opens the voting', async (left, films) => {
+      const onVote = jest.fn();
+      await show({ night: { ...voting, films }, onVote });
+      expect(screen.getByText(`You still have to vote on ${left}.`)).toBeTruthy();
+      expect(screen.getByText('Done voting: 1 of 3 members')).toBeTruthy();
+
+      await fireEvent.press(screen.getByTestId('vote-button'));
+
+      expect(onVote).toHaveBeenCalled();
+    });
+
+    it('says you are done after voting on every film (AC3)', async () => {
+      await show({ night: { ...voting, films: [{ ...heat, myVote: false }, { ...alien, myVote: true }] } });
+
+      expect(screen.getByText("You're done.")).toBeTruthy();
+      expect(screen.getByText('Done voting: 1 of 3 members')).toBeTruthy();
+      expect(screen.queryByTestId('vote-button')).toBeNull();
+    });
+
+    it('says nothing about votes while films can still be suggested', async () => {
+      await show({ night: { ...open, films: [heat, alien] }, isOwner: true });
+
+      expect(screen.queryByTestId('vote-button')).toBeNull();
+      expect(screen.queryByTestId('voting-progress')).toBeNull();
+    });
+  });
+
   it('keeps showing the films when a later refresh fails (R-38)', async () => {
     await show({ night: { ...open, films: [film(1, 'Heat', null)] }, error: 'No connection.' });
 
@@ -158,6 +194,7 @@ describe('MovieNightSection (Story_016)', () => {
         onSuggest={jest.fn()}
         onRemove={jest.fn()}
         onStartVoting={jest.fn()}
+        onVote={jest.fn()}
       />
     );
     expect(screen.getByText('No connection.')).toBeTruthy();

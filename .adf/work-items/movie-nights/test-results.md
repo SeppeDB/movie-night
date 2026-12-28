@@ -1,12 +1,13 @@
 # Test Results — movie-nights
 
 - **Tester:** testing agent (ADF Core)
-- **Date:** 2026-12-23, Story_026 on 2026-12-24, Story_017 on 2026-12-27
+- **Date:** 2026-12-23, Story_026 on 2026-12-24, Story_017 on 2026-12-27, Story_018 on 2026-12-28
 - **Scope:**
   - Story_015 (uncommitted, after the review fixes), tested on commit `bed6f18` plus the uncommitted changes. Also the existing screens that use the changed `InputField`, `Screen` and `ListRow`.
   - Story_016 (uncommitted, after the review fixes), tested on commit `3fd3755` plus the uncommitted changes. Also the retest of D-6 and D-7, and the existing group, profile and login screens.
   - Story_026 (uncommitted, after the review fixes), tested on commit `382709e` plus the uncommitted changes. Also the retest of D-9, and the existing group, profile and login screens.
   - Story_017 (uncommitted, after the review fixes), tested on commit `f05b65e` plus the uncommitted changes.
+  - Story_018 (uncommitted, after the fixes of R-47, R-48, R-49 and R-51), tested on commit `be3662a` plus the uncommitted changes.
 - **Defect numbers** continue from `native-foundation/test-results.md` (last used: D-5).
 
 ## Result
@@ -15,12 +16,13 @@
 | --- | --- | --- |
 | Story_015 | Pass | Nothing: D-6 and D-7 are fixed and retested, D-8 is accepted |
 | Story_016 | Pass | Nothing: D-9 is fixed and retested |
-| Story_026 | Pass with notes | D-10, D-11 and D-12, all low |
+| Story_026 | Pass with notes | D-12 (low), moved to Story_006. D-10 and D-11 were fixed before commit `f05b65e`: checked in the code and its unit tests, not tried again in the browser |
 | Story_017 | Pass | Nothing |
+| Story_018 | Pass with notes | Nothing: D-13 and D-14 are fixed after this test, see `development-summary.md` |
 
-All acceptance criteria of the four stories are met. No blocking defects. This is test evidence, not a release approval.
+All acceptance criteria of the five stories are met in code and browser; TalkBack for Story_018 is still M-49. No blocking defects. This is test evidence, not a release approval.
 
-The sections up to "Still to do (Story_015)" describe the first test of Story_015 and are kept as history. The retests, Story_016, Story_026 and Story_017 follow after them.
+The sections up to "Still to do (Story_015)" describe the first test of Story_015 and are kept as history. The retests, Story_016, Story_026, Story_017 and Story_018 follow after them.
 
 ## Kinds of evidence
 
@@ -490,3 +492,142 @@ None.
 | --- | --- |
 | The test for the warning in the dialog | Small; can go along with this commit |
 | M-44 on the phone, with TalkBack | In the device test run |
+
+---
+
+## Story_018 — Vote yes or no on each film
+
+- **Date:** 2026-12-28
+- **Scope:** uncommitted, after the fixes of R-47, R-48, R-49 and R-51, tested on commit `be3662a` plus the uncommitted changes.
+- **Result:** Pass with notes. All six acceptance criteria are met in code and browser; TalkBack itself is still M-49. Two low defects: one in a test (D-13), one on the screen (D-14). This is test evidence, not a release approval.
+
+Tested against the imitated Supabase that runs the project's six SQL files on a temporary Postgres, with made-up accounts and films. "Automated", "Observed" and "Reported" mean the same as above. Reported here are M-46, M-47, M-48 and M-50.
+
+### Checks
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` and `npx tsc --noEmit -p cypress` | Pass |
+| `npx jest` | Pass: 30 suites, 181 tests |
+| All browser tests, on a new build of the current code, run from a copy | Pass: 6 files, 30 tests |
+| SQL on the temporary Postgres: 32 + 23 + 21 earlier checks and 28 for Story_018 | Pass |
+| SQL: 21 situations with two users at the same moment, and a 40 second load test | Pass, on a separate temporary PostgreSQL 18 with real parallel connections |
+| Extra browser tests (temporary) | Pass: 29 situations. Several first failed because of the test itself (see D-13 and the notes) and passed after correcting it |
+
+### Acceptance criteria
+
+| AC | Result | Evidence |
+| --- | --- | --- |
+| 1 — Vote saved, next film appears | Pass | Automated: yes and no are both saved as given, checked in the database. Reported: M-47 |
+| 2 — Only the remaining films later | Pass | Automated: after Back, after reloading and when the address is opened directly |
+| 3 — Done, and how many members have finished | Pass | Automated: also when loading the progress fails, with "Try again", and when the other member has left ("1 of 1 member") |
+| 4 — A vote that can't be saved keeps the film and tells the member | Pass, see D-14 | Automated: no connection, error 500, voting ended, group deleted, removed from the group |
+| 5 — No access to the votes of others | Pass | Automated: reading, adding, changing and deleting directly are refused, with and without login. The answer only has your own votes and two numbers |
+| 6 — Screen reader | Pass in code and browser | Observed: the film and "You're done." are polite live regions, the buttons are called "No" and "Yes". TalkBack is M-49 |
+
+### Business rules, test scenarios and definition of done
+
+| Point | Result |
+| --- | --- |
+| BR-VOTE-001, yes or no, no skipping | Pass: an empty choice is refused, and there is no skip button |
+| BR-VOTE-003, also your own films | Pass: votes on own films are accepted (SQL checks) |
+| BR-VOTE-004, votes stay secret | Pass: AC5, also while someone is voting |
+| INV-VOTE-001, one vote per film | Pass: also at the same instant and under load |
+| Component tests: next film, last film, saving fails | Present |
+| Component test: a long synopsis scrolls | Not a component test; tried in the browser below |
+| Browser test: vote on a part, leave, return, finish | Present and passing |
+| Outside the group; votes of others | Present and passing |
+| SQL can be run again | Pass: twice, also with votes and during a vote; the votes stay the same |
+
+### Two actions at the same moment
+
+Executed on the PostgreSQL 18 on this computer, with its own temporary data folder and port. The existing database was not used.
+
+| Situation | Result |
+| --- | --- |
+| Two members vote on the same film | The second waits, both are saved |
+| The same member twice, yes and yes, or yes and no | The second waits, then "You already voted on this film." The first vote stays |
+| Reading the night during a vote | Doesn't wait, and doesn't show the unfinished vote |
+| Voting, then leaving or being removed | Nobody waits, both succeed; the member no longer counts |
+| Removed while the vote waits | "You are not a member of this group." |
+| Leaving isn't finished yet when the vote comes | The vote is saved, but doesn't count, because the member is gone |
+| Voting, then deleting the group | The delete waits, then everything is gone |
+| Deleting the group, then voting | The vote waits, then "This film is no longer in the list." |
+| Ownership transferred, or the owner leaves, around a vote | Nobody waits, all succeed |
+| Voting before the start | "The voting hasn't started yet." |
+| Starting, then voting | The vote waits and is accepted |
+| Voting, then starting again | The start waits, then "The voting has already started." |
+| The voting ends (set by hand), then a vote | The vote waits, then "The voting has ended." |
+| Running `006_votes.sql` again during a vote, and the other way round | One waits for the other, the vote is kept |
+
+- **Load test:** about 71,000 random actions over 20 connections. 5,847 votes were accepted: none twice, none lost, none after the end. The progress and your own votes were right in all 45 answers checked afterwards. No deadlock.
+- **Can this test fail?** Yes. Without the lock in `cast_vote`, in a copy, votes arrived after the end in 152 nights, and 374 votes failed with a technical error. The primary key still prevented double votes.
+
+### Also tried
+
+| Situation | Result |
+| --- | --- |
+| Vote saved, answer lost (R-47), also on the last film | Next film or "You're done.", no message, one vote |
+| Answer lost and reloading fails too | The film stays with the general message. The same choice again: next film, no new message. The other choice: "You already voted on this film.", then the next film. The first vote stays |
+| The same, then the app returns to the foreground | The next film appears by itself |
+| Double tap, 20 to 300 ms apart (R-48), also after a refusal or a lost answer | One vote, one request |
+| Double tap on "Vote" on the group page | Can't hit a vote button: at 360 × 640 they are more than 200 px apart |
+| Leaving while saving, with the back arrow or the browser's Back | The vote is saved, no late message, no jump to another page |
+| App returns to the foreground while saving | The next film appears early; taps on it are ignored until the vote is saved |
+| An older slow answer arrives after a vote | The film doesn't come back |
+| Voting ended in the meantime | The reason, then "There is no voting right now." |
+| Group deleted, or removed from the group | The reason; the film stays until you go back |
+| Removed and joined again | Your earlier votes still count, you continue with the rest |
+| 360 × 640, 384 × 832 and 412 × 915, with long titles, 1,900 characters of synopsis, no poster, no year, no synopsis | No sideways scrolling, buttons 56 px high and always visible, the text scrolls to its end, the message stays above the buttons |
+| Keyboard | Tab reaches Back, No and Yes; Enter votes. The focus is lost after a vote (R-50, Story_029) |
+
+### Can the tests fail?
+
+| Mistake, in a copy | Result |
+| --- | --- |
+| 35 mistakes in the app, one at a time | Unit tests noticed 31. Not noticed: no spinner while saving; a vote on another film counts as this one; the space for the navigation bar; the size of the large poster |
+| 8 mistakes in the SQL: no check for an earlier vote, no member check, votes of others returned, the table can be read, yes saved as no, everybody counts as done, voting before the start, voting after the end | `voting.cy.ts` noticed 5. Not noticed: voting before the start and after the end, and the missing check for an earlier vote. In the last case the primary key still refuses a second vote, only with a general message |
+
+### Defects
+
+| ID | Severity | Problem | How to reproduce | Proposed fix | Status |
+| --- | --- | --- | --- | --- | --- |
+| D-13 | Low (test) | The browser test for a lost answer (R-47) doesn't lose the answer. Changing `response.statusCode` has no effect in Cypress 13.17, so the page gets a normal 200. The test passes without using the R-47 code. The app itself is right: tried with an answer that was really lost, and there is a unit test | In "keeps a film when a vote can't be saved" in `cypress/e2e/voting.cy.ts`, record the status that the page receives for the last `cast_vote`. Expected 500, actual 200 | `request.continue((response) => { response.send({ statusCode: 500, body: {} }); })`. Tried in a copy: the page gets 500, loads the night again, and the test passes | Open |
+| D-14 | Low | After a vote that wasn't saved, trying again within 2.5 seconds works, but the old message "Something went wrong. Check your connection and try again." stays on screen over the next film. Someone who believes it taps again and votes on a film by mistake, and can't change that | Vote while saving fails once, and tap again after about one second. Expected: the next film without a message. Actual: the next film with the old message, until 2.5 seconds after it appeared | In `handleVote` in `vote.tsx`, call `showToast('')` before `vote`. Tried in a copy: the message disappears and all tests of this screen pass | Open |
+
+### Missing tests
+
+- **Most useful:** a vote that isn't saved on film 2, while film 1 already has the same vote. Without the check on the film's id, the error would be hidden and the film skipped. The code is right now. A test for this was tried in a copy and notices the mistake.
+- For D-14: after an error, a second try that works shows no message.
+- The browser tests don't notice when voting before the start or after the end would be allowed. A direct `cast_vote` before the start, expecting "The voting hasn't started yet.", would cover the first; the second fits with Story_019 or Story_020.
+- Optional: the pressed button shows a spinner while saving.
+- No test in the project notices a missing lock, as with Story_017.
+
+### Notes, no defects
+
+- When you leave before a slow vote has reached the server, the group page still counts that film as open until the page is loaded again or the app returns to the foreground.
+- A title of more than three lines is cut off with "…".
+- While saving, the pressed button only has a spinner and no name for screen readers. This comes from `StyledButton` and is the same everywhere; it fits with Story_029.
+- When the group is gone, the group page keeps the old list and the "Vote" button, with "You are not a member of this group." above it. Known since Story_017.
+- Votes stay in the database when a member leaves, and count again after joining again. Story_028 decides about members who join or leave.
+- Of about ten runs of the voting screen's unit tests with three extra tests in a copy, the first had one more failure than the others. Its name was not recorded, and it didn't come back. The computer was busy at that moment.
+
+### Test assumptions
+
+- TA-13 (locks work the same in Supabase's version) also applies here.
+- **TA-14:** returning to the foreground was imitated in the browser with a `visibilitychange` event. Android may give it at another moment.
+
+### What was not tested here
+
+- The real Supabase and its rights. Only M-46, M-47, M-48 and M-50 cover these.
+- Android and TalkBack (M-49), and a real large poster from TMDB: the browser used a made-up picture.
+- The real end of a voting, which comes with Story_019 and Story_020. It was set by hand or imitated.
+- The deployed website, because the changes are not pushed.
+
+### Still to do
+
+| Check | When |
+| --- | --- |
+| D-13 and D-14, with the two tests above | Preferably before committing: a few lines, already tried in a copy |
+| M-49: TalkBack, a real poster and the navigation bar | In the device test run |
+| **M-51:** on the phone, turn off the connection, vote, turn it on and vote again; also switch to another app and back while saving. Expected: the film stays with a message, then the next film; every film gets one vote | In the device test run |

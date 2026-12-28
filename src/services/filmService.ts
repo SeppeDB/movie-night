@@ -17,9 +17,11 @@ export async function searchFilms(query: string): Promise<Film[]> {
 }
 
 /**
- * Web address of a poster at TMDB, 185 pixels wide: sharp enough for a small poster on a
- * phone (Story_015, ADR010 §6).
+ * Web address of a poster at TMDB (Story_015, ADR010 §6).
+ *
+ * @param width Width in pixels, one that TMDB offers: 185 is sharp enough for a small poster on a
+ *   phone, 500 for a large one (Story_018).
  */
-export function posterUrl(posterPath: string): string {
-  return `https://image.tmdb.org/t/p/w185${posterPath}`;
+export function posterUrl(posterPath: string, width: 185 | 500 = 185): string {
+  return `https://image.tmdb.org/t/p/w${width}${posterPath}`;
 }

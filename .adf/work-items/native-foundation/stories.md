@@ -551,6 +551,7 @@ So that I can pick a film with my group like everyone else.
 **Deliverables**
 - Every screen, sheet, dialog and menu in the app checked with TalkBack and with large text, and the problems found fixed.
 - A list of the checked screens and their results in the test results.
+- In the browser, a button keeps the keyboard focus while it is busy (R-50, found in Story_018).
 
 **Acceptance criteria**
 1. Given TalkBack is on, when a member goes through any screen, then every control is read out with a clear label and its role, in a logical order.

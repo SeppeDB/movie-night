@@ -21,7 +21,7 @@ jest.mock('../../src/services/movieNightService', () => ({
   startVoting: jest.fn(),
 }));
 jest.mock('expo-router', () => ({
-  router: { replace: jest.fn() },
+  router: { replace: jest.fn(), push: jest.fn() },
   useLocalSearchParams: () => ({ id: 'g1' }),
   useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),
 }));
@@ -45,7 +45,9 @@ const group: GroupDetails = {
 const night: MovieNight = {
   id: 'n1',
   phase: 'SUGGESTING',
-  films: [{ id: 's1', tmdbId: 1, title: 'Heat', year: 1995, posterPath: null, synopsis: null, suggestedBy: null }],
+  films: [{ id: 's1', tmdbId: 1, title: 'Heat', year: 1995, posterPath: null, synopsis: null, suggestedBy: null, myVote: null }],
+  memberCount: 2,
+  membersDone: 0,
 };
 const pullDown = () =>
   act(async () => { await screen.getByTestId('screen-scroll').props.refreshControl.props.onRefresh(); });
@@ -251,6 +253,15 @@ describe('Group page (Story_016)', () => {
       expect(await screen.findByText('Alien')).toBeTruthy();
       expect(screen.queryByTestId('start-voting-button')).toBeNull();
     });
+  });
+
+  it('opens the voting screen of this group (Story_018)', async () => {
+    loadNight.mockResolvedValue({ ...night, phase: 'VOTING' });
+    await render(<GroupScreen />);
+
+    await fireEvent.press(await screen.findByTestId('vote-button'));
+
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/group/[id]/vote', params: { id: 'g1' } });
   });
 
   describe('managing the group', () => {

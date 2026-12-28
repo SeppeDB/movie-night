@@ -370,3 +370,91 @@ Source: `test-results.md` → Story_017: *pass*, no defects, two small tests mis
 | AC4 in the browser stopped at the refusal | **Added** to `voting.cy.ts`: a member with an outdated page suggests a film, is refused, goes back and sees the voting. |
 
 Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (29 suites, 160 tests) pass, and `voting.cy.ts` passes (6 tests) with the project's SQL on a temporary Postgres. `npm run e2e` now has 27 tests.
+
+---
+
+## Story_018 — Vote yes or no on each film
+
+- **Status:** implementation complete; M-46 to M-48 and M-50 passed (reported by the developer, 2026-12-28). M-52 open. M-49 and M-51 are part of the later device test run.
+- **Date:** 2026-12-27
+
+### What changed
+
+| Part | Change |
+| --- | --- |
+| `supabase/006_votes.sql` (new) | Table `movie_votes` without any direct access; `cast_vote(target_suggestion, wants_to_watch)`: members only, while voting is open, one vote per film, with the same lock as the other functions. `get_movie_night` also returns your own votes, the number of members and how many are done. Can be run again safely. |
+| `app/(app)/group/[id]/vote.tsx` (new) | Voting screen: one film at a time, then "You're done." |
+| `useVoting.ts` (new) | Which film is next, saving one vote at a time, reloading after the last or a refused vote |
+| `VotingCard.tsx`, `VoteButtons.tsx` (new) | The film, and the yes and no buttons |
+| `MovieNightSection.tsx` | During the voting: whether you still have to vote, how many members are done, and the "Vote" button |
+| `FilmPoster.tsx`, `filmService.ts` | A large size for the voting screen |
+
+### Acceptance criteria
+
+| AC | Covered by |
+| --- | --- |
+| 1 — Vote saved, next film appears | SQL check, `vote.test.tsx`, `voting.cy.ts` |
+| 2 — Continue with the remaining films | `vote.test.tsx`, `voting.cy.ts` |
+| 3 — Done, and how many members have finished | SQL check, `vote.test.tsx`, `MovieNightSection.test.tsx`, `voting.cy.ts` |
+| 4 — A vote that isn't saved keeps the film | `vote.test.tsx`, `voting.cy.ts` |
+| 5 — No access to the votes of others | SQL check, `voting.cy.ts` |
+| 6 — Screen reader | `vote.test.tsx`; TalkBack itself is M-49 |
+
+### Choices
+
+- A vote can't be changed. Undoing the last one is Story_027.
+- If a vote was saved but its answer got lost, the next film appears without an error (R-47).
+- Taps in the first half second after saving are ignored, so a double tap can't vote on two films (R-48).
+- The other members only see how many are done, not who.
+
+### Known limits
+
+- When everyone is done, the voting stays open: ending it with a winner is Story_019.
+
+### Verification
+
+- `npx tsc --noEmit` (app and Cypress) and `npm test` (30 suites, 177 tests) pass.
+- 28 new SQL checks and the earlier 21 + 32 + 23 pass on a temporary Postgres.
+- The 30 browser tests pass with the project's SQL on that Postgres; one new test was corrected and `voting.cy.ts` run again. Checked by eye at 360 px, also with a very long title and description.
+- The unit tests noticed all 13 mistakes made on purpose in the new code.
+- Not checked: Android, TalkBack, a real large poster, and votes at the same instant (the temporary Postgres has one connection; the lock covers it).
+
+### Manual steps
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-46 | Run `supabase/006_votes.sql` in the SQL Editor | No errors; existing groups and films are unchanged — **Passed** (reported by the developer, 2026-12-28) |
+| M-47 | In the browser: vote on part of the films, go back, continue and finish | Only the films that are left return; at the end "You're done." with how many members have finished — **Passed** (reported by the developer, 2026-12-28) |
+| M-48 | Run `npm run e2e` with the real test accounts, after M-46 | All 30 pass — **Passed** (reported by the developer, 2026-12-28) |
+| M-49 | Device test run: vote on a film with a poster and a long description; again with TalkBack on | The text scrolls and the buttons stay above the navigation bar; TalkBack reads the film as one item, and the next film by itself after voting. After the last film it reads "You're done." by itself |
+| M-50 | Run `npm run e2e` again with the real test accounts, after the review fixes | All 30 pass — **Passed** (reported by the developer, 2026-12-28) |
+| M-51 | Device test run: turn off the connection, vote, turn it on and vote again; switch to another app and back while saving | The film stays with a message, then the next film; every film gets one vote |
+| M-52 | Run `npm run e2e` again with the real test accounts, after the test fixes | All 31 pass |
+
+### Story_018 — Review resolutions
+
+Source: `code-review.md` → Story_018: *pass-with-notes*, 0 blocking, 5 non-blocking. The SQL has not changed.
+
+| Finding | Resolution |
+| --- | --- |
+| R-47 error although the vote was saved | **Fixed:** after an error the night is loaded again; when this vote turns out to be saved, the next film appears without a message. For this, `reload` of `useMovieNight` returns the loaded night. |
+| R-48 a double tap votes on two films | **Fixed:** `useVoting` ignores taps in the first half second after saving. |
+| R-49 the end isn't read out | **Fixed:** "You're done." is a polite live region. TalkBack itself is part of M-49. |
+| R-50 the keyboard focus is lost after every vote | **Moved** to Story_029, because it comes from the shared `StyledButton`. |
+| R-51 no test that every film starts fresh | **Added** to `vote.test.tsx`. |
+
+Verification after resolutions: `npx tsc --noEmit` (app and Cypress) and `npm test` (30 suites, 181 tests) pass. All 30 browser tests pass with the project's SQL on a temporary Postgres. The unit tests noticed all 10 mistakes made on purpose.
+
+### Story_018 — Test resolutions
+
+Source: `test-results.md` → Story_018: *pass with notes*, 2 low defects. The SQL has not changed.
+
+| Finding | Resolution |
+| --- | --- |
+| D-13 the browser test for a lost answer didn't lose it | **Fixed:** the page now gets a 500 after the vote is saved, and the test checks that. |
+| D-14 an old error stays over the next film | **Fixed:** the message disappears when a vote is saved. An ignored tap doesn't remove it, so `vote` now tells whether it saved. |
+| No test for a failed vote on film 2 after the same vote on film 1 | **Added** to `vote.test.tsx`. |
+| No test that a second try that works shows no message | **Added** to `vote.test.tsx`. |
+| No browser test for voting before the start | **Added** to `voting.cy.ts`. |
+
+Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (30 suites, 182 tests) pass. All 31 browser tests pass with the project's SQL on a temporary Postgres. The unit tests noticed all 6 mistakes made on purpose.

@@ -28,5 +28,6 @@ describe('filmService (Story_015)', () => {
 
   it('builds the address of a poster', () => {
     expect(posterUrl('/heat.jpg')).toBe('https://image.tmdb.org/t/p/w185/heat.jpg');
+    expect(posterUrl('/heat.jpg', 500)).toBe('https://image.tmdb.org/t/p/w500/heat.jpg');
   });
 });

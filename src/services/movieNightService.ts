@@ -56,3 +56,18 @@ export async function startVoting(nightId: string): Promise<void> {
   const { error } = await supabase.rpc('start_voting', { target_night: nightId });
   if (error !== null) throw toUserError(error);
 }
+
+/**
+ * Saves the vote on one film (Story_018, ADR009). The database checks the rules: only members,
+ * only while the voting is open, and one vote per film.
+ *
+ * @param wantsToWatch Yes (`true`) or no (`false`).
+ * @throws When it is refused or not saved, with the reason for the user.
+ */
+export async function castVote(suggestionId: string, wantsToWatch: boolean): Promise<void> {
+  const { error } = await supabase.rpc('cast_vote', {
+    target_suggestion: suggestionId,
+    wants_to_watch: wantsToWatch,
+  });
+  if (error !== null) throw toUserError(error);
+}
