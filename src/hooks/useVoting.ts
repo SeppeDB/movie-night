@@ -36,7 +36,7 @@ export function useVoting(groupId: string) {
     setChoice(wantsToWatch);
     try {
       await castVote(film.id, wantsToWatch);
-      // Loads how many members are done
+      // Loads how many members are done, or the winner
       if (remaining.length === 1) await reload();
     } catch (e) {
       // The voting may have ended, or only the answer got lost and this vote is saved after all

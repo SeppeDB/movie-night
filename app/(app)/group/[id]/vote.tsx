@@ -8,6 +8,7 @@ import { PageContent } from '../../../../src/components/PageContent';
 import { StyledButton } from '../../../../src/components/StyledButton';
 import { VoteButtons } from '../../../../src/components/VoteButtons';
 import { VotingCard } from '../../../../src/components/VotingCard';
+import { WinnerCard } from '../../../../src/components/WinnerCard';
 import { EmptyState } from '../../../../src/components/primitives/EmptyState';
 import { Toast } from '../../../../src/components/primitives/Toast';
 import { useToast } from '../../../../src/hooks/useToast';
@@ -21,8 +22,9 @@ const BUTTON_BAR_HEIGHT = 88;
  * Voting screen of a group: one film at a time with yes and no (Story_018, ADR012 §2).
  *
  * After the last film the member sees that they are done and how many members have finished
- * (AC3); screen readers read that by themselves (AC6). When a vote isn't saved, the film stays and
- * the reason is shown (AC4).
+ * (AC3); screen readers read that by themselves (AC6). When everyone has voted on everything, the
+ * winner is shown instead (Story_019, AC1), also after a vote that came too late (AC5). When a vote
+ * isn't saved, the film stays and the reason is shown (AC4).
  */
 export default function VoteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -41,6 +43,14 @@ export default function VoteScreen() {
   };
 
   const isVoting = night !== null && night.phase === 'VOTING' && film !== null;
+  const isFinished = night !== null && night.phase === 'FINISHED';
+  const backButton = (
+    <StyledButton
+      label="Back to the group"
+      onPress={() => router.dismissTo({ pathname: '/group/[id]', params: { id } })}
+      testID="back-to-group-button"
+    />
+  );
 
   return (
     <View style={styles.page}>
@@ -54,7 +64,13 @@ export default function VoteScreen() {
         <PageContent>
           {night === null && error === '' && <LoadingState />}
           {error !== '' && <ErrorState message={error} onRetry={reload} />}
-          {night !== null && (
+          {isFinished && (
+            <>
+              <WinnerCard night={night} />
+              {backButton}
+            </>
+          )}
+          {night !== null && !isFinished && (
             <View accessibilityLiveRegion="polite" testID="voting-done">
               <EmptyState
                 title={night.phase === 'VOTING' ? "You're done." : 'There is no voting right now.'}
@@ -63,13 +79,7 @@ export default function VoteScreen() {
                     ? votingProgressLabel(night.membersDone, night.memberCount)
                     : undefined
                 }
-                action={
-                  <StyledButton
-                    label="Back to the group"
-                    onPress={() => router.dismissTo({ pathname: '/group/[id]', params: { id } })}
-                    testID="back-to-group-button"
-                  />
-                }
+                action={backButton}
               />
             </View>
           )}

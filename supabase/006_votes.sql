@@ -1,6 +1,7 @@
 -- Movie Night: voting yes or no on the films.
 -- Run this in the Supabase dashboard (SQL Editor -> New query -> paste -> Run), after 005_start_voting.sql.
--- Existing data stays as it is, and running it again is safe.
+-- Existing data stays as it is. After running this again, also run 007_winner.sql again: without it,
+-- the voting doesn't end by itself and finished nights show no winner.
 
 -- ─── Table ─────────────────────────────────────────────────────────────────
 -- The primary key allows one vote per member per film

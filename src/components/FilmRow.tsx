@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { FilmPoster } from './FilmPoster';
 import { ListRow } from './ListRow';
+import { yesVotesLabel } from '../utils/format';
 import type { Film } from '../types/Film';
 
 interface FilmRowProps {
   film: Film;
   suggestedBy?: string;
+  yesVotes?: number | null;
   trailing?: ReactNode;
   onPress?: () => void;
 }
@@ -14,10 +16,12 @@ interface FilmRowProps {
  * One film in a list: poster, title and, when known, the year (Story_015, AC1, AC2).
  *
  * @param suggestedBy Name of the member who suggested the film, shown after the year (Story_016).
+ * @param yesVotes Number of yes votes, shown first after the voting (Story_019).
  * @param onPress Makes the row tappable, e.g. to suggest the film (Story_016).
  */
-export function FilmRow({ film, suggestedBy, trailing, onPress }: FilmRowProps) {
+export function FilmRow({ film, suggestedBy, yesVotes = null, trailing, onPress }: FilmRowProps) {
   const details = [
+    ...(yesVotes !== null ? [yesVotesLabel(yesVotes)] : []),
     ...(film.year !== null ? [String(film.year)] : []),
     ...(suggestedBy !== undefined ? [`suggested by ${suggestedBy}`] : []),
   ];

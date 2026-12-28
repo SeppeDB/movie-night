@@ -16,10 +16,10 @@ const cast = jest.mocked(castVote);
 const load = jest.mocked(getMovieNight);
 
 const film = (tmdbId: number, title: string, myVote: boolean | null = null): Suggestion => ({
-  id: `s${tmdbId}`, tmdbId, title, year: 1995, posterPath: null, synopsis: `About ${title}`, suggestedBy: null, myVote,
+  id: `s${tmdbId}`, tmdbId, title, year: 1995, posterPath: null, synopsis: `About ${title}`, suggestedBy: null, myVote, yesVotes: null,
 });
 const night = (films: Suggestion[], membersDone = 0): MovieNight => ({
-  id: 'n1', phase: 'VOTING', films, memberCount: 3, membersDone,
+  id: 'n1', phase: 'VOTING', winnerId: null, films, memberCount: 3, membersDone,
 });
 // Taps right after a new film appears are ignored, so the clock moves on before every normal tap
 let now = 10_000;
@@ -30,6 +30,7 @@ const no = () => { now += 500; return tap('no'); };
 describe('Voting screen (Story_018)', () => {
   beforeEach(() => {
     jest.spyOn(Date, 'now').mockImplementation(() => now);
+    jest.mocked(router.dismissTo).mockClear();
     cast.mockReset().mockResolvedValue();
     load.mockReset().mockResolvedValue(night([film(1, 'Heat'), film(2, 'Alien')]));
   });
@@ -216,12 +217,48 @@ describe('Voting screen (Story_018)', () => {
     expect(screen.queryByText('null')).toBeNull();
   });
 
-  it.each(['SUGGESTING', 'FINISHED'] as const)('offers no voting when the night is %s', async (phase) => {
-    load.mockResolvedValue({ ...night([film(1, 'Heat')]), phase });
+  it('offers no voting before it has started', async () => {
+    load.mockResolvedValue({ ...night([film(1, 'Heat')]), phase: 'SUGGESTING' });
     await render(<VoteScreen />);
 
     expect(await screen.findByText('There is no voting right now.')).toBeTruthy();
     expect(screen.queryByTestId('vote-yes-button')).toBeNull();
+  });
+
+  describe('when everyone has voted (Story_019)', () => {
+    const finished: MovieNight = {
+      ...night([{ ...film(2, 'Alien', true), yesVotes: 2 }, { ...film(1, 'Heat', false), yesVotes: 1 }], 3),
+      phase: 'FINISHED',
+      winnerId: 's2',
+    };
+
+    it('shows the winner right after the last missing vote (AC1)', async () => {
+      load.mockResolvedValueOnce(night([film(1, 'Heat', false), film(2, 'Alien')]));
+      await render(<VoteScreen />);
+      await screen.findByText('Alien');
+      load.mockResolvedValue(finished);
+
+      await yes();
+
+      expect(within(screen.getByTestId('winner')).getByText('Alien')).toBeTruthy();
+      expect(screen.queryByText("You're done.")).toBeNull();
+      expect(screen.queryByTestId('vote-yes-button')).toBeNull();
+      await fireEvent.press(screen.getByTestId('back-to-group-button'));
+      expect(router.dismissTo).toHaveBeenCalledWith({ pathname: '/group/[id]', params: { id: 'g1' } });
+    });
+
+    it('says that a vote came too late, and shows the winner (AC5)', async () => {
+      await render(<VoteScreen />);
+      await screen.findByText('Heat');
+      cast.mockRejectedValue(new Error('The voting has ended.'));
+      load.mockResolvedValue({ ...finished, films: finished.films.map((item) => ({ ...item, myVote: null })) });
+
+      await yes();
+
+      expect(screen.getByText('The voting has ended.')).toBeTruthy();
+      expect(screen.getByTestId('winner')).toBeTruthy();
+      expect(screen.queryByTestId('vote-yes-button')).toBeNull();
+    });
   });
 
   it('shows loading first, and an error with a way to try again', async () => {

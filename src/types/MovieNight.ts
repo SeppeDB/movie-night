@@ -10,14 +10,19 @@ export interface Suggestion extends Film {
   suggestedBy: { id: string; name: string } | null;
   /** Yes (`true`) or no (`false`) of the logged-in member, `null` without a vote (Story_018). */
   myVote: boolean | null;
+  /** Number of yes votes, `null` until the voting has ended (Story_019). */
+  yesVotes: number | null;
 }
 
 /** The current night of a group (Story_016, ADR009). */
 export interface MovieNight {
   id: string;
   phase: NightPhase;
+  /** The winning film. `null` until the voting has ended, and when nobody said yes (Story_019). */
+  winnerId: string | null;
   memberCount: number;
   /** Members who voted on every film. How they voted stays secret (Story_018, BR-VOTE-004). */
   membersDone: number;
+  /** In the order they were suggested; after the voting the winner first, then by yes votes. */
   films: Suggestion[];
 }

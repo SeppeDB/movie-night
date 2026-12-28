@@ -59,7 +59,8 @@ export async function startVoting(nightId: string): Promise<void> {
 
 /**
  * Saves the vote on one film (Story_018, ADR009). The database checks the rules: only members,
- * only while the voting is open, and one vote per film.
+ * only while the voting is open, and one vote per film. The last missing vote of the group ends the
+ * voting (Story_019).
  *
  * @param wantsToWatch Yes (`true`) or no (`false`).
  * @throws When it is refused or not saved, with the reason for the user.

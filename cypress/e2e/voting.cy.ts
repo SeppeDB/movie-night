@@ -33,7 +33,20 @@ function vote(title: string, choice: 'yes' | 'no') {
   cy.getByTestId(`vote-${choice}-button`).click();
 }
 
-/** Starting the voting and voting, with the rules of the database (Story_017, Story_018, NFR-TEST-003). */
+/** Starts a group with only the owner and two films, starts the voting and votes the same on both. */
+function voteAlone(name: string, choice: 'yes' | 'no') {
+  cy.login('owner');
+  cy.startGroup(name);
+  pickFilm('Heat', 1995);
+  pickFilm('Alien', 1979);
+  cy.getByTestId('start-voting-button').click();
+  cy.getByTestId('dialog-confirm').click();
+  cy.getByTestId('vote-button').click();
+  vote('Heat', choice);
+  vote('Alien', choice);
+}
+
+/** Starting the voting, voting and the winner, with the rules of the database (Story_017 to Story_019, NFR-TEST-003). */
 describe('Voting', () => {
   beforeEach(() => {
     cy.intercept('POST', '**/rpc/get_movie_night').as('night');
@@ -136,9 +149,15 @@ describe('Voting', () => {
     cy.getByTestId('vote-button').should('not.exist');
   });
 
-  it("keeps a film when a vote can't be saved (Story_018)", () => {
+  it("keeps a film when a vote can't be saved, and the last vote shows the winner (Story_018, Story_019)", () => {
     cy.login('owner');
     openGroup(GROUP);
+    // The member has voted already, but nobody sees yes votes before the end (BR-VOTE-004)
+    cy.wait('@night')
+      .its('response.body.films')
+      .should((films) => {
+        expect(films.map((film: { yesVotes: number | null }) => film.yesVotes)).to.deep.equal([null, null]);
+      });
     cy.getByTestId('vote-button').click();
     // Not `forceNetworkError`: the browser itself sends a request again after a broken connection
     cy.intercept({ method: 'POST', url: '**/rpc/cast_vote', times: 1 }, { statusCode: 500, body: {} });
@@ -150,14 +169,25 @@ describe('Voting', () => {
     vote('Heat', 'yes');
     cy.getByTestId('voting-film').should('contain.text', 'Film 2 of 2');
 
-    // This one is saved, but its answer gets lost (R-47)
+    // The last missing vote. It is saved, but its answer gets lost (R-47)
     cy.intercept({ method: 'POST', url: '**/rpc/cast_vote', times: 1 }, (request) => {
       request.continue((response) => { response.send({ statusCode: 500, body: {} }); });
     }).as('lostAnswer');
     vote('Alien', 'yes');
     cy.wait('@lostAnswer').its('response.statusCode').should('equal', 500);
-    cy.contains("You're done.").should('be.visible');
-    cy.contains('Done voting: 2 of 2 members').should('be.visible');
+    cy.getByTestId('winner').should('contain.text', 'Alien').and('contain.text', '2 yes votes');
+    cy.getByTestId('vote-yes-button').should('not.exist');
+  });
+
+  it('shows everyone the same winner, and refuses votes after the end (Story_019)', () => {
+    cy.login('member');
+    openGroup(GROUP);
+    cy.getByTestId('winner').should('contain.text', 'Alien').and('contain.text', '2 yes votes');
+    cy.contains('[data-testid^="film-"]', 'Heat').should('contain.text', '1 yes vote');
+    cy.getByTestId('voting-status').should('not.exist');
+    cy.getByTestId('vote-button').should('not.exist');
+    cy.getByTestId('suggest-film-button').should('not.exist');
+    expectRefused('cast_vote', 'The voting has ended.');
   });
 
   it('keeps votes secret, and refuses someone who left the group (Story_018)', () => {
@@ -165,9 +195,11 @@ describe('Voting', () => {
     openGroup(GROUP);
     cy.wait('@night').then(({ request, response }) => {
       const { apikey, authorization } = request.headers;
-      // The owner voted yes on Heat in the previous test; the member's answer only has their own no
+      // The owner voted yes on Heat; the member's answer has their own no, and only the number of yes votes
       const heat = response?.body.films.find((film: { title: string }) => film.title === 'Heat');
       expect(heat.myVote).to.equal(false);
+      expect(heat.yesVotes).to.equal(1);
+      expect(response?.body.films[0].id).to.equal(response?.body.winnerId);
 
       cy.request({
         url: request.url.replace('rpc/get_movie_night', 'movie_votes'),
@@ -191,6 +223,28 @@ describe('Voting', () => {
         .its('body.message')
         .should('equal', 'You are not a member of this group.');
     });
+  });
+
+  it('picks one winner after a tie, which stays the same (Story_019, AC3)', () => {
+    voteAlone(`${GROUP} tie`, 'yes');
+    cy.getByTestId('winner')
+      .should('contain.text', '1 yes vote')
+      .and('contain.text', 'It was a tie, so one film was picked at random.')
+      .invoke('text')
+      .then((winner) => {
+        cy.reload();
+        cy.getByTestId('winner').should('have.text', winner);
+        cy.getByTestId('back-to-group-button').click();
+        cy.getByTestId('winner').filter(':visible').should('have.text', winner);
+      });
+  });
+
+  it('has no winner when nobody said yes (Story_019, AC4)', () => {
+    voteAlone(`${GROUP} nobody`, 'no');
+    cy.getByTestId('winner').should('contain.text', 'No winner.');
+    cy.getByTestId('back-to-group-button').click();
+    cy.getByTestId('winner').filter(':visible').should('contain.text', 'No winner.');
+    cy.contains('2 films').should('be.visible');
   });
 
   // A test instead of an `after` hook: Cypress doesn't wait for pages in a hook after a failed test (D-5)

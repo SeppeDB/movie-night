@@ -1,7 +1,7 @@
 # Code Review — movie-nights
 
 - **Reviewer:** code-reviewer agent (ADF Core)
-- **Inputs:** `development-summary.md`, `stories.md`, `analysis.md` (CAP-011, CAP-012, CAP-014), `.adf/project-context.md`, ADR008, ADR009, ADR010, ADR012
+- **Inputs:** `development-summary.md`, `stories.md`, `analysis.md` (CAP-011, CAP-012, CAP-014, CAP-015), `.adf/project-context.md`, ADR008, ADR009, ADR010, ADR012
 - **Finding numbers** continue from `native-foundation/code-review.md` (last used: R-31).
 
 ---
@@ -236,3 +236,50 @@ None.
 **Recommendation: pass-with-notes** (0 blocking, 5 non-blocking)
 
 **Next action:** fix R-47 and R-48 first, because a wrong vote can't be changed yet, then R-49. R-51 is a small test; R-50 can wait for Story_029. Run `npm test` again, then the story can go to testing.
+
+## Story_019 — See which film won
+
+Reviewed on 2026-12-28 against the uncommitted working tree (`git diff` and the three new files).
+
+**Files reviewed:** `supabase/007_winner.sql`, `src/types/MovieNight.ts`, `src/services/movieNightService.ts`, `src/components/WinnerCard.tsx`, `MovieNightSection.tsx`, `FilmRow.tsx`, `src/utils/format.ts`, `app/(app)/group/[id]/vote.tsx`, all new and changed tests, `cypress/e2e/voting.cy.ts`, `README.md` and the changed ADF documents; for context `001_groups.sql` to `006_votes.sql`, analysis §3.5 and §3.6, ADR009, ADR012, `useVoting`, `useMovieNight`, `app/(app)/group/[id].tsx`, `VotingCard`, `FilmPoster`, `ListRow`, `EmptyState` and `TODO.md`
+
+**Positive signals**
+- **Ends exactly once:** the last vote, the count and the winner are one transaction behind the lock on the night. A second last vote waits, and then sees the first one.
+- **Fair and final:** a tie is decided by `random()` between the films with the most votes, and the outcome is stored. It stays the same when members leave or join, or when an account is deleted.
+- **Secrecy:** the winner and the yes votes are empty until the end. Afterwards there is only a number per film. The two internal functions can't be called by the app.
+- **Reusable:** `finish_night` and `finish_when_everyone_voted` are separate. Small trial versions of Story_020 and Story_028 worked with both unchanged.
+- **Lost answers:** when the last vote is saved but its answer or the reload gets lost, trying again shows the winner, without a wrong error.
+- The app doesn't sort or count, so every member sees the order of the database.
+
+No finding changes what the SQL does, so no script has to be run again.
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-52 | Non-blocking (fix recommended) | `supabase/006_votes.sql:3` | The script still says "running it again is safe", but since `007_winner.sql` that is no longer true. Someone who runs only 006 again gets the old `get_movie_night` back, without a winner. Every finished night then says "No winner. Nobody said yes to any of the films.", also when there is a winner. Tried on the temporary Postgres and with the group page's component. Nothing is lost: running 007 again brings the winner back. The warning is only in 007 and the development summary, and the summary only mentions the automatic end. | Add to the comment at the top of 006: "After running this again, also run 007_winner.sql again." Only a comment, so nothing has to be run. Complete the line under "Known limits". |
+| R-53 | Non-blocking (fix recommended) | `cypress/e2e/voting.cy.ts:139-172` | No test in the project runs the SQL for a tie (AC3) or for no winner (AC4). The browser tests only have a clear winner, and the unit tests use made-up answers. The 24 SQL checks do cover both, but they are in a temporary folder. If a later script replaces `finish_night` and loses `s.yes_votes > 0`, a film without a yes wins and every test in the project still passes. ADR009 relies on Cypress for these rules, and the story asks for "refreshing after a tie keeps the winner". | Add a browser test with groups of only the owner: two times no gives "No winner."; two times yes gives the line about the tie, and the same winner after `cy.reload()`. |
+| R-54 | Non-blocking | `src/components/WinnerCard.test.tsx:7-9`, `src/components/WinnerCard.tsx:41` | No unit test notices when the winner's poster is gone. Every winner in the tests has `posterPath: null`, and nothing checks the placeholder either. In a temporary copy, all 76 tests of the screens and components involved still passed without the poster, with the small size, and with a poster that is always the placeholder. The current code is right. | Give the winner a `posterPath` in one test and check that the poster's address contains it. |
+| R-55 | Non-blocking | `src/hooks/useVoting.ts:39`, `README.md:72` | Two texts are behind. The comment "Loads how many members are done" doesn't say that this reload now also shows the winner (AC1). The README roadmap has one open item for the results and the new night, so the finished part looks as if it isn't built. | Change the comment to "Loads how many members are done, or the winner". Split the roadmap item: results ticked, new night open. |
+
+**AC coverage**
+
+| AC | Result |
+| --- | --- |
+| 1 — The last missing vote ends the voting and shows the winner | Met: SQL check, screen and Cypress tests |
+| 2 — Same winner and yes votes for everyone, not who voted what | Met: SQL check, component and Cypress tests |
+| 3 — A tie is picked at random, once, for everyone | Met: SQL check (60 ties) and component test; no lasting test of the SQL (R-53) |
+| 4 — No winner without a yes | Met: SQL check and component tests; no lasting test of the SQL (R-53) |
+| 5 — A vote after the end is refused and the result is shown | Met: SQL check, screen and Cypress tests |
+
+**Checks run in this review:** `npx tsc --noEmit` pass; `npx tsc --noEmit -p cypress` pass; `npm test` pass (31 suites, 196 tests); the SQL checks t019 (24), t018, t017, t026 and test all pass on the temporary Postgres. Extra SQL trials there: 006 again after 007, deleting a finished night, deleting the account that suggested the winner, and trial versions of Story_020 and Story_028. In a temporary copy: four extra tests (lost reload, lost answer and reload, the answer of an old 006, the poster) and eight mistakes made on purpose. The tests noticed five; the three they missed are all about the poster (R-54).
+
+Judged by reading only: two last votes at the same instant, and leaving, removing, joining, transferring ownership or deleting the group at the same moment (the temporary Postgres has one connection). No deadlock was found: voting locks the night and never waits for the group. Deleting an account from the dashboard at the instant of a last vote could make one of the two fail; keep that in mind when "Delete account" is built. Contrast, reading order and small widths were also judged by reading. Whether TalkBack reads the winner by itself, and whether it is annoying that the group page can do so on every visit, is for M-56. Not run, because it contacts the real Supabase and TMDB: `npm run e2e`. M-53 to M-55 are taken from the developer's report. `.env` and `cypress.env.json` were not opened.
+
+**Recommendation: pass-with-notes** (0 blocking, 4 non-blocking)
+
+**Next action:** fix R-52 and R-53 first, then the small ones R-54 and R-55. Run `npm test` and `npm run e2e` again, then the story can go to testing.

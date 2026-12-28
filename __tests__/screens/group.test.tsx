@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import GroupScreen from '../../app/(app)/group/[id]';
 import { router } from 'expo-router';
 import { deleteGroup, getGroup, leaveGroup, removeMember, transferOwnership } from '../../src/services/groupService';
@@ -45,7 +45,8 @@ const group: GroupDetails = {
 const night: MovieNight = {
   id: 'n1',
   phase: 'SUGGESTING',
-  films: [{ id: 's1', tmdbId: 1, title: 'Heat', year: 1995, posterPath: null, synopsis: null, suggestedBy: null, myVote: null }],
+  films: [{ id: 's1', tmdbId: 1, title: 'Heat', year: 1995, posterPath: null, synopsis: null, suggestedBy: null, myVote: null, yesVotes: null }],
+  winnerId: null,
   memberCount: 2,
   membersDone: 0,
 };
@@ -262,6 +263,17 @@ describe('Group page (Story_016)', () => {
     await fireEvent.press(await screen.findByTestId('vote-button'));
 
     expect(router.push).toHaveBeenCalledWith({ pathname: '/group/[id]/vote', params: { id: 'g1' } });
+  });
+
+  it('shows the winner, with nothing left to vote on or suggest (Story_019)', async () => {
+    const heat = { ...night.films[0], yesVotes: 2 };
+    useAuthStore.setState({ user: { id: 'u1', email: 'anna@example.test', name: 'Anna' } });
+    loadNight.mockResolvedValue({ ...night, phase: 'FINISHED', winnerId: 's1', films: [heat, { ...heat, id: 's2', tmdbId: 2, title: 'Alien', yesVotes: 1 }] });
+    await render(<GroupScreen />);
+
+    expect(within(await screen.findByTestId('winner')).getByText('Heat')).toBeTruthy();
+    expect(screen.queryByTestId('vote-button')).toBeNull();
+    expect(screen.queryByTestId('suggest-film-button')).toBeNull();
   });
 
   describe('managing the group', () => {

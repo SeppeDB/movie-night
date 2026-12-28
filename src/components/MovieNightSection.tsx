@@ -8,6 +8,7 @@ import { IconButton } from './IconButton';
 import { List } from './List';
 import { LoadingState } from './LoadingState';
 import { StyledButton } from './StyledButton';
+import { WinnerCard } from './WinnerCard';
 import { filmCountLabel, votingProgressLabel } from '../utils/format';
 import { colors, fonts } from '../theme';
 import type { MovieNight, Suggestion } from '../types/MovieNight';
@@ -45,6 +46,9 @@ function suggesterName({ suggestedBy }: Suggestion, currentUserId?: string): str
  * During the voting, members see whether they still have to vote and how many members are done
  * (Story_018, AC3).
  *
+ * After the voting, everyone sees the winner and the other films ranked by yes votes (Story_019,
+ * AC2). The films already arrive in that order.
+ *
  * When the night can't be loaded, only this part shows an error, so the rest of the group page
  * keeps working. A night that was loaded before stays visible (code review R-38).
  */
@@ -62,6 +66,8 @@ export function MovieNightSection({
   if (night === null) return error !== '' ? <ErrorState message={error} onRetry={onRetry} /> : <LoadingState />;
 
   const isOpen = night.phase === 'SUGGESTING';
+  const isFinished = night.phase === 'FINISHED';
+  const listedFilms = night.films.filter(({ id }) => id !== night.winnerId);
   const filmsToVote = night.films.filter(({ myVote }) => myVote === null).length;
   const canRemove = ({ suggestedBy }: Suggestion) =>
     isOpen && (isOwner || (suggestedBy !== null && suggestedBy.id === currentUserId));
@@ -82,17 +88,21 @@ export function MovieNightSection({
           {filmsToVote > 0 && <StyledButton label="Vote" onPress={onVote} testID="vote-button" />}
         </Stack>
       )}
+      {isFinished && <WinnerCard night={night} />}
       {night.films.length === 0 ? (
         <EmptyState title="No films yet." description="What do you want to watch?" />
       ) : (
         <Stack gap="sm">
-          <Text size="sm" weight="medium" color={colors.textMuted}>{filmCountLabel(night.films.length)}</Text>
+          <Text size="sm" weight="medium" color={colors.textMuted}>
+            {night.winnerId !== null ? 'Other films' : filmCountLabel(night.films.length)}
+          </Text>
           <List>
-            {night.films.map((film) => (
+            {listedFilms.map((film) => (
               <FilmRow
                 key={film.id}
                 film={film}
                 suggestedBy={suggesterName(film, currentUserId)}
+                yesVotes={film.yesVotes}
                 trailing={
                   canRemove(film) ? (
                     <IconButton

@@ -1,13 +1,14 @@
 # Test Results — movie-nights
 
 - **Tester:** testing agent (ADF Core)
-- **Date:** 2026-12-23, Story_026 on 2026-12-24, Story_017 on 2026-12-27, Story_018 on 2026-12-28
+- **Date:** 2026-12-23, Story_026 on 2026-12-24, Story_017 on 2026-12-27, Story_018 and Story_019 on 2026-12-28
 - **Scope:**
   - Story_015 (uncommitted, after the review fixes), tested on commit `bed6f18` plus the uncommitted changes. Also the existing screens that use the changed `InputField`, `Screen` and `ListRow`.
   - Story_016 (uncommitted, after the review fixes), tested on commit `3fd3755` plus the uncommitted changes. Also the retest of D-6 and D-7, and the existing group, profile and login screens.
   - Story_026 (uncommitted, after the review fixes), tested on commit `382709e` plus the uncommitted changes. Also the retest of D-9, and the existing group, profile and login screens.
   - Story_017 (uncommitted, after the review fixes), tested on commit `f05b65e` plus the uncommitted changes.
   - Story_018 (uncommitted, after the fixes of R-47, R-48, R-49 and R-51), tested on commit `be3662a` plus the uncommitted changes.
+  - Story_019 (uncommitted, after the fixes of R-52 to R-55), tested on commit `1cf58dd` plus the uncommitted changes.
 - **Defect numbers** continue from `native-foundation/test-results.md` (last used: D-5).
 
 ## Result
@@ -19,10 +20,11 @@
 | Story_026 | Pass with notes | D-12 (low), moved to Story_006. D-10 and D-11 were fixed before commit `f05b65e`: checked in the code and its unit tests, not tried again in the browser |
 | Story_017 | Pass | Nothing |
 | Story_018 | Pass with notes | Nothing: D-13 and D-14 are fixed after this test, see `development-summary.md` |
+| Story_019 | Pass | Nothing |
 
-All acceptance criteria of the five stories are met in code and browser; TalkBack for Story_018 is still M-49. No blocking defects. This is test evidence, not a release approval.
+All acceptance criteria of the six stories are met in code and browser; TalkBack is still M-49 for Story_018 and M-56 for Story_019. No blocking defects. This is test evidence, not a release approval.
 
-The sections up to "Still to do (Story_015)" describe the first test of Story_015 and are kept as history. The retests, Story_016, Story_026, Story_017 and Story_018 follow after them.
+The sections up to "Still to do (Story_015)" describe the first test of Story_015 and are kept as history. The retests, Story_016, Story_026, Story_017, Story_018 and Story_019 follow after them.
 
 ## Kinds of evidence
 
@@ -631,3 +633,132 @@ Executed on the PostgreSQL 18 on this computer, with its own temporary data fold
 | D-13 and D-14, with the two tests above | Preferably before committing: a few lines, already tried in a copy |
 | M-49: TalkBack, a real poster and the navigation bar | In the device test run |
 | **M-51:** on the phone, turn off the connection, vote, turn it on and vote again; also switch to another app and back while saving. Expected: the film stays with a message, then the next film; every film gets one vote | In the device test run |
+
+---
+
+## Story_019 — See which film won
+
+- **Date:** 2026-12-28
+- **Scope:** uncommitted, after the fixes of R-52 to R-55, tested on commit `1cf58dd` plus the uncommitted changes.
+- **Result:** Pass. All five acceptance criteria are met in code and browser. No defects. TalkBack and a real poster are still M-56. This is test evidence, not a release approval.
+
+Tested against the imitated Supabase that runs the project's seven SQL files on a temporary Postgres, with made-up accounts and films. "Automated", "Observed" and "Reported" mean the same as above. Reported here are M-53, M-54, M-55 and M-57.
+
+### Checks
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` and `npx tsc --noEmit -p cypress` | Pass |
+| `npx jest` | Pass: 31 suites, 197 tests. An earlier run in a copy, at the same time as the web build, had 4 failures from slow tests; one more suite could not start there because the copy lacked a folder |
+| All browser tests, on a new build of the current code, run from a copy | Pass: 6 files, 34 tests |
+| SQL on the temporary Postgres: 32 + 23 + 21 + 28 earlier checks and 24 for Story_019 | Pass |
+| SQL on a separate temporary PostgreSQL 18 with real parallel connections: 23 situations, 300 votings that end at the same instant, and load tests | Pass |
+| Extra browser tests (temporary) | Pass: 29 |
+
+### Acceptance criteria
+
+| AC | Result | Evidence |
+| --- | --- | --- |
+| 1 — The last missing vote ends the voting and shows the winner | Pass | Automated: SQL and browser, also when the answer or the reload is lost. Reported: M-54 |
+| 2 — Same winner and yes votes for everyone, not who voted what | Pass | Automated: with 5 films, the page of both accounts had the same order and numbers as the database. The answer only has your own votes and a number per film |
+| 3 — A tie is picked at random, once | Pass | Automated: 3,000 votings with 3 tied films gave 1,018, 971 and 1,011 wins, and the fourth film never won. The winner stays after a refresh |
+| 4 — No winner without a yes | Pass | Automated and observed: "No winner." on the voting screen and the group page, with every film at "0 yes votes" |
+| 5 — A vote after the end is refused and the result is shown | Pass | Automated: "The voting has ended." with the winner. No message when that same vote was already saved |
+
+### Business rules, test scenarios and definition of done
+
+| Point | Result |
+| --- | --- |
+| BR-FINISH-001, ends when every current member has voted | Pass: never earlier. When the last member still to vote leaves, it stays open: Story_028 |
+| BR-FINISH-003, most yes votes wins | Pass: also in all votings of the tests below |
+| INV-NIGHT-003, the winner doesn't change | Pass: also when members leave, join, are removed or ownership moves |
+| Votes of someone who left don't count | Pass |
+| Component tests: a winner, a tie, no winner, ranking | Present; the ranking test has a gap, see "Missing tests" |
+| Browser test: two accounts see the same winner; refresh after a tie | Present and passing |
+| The last two votes at the same moment | No project test; tried below |
+| SQL can be run again | Pass: twice, on votings that were already complete, during a last vote and 5 times under load. Results stay the same. Running 006 and then 007 again also keeps the winner |
+| Internal functions and tables | Pass: app users can't call the two internal functions and have no direct rights on the three tables |
+
+### Two actions at the same moment
+
+Executed on the PostgreSQL 18 on this computer, with its own temporary data folder and port. The existing database was not used.
+
+| Situation | Result |
+| --- | --- |
+| Two last votes, on the same or on different films | The second waits, then the voting ends once, with all votes counted |
+| The same last vote twice | The second waits, then "The voting has ended." |
+| The first of two last votes fails in the end | The voting stays open, one vote is still missing |
+| Reading during the end | Doesn't wait, and shows the open voting without a result |
+| A member who was done leaves, is removed or joins around the last vote | Nobody waits; the voting ends once |
+| The voter leaves or is removed around the last vote | The voting ends once, with that vote when it came first |
+| Ownership moves, or the owner leaves | Nobody waits; the voting ends once |
+| Last vote, then deleting the group, and the other way round | One waits. The group is gone; a later vote gets "This film is no longer in the list." |
+| Last vote, then suggesting a film | "This night is no longer open for new films." |
+| Running `007_winner.sql` during a last vote or a read, and the other way round | One waits for the other, nothing is lost |
+
+- **Same instant:** in 300 votings, 8 members gave their last vote at the same planned instant (90% of the votings within 0.03 ms), and in all of them votes overlapped. All 300 ended exactly once, with the right counts and winner. All 5,400 reads during and after it were right.
+- **Load test:** about 51,400 random actions over 20 connections. 1,154 votings ended, each once. None of the 7,527 reads showed yes votes without a finished night, a finished night without yes votes, or a second result. No vote was lost or saved twice. No deadlock.
+- **Can this test fail?** Yes. Without the two locks, in a copy, only 8 of the 300 votings ended, and the load test gave deadlocks and technical errors.
+
+### Also tried
+
+| Situation | Result |
+| --- | --- |
+| Last vote saved, answer lost | The winner, without a message |
+| Last vote saved, loading the winner fails | "You're done." with the error and "Try again", which shows the winner |
+| Answer and loading both lost | The film stays with the general message. The same choice again, returning to the app or going back all show the winner. The other choice: "The voting has ended." and the winner; the first vote stays |
+| Last vote given on another device | The winner; a message only when the choice is different |
+| "You're done." or the group page is open while someone else ends it | Stays as it was until the app returns to the foreground, then the winner |
+| "Vote" on an outdated group page | Opens the winner, without vote buttons |
+| Foreground, or an older slow answer, around the last vote | The winner appears and stays |
+| Leaving while the last vote is being saved | No late message; the group page shows the winner |
+| Group deleted after the end | "You are not a member of this group." above the winner that was already loaded |
+| Double tap on the last vote | One vote. "Back to the group" was never under the vote buttons in the sizes below, once the winner showed |
+| 360 × 640, 384 × 832 and 412 × 915, with a title of about 145 characters, a tie, no year, with and without poster | No sideways scrolling, nothing cut off in the winner's title, everything can be reached by scrolling |
+| Poster fails to load | Film icon |
+| 40 films (imitated answer) | All 39 others are listed and can be reached |
+| Screen reader, in code and browser | The winner is one item in code and a polite live region in the browser. The poster has no text, because the title is next to it |
+| Keyboard | Back and "Back to the group" can be reached. The focus is lost after the last vote (R-50, Story_029) |
+
+### Can the tests fail?
+
+| Mistake, in a copy | Result |
+| --- | --- |
+| 26 mistakes in the app, one at a time | Unit tests noticed 25. Not noticed: the app sorts the other films by title |
+| 13 mistakes in `007_winner.sql`, one at a time | `voting.cy.ts` noticed 8. One of them, a winner chosen again at every read, only in 3 of 4 runs, because it depends on chance. Not noticed: yes votes visible during the voting; the ranking gone; a tie always won by the first film; votes of former members counted; app users can call the internal functions. The code is right on all five: see the checks above |
+
+### Defects
+
+None. D-15 is still free.
+
+### Missing tests
+
+- **Most useful, one word:** in `MovieNightSection.test.tsx`, the other films "Heat" and "Jaws" are also in alphabetical order, so the test can't tell the ranking from sorting by title. Call Jaws "Avatar": tried in a copy, the test passes and notices the mistake.
+- **Also useful, in `voting.cy.ts`:** nothing checks that the yes votes stay hidden during the voting (BR-VOTE-004), or that the database puts the winner first (AC2). Two checks were tried in a copy: they pass, and notice both mistakes.
+  - At the start of "keeps a film when a vote can't be saved, …", after opening the group: `yesVotes` is `null` for both films in the `@night` answer.
+  - In "keeps votes secret, …": `films[0].id` equals `winnerId`.
+- No test in the project notices a missing lock, as with Story_017 and Story_018.
+
+### Notes, no defects
+
+- Joining a group at the instant it is deleted is refused by the database with a technical error, so the app falls back to its general message. It comes from `001_groups.sql`, not from this story, and nothing is damaged.
+- After the other choice in "Answer and loading both lost", the page doesn't say which vote was kept. This is rare.
+
+### Test assumptions
+
+- TA-13 (locks work the same in Supabase's version) and TA-14 (foreground imitated in the browser) also apply here. No new ones.
+
+### What was not tested here
+
+- The real Supabase. Only M-53, M-54, M-55 and M-57 cover it.
+- Android and TalkBack, and a real poster from TMDB (M-56): the browser used a made-up picture.
+- Deleting an account at the instant of a last vote, which is a known point for "Delete account".
+- The deployed website, because the changes are not pushed.
+
+### Still to do
+
+| Check | When |
+| --- | --- |
+| The three small test changes under "Missing tests" | Optional, before committing: a few lines, already tried in a copy |
+| M-56: TalkBack, the real poster and scrolling | In the device test run |
+| **M-58:** on the phone, finish voting so that "You're done." shows, and switch to another app. Let another account give the last vote, then return. Expected: the winner appears by itself | In the device test run |

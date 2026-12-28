@@ -17,3 +17,8 @@ export function memberCountLabel(count: number): string {
 export function votingProgressLabel(done: number, total: number): string {
   return `Done voting: ${done} of ${memberCountLabel(total)}`;
 }
+
+/** Yes votes of a film after the voting, e.g. "1 yes vote" or "3 yes votes" (Story_019, AC2). */
+export function yesVotesLabel(count: number): string {
+  return `${count} yes ${count === 1 ? 'vote' : 'votes'}`;
+}

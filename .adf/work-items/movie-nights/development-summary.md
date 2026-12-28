@@ -375,7 +375,7 @@ Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (29 suites, 16
 
 ## Story_018 — Vote yes or no on each film
 
-- **Status:** implementation complete; M-46 to M-48 and M-50 passed (reported by the developer, 2026-12-28). M-52 open. M-49 and M-51 are part of the later device test run.
+- **Status:** implementation complete; M-46 to M-48, M-50 and M-52 passed (reported by the developer, 2026-12-28). M-49 and M-51 are part of the later device test run.
 - **Date:** 2026-12-27
 
 ### What changed
@@ -429,7 +429,7 @@ Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (29 suites, 16
 | M-49 | Device test run: vote on a film with a poster and a long description; again with TalkBack on | The text scrolls and the buttons stay above the navigation bar; TalkBack reads the film as one item, and the next film by itself after voting. After the last film it reads "You're done." by itself |
 | M-50 | Run `npm run e2e` again with the real test accounts, after the review fixes | All 30 pass — **Passed** (reported by the developer, 2026-12-28) |
 | M-51 | Device test run: turn off the connection, vote, turn it on and vote again; switch to another app and back while saving | The film stays with a message, then the next film; every film gets one vote |
-| M-52 | Run `npm run e2e` again with the real test accounts, after the test fixes | All 31 pass |
+| M-52 | Run `npm run e2e` again with the real test accounts, after the test fixes | All 31 pass — **Passed** (reported by the developer, 2026-12-28) |
 
 ### Story_018 — Review resolutions
 
@@ -458,3 +458,87 @@ Source: `test-results.md` → Story_018: *pass with notes*, 2 low defects. The S
 | No browser test for voting before the start | **Added** to `voting.cy.ts`. |
 
 Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (30 suites, 182 tests) pass. All 31 browser tests pass with the project's SQL on a temporary Postgres. The unit tests noticed all 6 mistakes made on purpose.
+
+---
+
+## Story_019 — See which film won
+
+- **Status:** implementation complete; M-53 to M-55 and M-57 passed (reported by the developer, 2026-12-28). M-59 open. M-56 and M-58 are part of the later device test run.
+- **Date:** 2026-12-28
+
+### What changed
+
+| Part | Change |
+| --- | --- |
+| `supabase/007_winner.sql` (new) | The last missing vote ends the voting in the same transaction: it stores the yes votes per film and the winner. `get_movie_night` also returns the winner and the yes votes, both only after the end, with the films ranked. Votings that were already complete are ended by the script itself. Can be run again safely. |
+| `WinnerCard.tsx` (new) | The winner with poster and yes votes, a line after a tie, or that there is no winner |
+| `MovieNightSection.tsx`, `FilmRow.tsx` | The group page shows the winner and the other films with their yes votes |
+| `group/[id]/vote.tsx` | Shows the winner after the last missing vote, or when a vote came too late |
+
+### Acceptance criteria
+
+| AC | Covered by |
+| --- | --- |
+| 1 — The last missing vote ends it and shows the winner | SQL check, `vote.test.tsx`, `voting.cy.ts` |
+| 2 — Same winner and yes votes for everyone, not who voted what | SQL check, `MovieNightSection.test.tsx`, `voting.cy.ts` |
+| 3 — A tie is picked at random, once | SQL check (60 ties), `WinnerCard.test.tsx` |
+| 4 — No winner without a yes | SQL check, `WinnerCard.test.tsx`, `MovieNightSection.test.tsx` |
+| 5 — A vote after the end is refused and shows the result | SQL check, `vote.test.tsx`, `voting.cy.ts` |
+
+### Choices
+
+- After a tie, the page says that the film was picked at random.
+- The ranking is made in the database, so the app only shows the films in the order they arrive.
+- Only the votes of current members count (BR-VOTE-005). Ending the voting when the last member still to vote leaves is Story_028.
+- The voting screen shows the winner; the full ranking is on the group page.
+
+### Known limits
+
+- There is no way to start a new night yet: Story_021.
+- Members who were done earlier see the winner when they open the group or return to the app; there are no live updates (OQ-012).
+- Running `006_votes.sql` again undoes the automatic end, and finished nights then show no winner. Running `007_winner.sql` after it repairs both.
+
+### Verification
+
+- `npx tsc --noEmit` (app and Cypress) and `npm test` (31 suites, 196 tests) pass.
+- 24 new SQL checks and the earlier 104 pass on a temporary Postgres.
+- All 32 browser tests pass with the project's SQL on that Postgres. Checked by eye at 360 px: a tie with a very long title, no winner, and the last vote.
+- The unit tests noticed all 12 mistakes made on purpose.
+- Not checked: Android, TalkBack, a real poster, and two last votes at the same instant (the temporary Postgres has one connection; the lock covers it).
+
+### Manual steps
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-53 | Run `supabase/007_winner.sql` in the SQL Editor | No errors; a group where everyone had already voted now has a winner — **Passed** (reported by the developer, 2026-12-28) |
+| M-54 | In the browser: give the last missing vote in a group, then open that group with the other account | The winner appears after the last vote; both accounts see the same winner and yes votes — **Passed** (reported by the developer, 2026-12-28) |
+| M-55 | Run `npm run e2e` with the real test accounts, after M-53 | All 32 pass — **Passed** (reported by the developer, 2026-12-28) |
+| M-56 | Device test run: give the last missing vote with TalkBack on, then open the group | The winner is read out by itself, and it isn't annoying that the group page may read it on every visit; the poster fits and everything can be reached by scrolling |
+| M-57 | Run `npm run e2e` again with the real test accounts, after the review fixes | All 34 pass — **Passed** (reported by the developer, 2026-12-28) |
+| M-58 | Device test run: finish voting so "You're done." shows, switch to another app, let another account give the last vote, then return | The winner appears by itself |
+| M-59 | Run `npm run e2e` again with the real test accounts, after the test additions | All 34 pass |
+
+### Story_019 — Review resolutions
+
+Source: `code-review.md` → Story_019: *pass-with-notes*, 0 blocking, 4 non-blocking. What the SQL does has not changed; only a comment in `006_votes.sql`.
+
+| Finding | Resolution |
+| --- | --- |
+| R-52 `006_votes.sql` says that running it again is safe | **Fixed:** the script says to run `007_winner.sql` after it, and the known limit above is complete. |
+| R-53 no project test for a tie or no winner on the real SQL | **Added** two tests to `voting.cy.ts`; the winner of a tie stays the same after a refresh. |
+| R-54 no test notices a missing poster | **Added** to `WinnerCard.test.tsx`. |
+| R-55 two outdated texts | **Updated:** the comment in `useVoting.ts` and the README roadmap. |
+
+Verification after resolutions: `npx tsc --noEmit` (app and Cypress) and `npm test` (31 suites, 197 tests) pass. All 34 browser tests pass with the project's SQL on a temporary Postgres. The unit tests noticed all 4 mistakes made on purpose with the poster.
+
+### Story_019 — Test resolutions
+
+Source: `test-results.md` → Story_019: *pass*, no defects, three small checks missing. The app code and the SQL have not changed.
+
+| Finding | Resolution |
+| --- | --- |
+| Nothing checked that yes votes stay hidden during the voting | **Added** to `voting.cy.ts`. |
+| Nothing checked that the database puts the winner first | **Added** to `voting.cy.ts`. |
+| Sorting the other films by title went unnoticed | **Changed** the films in `MovieNightSection.test.tsx`; the test now fails when they are sorted by title. |
+
+Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (31 suites, 197 tests) pass, and `voting.cy.ts` passes (13 tests) with the project's SQL on a temporary Postgres.

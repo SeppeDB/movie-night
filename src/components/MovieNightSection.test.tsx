@@ -1,14 +1,14 @@
 import type { ComponentProps } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { MovieNightSection } from './MovieNightSection';
 import type { MovieNight, Suggestion } from '../types/MovieNight';
 
 jest.mock('../services/api', () => ({ supabase: {} }));
 
 const film = (tmdbId: number, title: string, suggestedBy: Suggestion['suggestedBy']): Suggestion => ({
-  id: `s${tmdbId}`, tmdbId, title, year: 1995, posterPath: null, synopsis: null, suggestedBy, myVote: null,
+  id: `s${tmdbId}`, tmdbId, title, year: 1995, posterPath: null, synopsis: null, suggestedBy, myVote: null, yesVotes: null,
 });
-const open: MovieNight = { id: 'n1', phase: 'SUGGESTING', films: [], memberCount: 3, membersDone: 0 };
+const open: MovieNight = { id: 'n1', phase: 'SUGGESTING', winnerId: null, films: [], memberCount: 3, membersDone: 0 };
 
 const show = (props: Partial<ComponentProps<typeof MovieNightSection>>) =>
   render(
@@ -170,6 +170,50 @@ describe('MovieNightSection (Story_016)', () => {
 
       expect(screen.queryByTestId('vote-button')).toBeNull();
       expect(screen.queryByTestId('voting-progress')).toBeNull();
+    });
+  });
+
+  describe('after the voting (Story_019)', () => {
+    const alien = { ...film(2, 'Alien', { id: 'u2', name: 'Anna' }), yesVotes: 3 };
+    const heat = { ...film(1, 'Heat', { id: 'me', name: 'Seppe' }), yesVotes: 1 };
+    // Not in alphabetical order, so sorting by title would be noticed
+    const avatar = { ...film(3, 'Avatar', null), yesVotes: 0 };
+    const finished: MovieNight = { ...open, phase: 'FINISHED', winnerId: 's2', films: [alien, heat, avatar], membersDone: 3 };
+
+    it('shows the winner, and the other films in order with their yes votes (AC2)', async () => {
+      await show({ night: finished, isOwner: true });
+
+      expect(within(screen.getByTestId('winner')).getByText('Alien')).toBeTruthy();
+      expect(screen.getAllByText('Alien')).toHaveLength(1);
+      expect(screen.getByText('Other films')).toBeTruthy();
+      expect(screen.getAllByText(/ · suggested by /).map((row) => row.props.children)).toEqual([
+        '1 yes vote · 1995 · suggested by you',
+        '0 yes votes · 1995 · suggested by a former member',
+      ]);
+    });
+
+    it('says when there is no winner, and lists every film (AC4)', async () => {
+      const films = [alien, heat, avatar].map((item) => ({ ...item, yesVotes: 0 }));
+      await show({ night: { ...finished, winnerId: null, films } });
+
+      expect(screen.getByText('No winner.')).toBeTruthy();
+      expect(screen.getByText('3 films')).toBeTruthy();
+      expect(screen.getByText('Alien')).toBeTruthy();
+    });
+
+    it('is over: no voting, suggesting or starting', async () => {
+      await show({ night: finished, isOwner: true });
+
+      for (const id of ['voting-status', 'vote-button', 'suggest-film-button', 'start-voting-button']) {
+        expect(screen.queryByTestId(id)).toBeNull();
+      }
+    });
+
+    it.each(['SUGGESTING', 'VOTING'] as const)('shows no result while the night is %s', async (phase) => {
+      await show({ night: { ...open, phase, films: [film(1, 'Heat', null)] } });
+
+      expect(screen.queryByTestId('winner')).toBeNull();
+      expect(screen.queryByText(/yes vote/)).toBeNull();
     });
   });
 
