@@ -22,3 +22,8 @@ export function votingProgressLabel(done: number, total: number): string {
 export function yesVotesLabel(count: number): string {
   return `${count} yes ${count === 1 ? 'vote' : 'votes'}`;
 }
+
+/** Members who still have to vote, e.g. "1 member hasn't finished voting." (Story_020). */
+export function unfinishedVotersLabel(count: number): string {
+  return `${memberCountLabel(count)} ${count === 1 ? "hasn't" : "haven't"} finished voting.`;
+}

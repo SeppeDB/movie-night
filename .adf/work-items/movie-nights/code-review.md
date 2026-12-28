@@ -283,3 +283,45 @@ Judged by reading only: two last votes at the same instant, and leaving, removin
 **Recommendation: pass-with-notes** (0 blocking, 4 non-blocking)
 
 **Next action:** fix R-52 and R-53 first, then the small ones R-54 and R-55. Run `npm test` and `npm run e2e` again, then the story can go to testing.
+
+## Story_020 — End the voting early
+
+Reviewed on 2026-12-28 against the uncommitted working tree (`git diff` and the new `supabase/008_end_voting.sql`).
+
+**Files reviewed:** `supabase/008_end_voting.sql`, `src/services/movieNightService.ts`, `src/components/MovieNightSection.tsx`, `src/utils/format.ts`, `app/(app)/group/[id].tsx`, all changed tests, `cypress/e2e/voting.cy.ts`, `README.md` and the changed ADF documents; for context `002_group_management.sql`, `005_start_voting.sql`, `007_winner.sql`, analysis §3.6, ADR009, `useMovieNight`, `useVoting`, `useToast`, `Dialog`, `StyledButton` and `vote.tsx`
+
+**Positive signals**
+- **Small and consistent:** `end_voting` has the same lock, order of checks and permissions as `start_voting`, and reuses `finish_night`. The winner is decided in one place only.
+- **Same instant as a last vote:** both functions lock the night first. The second one waits and then sees that the voting has ended, so there is one result.
+- **Ownership:** the database decides. A former owner is refused, and the page then reloads the group, so the button disappears.
+- **Dialog:** Cancel and a second tap do nothing while busy, and the winner is on the page before "Voting has ended" appears.
+- The direct request by a member is tested in the browser tests, not only the missing button.
+
+No finding changes the SQL, so no script has to be run again.
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-56 | Non-blocking | `app/(app)/group/[id].tsx:118-122` | The dialog keeps asking to end a voting that has already ended. Scenario: the page is a bit old, the last member has just voted, and the owner taps "End voting". The reload brings the winner, but the dialog stays open over it with "Only the votes given so far count." Confirming only gives "The voting has already ended." If the voting was ended early on the owner's other device, the dialog even says "1 member hasn't finished voting." Reproduced in a temporary Jest test. Nothing goes wrong with the result. | Close the dialog when the reloaded night is no longer `VOTING`, but only if it is still this dialog: `setConfirm((current) => (current === 'endVoting' ? 'none' : current))`. Tried in the copy: the dialog closes and the existing tests pass. Add a test for it. |
+| R-57 | Non-blocking | `__tests__/screens/group.test.tsx:275-282`, `app/(app)/group/[id].tsx:246-250`, `:279` | Two mistakes in the dialog go unnoticed by the unit tests. With `>= 0` instead of `> 0` it says "0 members haven't finished voting."; this can happen when the last unfinished member is removed or leaves (until Story_028). With `danger: false` the button is no longer red, which the development summary names as a choice. All 61 tests of the page, section and texts still passed. The current code is right. | Add a test with `membersDone` equal to `memberCount` while still `VOTING`, which expects only "Only the votes given so far count." The colour is optional. |
+
+**AC coverage**
+
+| AC | Result |
+| --- | --- |
+| 1 — The owner ends it, the votes so far decide | Met: SQL check, screen and Cypress tests |
+| 2 — Nobody voted: no winner | Met: SQL check; the page for it is tested in Story_019 |
+| 3 — Not offered to members, direct request refused | Met: SQL check, component and Cypress tests |
+
+**Checks run in this review:** `npx tsc --noEmit` pass; `npx tsc --noEmit -p cypress` pass; `npm test` pass (31 suites, 206 tests); the SQL checks t020 (16), t019, t018, t017 and t026 pass on the temporary Postgres. In a temporary copy: five extra tests (last vote while the dialog opens, ended early elsewhere, ownership moved, failed reload, Cancel and a second tap while busy) and seven mistakes made on purpose, of which the tests noticed five (R-57 has the other two).
+
+Judged by reading only: the end and a last vote at the same instant (the temporary Postgres has one connection), a member on the voting screen when the owner ends it, contrast, reading order and small widths. When the reload behind the dialog fails, the dialog keeps the last known number and the error is on the page behind it; this is acceptable, because the database still decides. Not run, because it contacts the real Supabase: `npm run e2e` (M-62). M-60 and M-61 are taken from the developer's report. `.env` and `cypress.env.json` were not opened.
+
+**Recommendation: pass-with-notes** (0 blocking, 2 non-blocking)
+
+**Next action:** fix R-56 and add the test of R-57; both are a few lines. Run `npm test` again and finish M-62, then the story can go to testing.

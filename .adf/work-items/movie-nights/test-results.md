@@ -1,7 +1,7 @@
 # Test Results — movie-nights
 
 - **Tester:** testing agent (ADF Core)
-- **Date:** 2026-12-23, Story_026 on 2026-12-24, Story_017 on 2026-12-27, Story_018 and Story_019 on 2026-12-28
+- **Date:** 2026-12-23, Story_026 on 2026-12-24, Story_017 on 2026-12-27, Story_018, Story_019 and Story_020 on 2026-12-28
 - **Scope:**
   - Story_015 (uncommitted, after the review fixes), tested on commit `bed6f18` plus the uncommitted changes. Also the existing screens that use the changed `InputField`, `Screen` and `ListRow`.
   - Story_016 (uncommitted, after the review fixes), tested on commit `3fd3755` plus the uncommitted changes. Also the retest of D-6 and D-7, and the existing group, profile and login screens.
@@ -9,6 +9,7 @@
   - Story_017 (uncommitted, after the review fixes), tested on commit `f05b65e` plus the uncommitted changes.
   - Story_018 (uncommitted, after the fixes of R-47, R-48, R-49 and R-51), tested on commit `be3662a` plus the uncommitted changes.
   - Story_019 (uncommitted, after the fixes of R-52 to R-55), tested on commit `1cf58dd` plus the uncommitted changes.
+  - Story_020 (uncommitted, after the fixes of R-56 and R-57), tested on commit `02118e5` plus the uncommitted changes.
 - **Defect numbers** continue from `native-foundation/test-results.md` (last used: D-5).
 
 ## Result
@@ -21,10 +22,11 @@
 | Story_017 | Pass | Nothing |
 | Story_018 | Pass with notes | Nothing: D-13 and D-14 are fixed after this test, see `development-summary.md` |
 | Story_019 | Pass | Nothing |
+| Story_020 | Pass | Nothing |
 
-All acceptance criteria of the six stories are met in code and browser; TalkBack is still M-49 for Story_018 and M-56 for Story_019. No blocking defects. This is test evidence, not a release approval.
+All acceptance criteria of the seven stories are met in code and browser; TalkBack is still M-49 for Story_018, M-56 for Story_019 and M-63 for Story_020. No blocking defects. This is test evidence, not a release approval.
 
-The sections up to "Still to do (Story_015)" describe the first test of Story_015 and are kept as history. The retests, Story_016, Story_026, Story_017, Story_018 and Story_019 follow after them.
+The sections up to "Still to do (Story_015)" describe the first test of Story_015 and are kept as history. The retests, Story_016, Story_026, Story_017, Story_018, Story_019 and Story_020 follow after them.
 
 ## Kinds of evidence
 
@@ -762,3 +764,128 @@ None. D-15 is still free.
 | The three small test changes under "Missing tests" | Optional, before committing: a few lines, already tried in a copy |
 | M-56: TalkBack, the real poster and scrolling | In the device test run |
 | **M-58:** on the phone, finish voting so that "You're done." shows, and switch to another app. Let another account give the last vote, then return. Expected: the winner appears by itself | In the device test run |
+
+---
+
+## Story_020 — End the voting early
+
+- **Date:** 2026-12-28
+- **Scope:** uncommitted, after the fixes of R-56 and R-57, tested on commit `02118e5` plus the uncommitted changes. A short round on three points: two actions at the same moment, rights, and the app in the browser.
+- **Result:** Pass. All three acceptance criteria are met in code and browser. No defects. This is test evidence, not a release approval.
+
+Tested against the imitated Supabase with the project's eight SQL files and made-up accounts. "Automated", "Observed" and "Reported" mean the same as above. Reported here are M-60, M-61 and M-62.
+
+### Checks
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` and `npx tsc --noEmit -p cypress` | Pass |
+| `npx jest` | Pass: 31 suites, 209 tests, with a limit of 30 s per test. An earlier run with the normal 5 s, at the same time as the load on the database, had 4 failures in 3 suites: three time-outs and one message that wasn't there in time |
+| All browser tests, on a new build of the current code, run from a copy | Pass: 36 tests |
+| SQL on the temporary Postgres: the 16 checks for Story_020 | Pass |
+| SQL on a separate temporary PostgreSQL 18 with real parallel connections: 19 situations in a fixed order and 1,000 votings at the same instant | Pass |
+| Extra browser tests (temporary) | Pass: 20 |
+
+### Acceptance criteria
+
+| AC | Result | Evidence |
+| --- | --- | --- |
+| 1 — The owner ends it and confirms, the votes so far decide | Pass | Automated: winner, order and yes votes on the page match the database, also after a refresh. Reported: M-61 |
+| 2 — Nobody voted: no winner | Pass | Automated: "No winner." for both accounts |
+| 3 — Not offered to members, direct request refused | Pass | Automated: no button, and "Only the owner of this group can do that."; the voting stays open. Reported: M-61 |
+
+### Two actions at the same moment
+
+Executed on the PostgreSQL 18 on this computer, with its own temporary data folder and port. The existing database was not used.
+
+| Situation | Result |
+| --- | --- |
+| End and a last vote, in both orders | The second waits. The voting ends once; the vote counts only when it came first. Otherwise "The voting has ended." or "The voting has already ended." |
+| End and a vote that isn't the last, in both orders | The same: counted when first, refused when second |
+| End twice (double tap or two devices) | The second waits, then "The voting has already ended." |
+| The first of the two fails in the end | The second goes on normally |
+| End while a member leaves, is removed or joins | Nobody waits; ends once |
+| End while ownership moves or the owner leaves | Ends once. As long as the move isn't final, the old owner can still end it; after that, only the new owner |
+| End, then deleting the group, and the other way round | One waits. The group is gone; a later end gets "This movie night no longer exists." |
+| Running `008_end_voting.sql` during an end, and the other way round | Nobody waits, nothing is lost |
+
+- **Same instant:** 1,000 votings in ten kinds of situations, with 2 to 5 connections each and 3,300 actions; the actions overlapped in 998. Meanwhile `008_end_voting.sql` was run again 10 times. No voting ended twice, no accepted vote was lost or changed, no refused vote was saved, and all 1,758 yes counts and all winners were right. Every refusal had a clear message. No deadlock, and nobody who was never the owner could end it.
+- 21 of the 900 votings whose group still existed stayed open, all because ownership had just moved and the old owner was refused. That is right.
+- **Can this test fail?** Yes. Without `for update` in `end_voting`, in a copy, 99 votings ended more than once, 80 yes counts were wrong, 14 stored winners changed and 127 actions failed with a deadlock.
+
+### Rights
+
+Asked directly as an app user, without the app. After each group of refusals the phase, winner, votes and yes votes were unchanged.
+
+| Who or what | Result |
+| --- | --- |
+| Member, outsider, former owner (still a member, or left) | "Only the owner of this group can do that." |
+| No user id | "You need to be logged in." |
+| Not logged in (`anon`), also with the owner's id | "permission denied" |
+| Unknown or empty id, or the id of the group | "This movie night no longer exists." |
+| Before the start | "The voting hasn't started yet." |
+| Already ended | "The voting has already ended."; the result and the time stay the same |
+| New owner | Allowed |
+
+App users still can't call `finish_night` themselves.
+
+### Also tried
+
+| Situation | Result |
+| --- | --- |
+| Dialog with 3, 2, 1 and 0 unfinished members, on a page that isn't refreshed | "3 members haven't …", "2 members haven't …", "1 member hasn't …", and without a number at 0 (after the last unfinished member left) |
+| Ended meanwhile, then "End voting" (R-56) | The dialog closes, the winner shows, nothing is sent |
+| Ended while the dialog is open | "The voting has already ended." and the winner |
+| Confirming before the number in the dialog is loaded | Ends normally; the late answer changes nothing |
+| Ended, but the answer got lost | The general message, but the page shows the winner, as when starting the voting |
+| Error 500, not ended | The general message, still voting; trying again works |
+| Ended, but loading the result fails | See the notes |
+| Two taps on confirm, 40 and 150 ms apart | One request, one message |
+| Cancel while saving | Ignored |
+| A member is on the voting screen when the owner ends it | The next vote gives "The voting has ended." and the winner; that vote isn't saved |
+| Ownership moved while the dialog is open | Refused with the reason, and the button disappears |
+| Group deleted, then "End voting" and confirm | "This movie night no longer exists." |
+| 360 × 640, 384 × 832 and 412 × 915 | No sideways scrolling. "End voting" and the confirm button are 56 px high, Cancel 48 px |
+| Keyboard | Enter and Space open the dialog, Tab stays inside it, Escape closes it and returns to the button. The focus is lost after ending (R-50, Story_029) |
+
+### Can the tests fail?
+
+| Mistake, in a copy | Result |
+| --- | --- |
+| 3 mistakes in the app | Unit tests noticed 2: the wrong id is sent, and the group isn't loaded again after a refusal. Not noticed: the late answer closes any open dialog, not only this one |
+| 5 mistakes in `008_end_voting.sql` | `voting.cy.ts` noticed 3: no owner check, any member may end it, ended without counting. Not noticed: ending twice is allowed, and no lock |
+
+The code is right on all of these.
+
+### Defects
+
+None. D-15 is still free.
+
+### Missing tests
+
+- **Most useful, one line:** ending twice. At the end of "counts the votes given so far …" in `voting.cy.ts`: `expectRefused('end_voting', 'The voting has already ended.');`. Without this check in the SQL, a second request could pick another winner after a tie. Tried in a copy: it passes, and notices the mistake.
+- **Optional:** in `group.test.tsx`, open "End voting" with a slow answer, cancel, open "Delete group", then let the answer say `FINISHED`: the second dialog must stay open. Tried in a copy: it passes, and notices the mistake.
+- No test in the project notices a missing lock, as with the earlier stories.
+
+### Notes, no defects
+
+- When ending works but loading the result fails, the message says "Voting has ended" while the page still shows "End voting" with the general error. Tapping it again shows the winner. This is the same as when starting the voting.
+- Two clicks in the very same instant, which a finger can't do, send two requests. The voting still ends once; "The voting has already ended." shows briefly before "Voting has ended".
+- In 19 of the 1,000 votings, ownership became final just after the old owner was checked. The voting still ended once, with the right result.
+
+### Test assumptions
+
+- TA-13 (locks work the same in Supabase's version) also applies here. No new ones.
+
+### What was not tested here
+
+- The real Supabase. Only M-60, M-61 and M-62 cover it.
+- Android and TalkBack.
+- The deployed website, because the changes are not pushed.
+
+### Still to do
+
+| Check | When |
+| --- | --- |
+| The test for ending twice | Optional, before committing: one line |
+| **M-63:** on the phone with TalkBack, end a voting early as the owner. Expected: the title and text of the dialog are read, both buttons can be reached, and the winner and "Voting has ended" are read afterwards | In the device test run |

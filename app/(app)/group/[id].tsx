@@ -12,7 +12,7 @@ import {
   renameGroup,
   transferOwnership,
 } from '../../../src/services/groupService';
-import { removeSuggestion, startVoting } from '../../../src/services/movieNightService';
+import { endVoting, removeSuggestion, startVoting } from '../../../src/services/movieNightService';
 import { useAuthStore } from '../../../src/state/useAuthStore';
 import { useMovieNight } from '../../../src/hooks/useMovieNight';
 import { useToast } from '../../../src/hooks/useToast';
@@ -34,7 +34,7 @@ import { StyledButton } from '../../../src/components/StyledButton';
 import { PosterTitle } from '../../../src/components/PosterTitle';
 import { MovieNightSection } from '../../../src/components/MovieNightSection';
 import { PageContent } from '../../../src/components/PageContent';
-import { memberCountLabel } from '../../../src/utils/format';
+import { memberCountLabel, unfinishedVotersLabel } from '../../../src/utils/format';
 import { LoadingState } from '../../../src/components/LoadingState';
 import { ErrorState } from '../../../src/components/ErrorState';
 import { List } from '../../../src/components/List';
@@ -42,11 +42,12 @@ import { ListRow } from '../../../src/components/ListRow';
 import { colors, spacing } from '../../../src/theme';
 
 type Sheet = 'none' | 'invite' | 'rename' | 'member';
-type Confirm = 'none' | 'leave' | 'delete' | 'transfer' | 'remove' | 'removeFilm' | 'startVoting';
+type Confirm = 'none' | 'leave' | 'delete' | 'transfer' | 'remove' | 'removeFilm' | 'startVoting' | 'endVoting';
 
 /**
- * Group page: the group's movie night (Story_016), which the owner can put to the vote (Story_017), members with the owner's crown, the ⋮ menu (invite, rename, leave, delete),
- * member management sheets, confirmation dialogs and toasts.
+ * Group page: the group's movie night (Story_016), where the owner starts the voting (Story_017)
+ * and can end it early (Story_020), members with the owner's crown, the ⋮ menu (invite, rename,
+ * leave, delete), member management sheets, confirmation dialogs and toasts.
  *
  * Content and toasts keep clear of Android's navigation bar using the bottom safe-area
  * inset, because this screen has no tab bar (Story_001, AC5).
@@ -112,6 +113,16 @@ export default function GroupScreen() {
   const openRemoveFilm = (film: Suggestion) => {
     setSelectedFilm(film);
     setConfirm('removeFilm');
+  };
+
+  const openEndVoting = async () => {
+    setConfirm('endVoting');
+    // The dialog says how many members haven't finished, which may have changed meanwhile
+    const latest = await reloadNight();
+    // The voting has ended meanwhile: show the result instead (R-56), unless another dialog is open now
+    if (latest !== null && latest.phase !== 'VOTING') {
+      setConfirm((current) => (current === 'endVoting' ? 'none' : current));
+    }
   };
 
   const askConfirm = (next: Confirm) => {
@@ -207,12 +218,17 @@ export default function GroupScreen() {
         await reloadNight();
         setConfirm('none');
         showToast('Voting has started');
+      } else if (confirm === 'endVoting' && night !== null) {
+        await endVoting(night.id);
+        await reloadNight();
+        setConfirm('none');
+        showToast('Voting has ended');
       }
     } catch (e) {
       setConfirm('none');
-      // The page was out of date: the film is already gone, the voting has already started, or
-      // someone else is the owner now (D-11, Story_017 AC5)
-      if (confirm === 'removeFilm' || confirm === 'startVoting') refresh();
+      // The page was out of date: the film is already gone, the voting has already started or ended,
+      // or someone else is the owner now (D-11, Story_017 AC5)
+      if (confirm === 'removeFilm' || confirm === 'startVoting' || confirm === 'endVoting') refresh();
       showToast(e instanceof Error ? e.message : 'Something went wrong.');
     } finally {
       setIsBusy(false);
@@ -230,6 +246,12 @@ export default function GroupScreen() {
       : isOwner && nextOwner !== undefined
         ? `${nextOwner.name} becomes the owner.`
         : 'You can rejoin later with the invite code.';
+
+  const unfinishedVoters = night !== null ? night.memberCount - night.membersDone : 0;
+  const endVotingMessage = [
+    ...(unfinishedVoters > 0 ? [unfinishedVotersLabel(unfinishedVoters)] : []),
+    'Only the votes given so far count.',
+  ].join(' ');
 
   const dialogs: Record<Exclude<Confirm, 'none'>, { title: string; message?: string; label: string; danger: boolean }> = {
     leave: { title: `Leave ${group?.name ?? 'group'}?`, message: leaveMessage, label: 'Leave', danger: true },
@@ -258,6 +280,7 @@ export default function GroupScreen() {
       label: 'Start voting',
       danger: false,
     },
+    endVoting: { title: 'End voting?', message: endVotingMessage, label: 'End voting', danger: true },
   };
   const dialog = confirm !== 'none' ? dialogs[confirm] : null;
 
@@ -302,6 +325,7 @@ export default function GroupScreen() {
               onRemove={openRemoveFilm}
               onStartVoting={() => setConfirm('startVoting')}
               onVote={() => router.push({ pathname: '/group/[id]/vote', params: { id } })}
+              onEndVoting={openEndVoting}
             />
 
             <Stack gap="sm">

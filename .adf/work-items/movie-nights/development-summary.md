@@ -463,7 +463,7 @@ Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (30 suites, 18
 
 ## Story_019 — See which film won
 
-- **Status:** implementation complete; M-53 to M-55 and M-57 passed (reported by the developer, 2026-12-28). M-59 open. M-56 and M-58 are part of the later device test run.
+- **Status:** implementation complete; M-53 to M-55, M-57 and M-59 passed (reported by the developer, 2026-12-28). M-56 and M-58 are part of the later device test run.
 - **Date:** 2026-12-28
 
 ### What changed
@@ -516,7 +516,7 @@ Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (30 suites, 18
 | M-56 | Device test run: give the last missing vote with TalkBack on, then open the group | The winner is read out by itself, and it isn't annoying that the group page may read it on every visit; the poster fits and everything can be reached by scrolling |
 | M-57 | Run `npm run e2e` again with the real test accounts, after the review fixes | All 34 pass — **Passed** (reported by the developer, 2026-12-28) |
 | M-58 | Device test run: finish voting so "You're done." shows, switch to another app, let another account give the last vote, then return | The winner appears by itself |
-| M-59 | Run `npm run e2e` again with the real test accounts, after the test additions | All 34 pass |
+| M-59 | Run `npm run e2e` again with the real test accounts, after the test additions | All 34 pass — **Passed** (reported by the developer, 2026-12-28) |
 
 ### Story_019 — Review resolutions
 
@@ -542,3 +542,75 @@ Source: `test-results.md` → Story_019: *pass*, no defects, three small checks 
 | Sorting the other films by title went unnoticed | **Changed** the films in `MovieNightSection.test.tsx`; the test now fails when they are sorted by title. |
 
 Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (31 suites, 197 tests) pass, and `voting.cy.ts` passes (13 tests) with the project's SQL on a temporary Postgres.
+
+---
+
+## Story_020 — End the voting early
+
+- **Status:** implementation complete; M-60 to M-62 passed (reported by the developer, 2026-12-28). M-64 open. M-63 is for the device test run.
+- **Date:** 2026-12-28
+
+### What changed
+
+| Part | Change |
+| --- | --- |
+| `supabase/008_end_voting.sql` (new) | `end_voting(target_night)`: owner only, while voting is open, with the same lock as `cast_vote`. It uses the existing `finish_night` for the result. Can be run again safely. |
+| `MovieNightSection.tsx` | "End voting" button for the owner during the voting |
+| `group/[id].tsx` | Dialog that says how many members haven't finished; then the winner and a short message |
+| `movieNightService.ts`, `format.ts` | `endVoting` and the text for the dialog |
+
+### Acceptance criteria
+
+| AC | Covered by |
+| --- | --- |
+| 1 — The owner ends it, the votes so far decide | SQL check, `group.test.tsx`, `voting.cy.ts` |
+| 2 — Nobody voted: no winner | SQL check; the page for it is tested in Story_019 |
+| 3 — Not offered to members, direct request refused | SQL check, `MovieNightSection.test.tsx`, `voting.cy.ts` |
+
+### Choices
+
+- Opening the dialog loads the night again, so the number of members is up to date.
+- The confirm button is red, because the others can't vote anymore after it.
+
+### Verification
+
+- `npx tsc --noEmit` (app and Cypress) and `npm test` (31 suites, 206 tests) pass.
+- 16 new SQL checks and the earlier 128 pass on a temporary Postgres.
+- All 36 browser tests pass with the project's SQL on that Postgres. Button and dialog checked by eye at 360 px.
+- The unit tests noticed 9 of 10 mistakes made on purpose; the test for the tenth was corrected and now notices it.
+- Not checked: Android, and the last vote at the same instant as the end (the temporary Postgres has one connection; the lock covers it).
+
+### Manual steps
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-60 | Run `supabase/008_end_voting.sql` in the SQL Editor | No errors; nothing changes in existing groups — **Passed** (reported by the developer, 2026-12-28) |
+| M-61 | In the browser: as the owner, end a voting that isn't finished; open the group with the other account during the voting too | The dialog says how many members haven't finished, then the winner appears; the other account has no "End voting" button — **Passed** (reported by the developer, 2026-12-28) |
+| M-62 | Run `npm run e2e` with the real test accounts, after M-60 | All 36 pass — **Passed** (reported by the developer, 2026-12-28) |
+
+### Story_020 — Review resolutions
+
+Source: `code-review.md` → Story_020: *pass-with-notes*, no blocking findings. The SQL has not changed.
+
+| Finding | Resolution |
+| --- | --- |
+| R-56 | **Fixed**: the dialog closes when the reloaded night is no longer in the voting phase. It stays open when the reload fails. Two tests added. |
+| R-57 | **Test added** for a voting where everyone has finished: the dialog leaves out the number. The red button has no test: a wrong colour is easy to see. |
+
+Verification: `npx tsc --noEmit` and `npm test` (31 suites, 209 tests) pass. Three mistakes made on purpose in these parts were all noticed. The browser tests passed after these fixes (M-62, reported by the developer).
+
+### Story_020 — Test resolutions
+
+Source: `test-results.md` → Story_020: *pass*, no defects, two small tests missing. The app code and the SQL have not changed.
+
+| Finding | Resolution |
+| --- | --- |
+| Nothing checked that ending a voting twice is refused | **Added** to `voting.cy.ts`. |
+| Nothing checked that a late answer leaves another dialog open | **Added** to `group.test.tsx`; it fails when the late answer closes every dialog. |
+
+Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (31 suites, 210 tests) pass, and `voting.cy.ts` passes (15 tests) with the project's SQL on a temporary Postgres.
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-63 | Device test run: as the owner, end a voting early with TalkBack on | The dialog and the winner are read aloud |
+| M-64 | Run `npm run e2e` again with the real test accounts, after the test additions | All 36 pass |

@@ -22,6 +22,7 @@ const show = (props: Partial<ComponentProps<typeof MovieNightSection>>) =>
       onRemove={jest.fn()}
       onStartVoting={jest.fn()}
       onVote={jest.fn()}
+      onEndVoting={jest.fn()}
       {...props}
     />
   );
@@ -165,10 +166,29 @@ describe('MovieNightSection (Story_016)', () => {
       expect(screen.queryByTestId('vote-button')).toBeNull();
     });
 
+    it.each([
+      ['before voting', [heat, alien]],
+      ['after voting', [{ ...heat, myVote: false }, { ...alien, myVote: true }]],
+    ])('lets the owner end it early, %s (Story_020)', async (_when, films) => {
+      const onEndVoting = jest.fn();
+      await show({ night: { ...voting, films }, isOwner: true, onEndVoting });
+
+      await fireEvent.press(screen.getByTestId('end-voting-button'));
+
+      expect(onEndVoting).toHaveBeenCalled();
+    });
+
+    it('does not offer other members to end it (Story_020, AC3)', async () => {
+      await show({ night: voting });
+
+      expect(screen.queryByTestId('end-voting-button')).toBeNull();
+    });
+
     it('says nothing about votes while films can still be suggested', async () => {
       await show({ night: { ...open, films: [heat, alien] }, isOwner: true });
 
       expect(screen.queryByTestId('vote-button')).toBeNull();
+      expect(screen.queryByTestId('end-voting-button')).toBeNull();
       expect(screen.queryByTestId('voting-progress')).toBeNull();
     });
   });
@@ -204,7 +224,7 @@ describe('MovieNightSection (Story_016)', () => {
     it('is over: no voting, suggesting or starting', async () => {
       await show({ night: finished, isOwner: true });
 
-      for (const id of ['voting-status', 'vote-button', 'suggest-film-button', 'start-voting-button']) {
+      for (const id of ['voting-status', 'vote-button', 'end-voting-button', 'suggest-film-button', 'start-voting-button']) {
         expect(screen.queryByTestId(id)).toBeNull();
       }
     });
@@ -239,6 +259,7 @@ describe('MovieNightSection (Story_016)', () => {
         onRemove={jest.fn()}
         onStartVoting={jest.fn()}
         onVote={jest.fn()}
+        onEndVoting={jest.fn()}
       />
     );
     expect(screen.getByText('No connection.')).toBeTruthy();

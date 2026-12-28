@@ -1,4 +1,4 @@
-import { filmCountLabel, memberCountLabel, yesVotesLabel } from './format';
+import { filmCountLabel, memberCountLabel, unfinishedVotersLabel, yesVotesLabel } from './format';
 
 describe('filmCountLabel (Story_016)', () => {
   it('uses the singular for one film only', () => {
@@ -20,5 +20,14 @@ describe('memberCountLabel (REF-001)', () => {
 describe('yesVotesLabel (Story_019)', () => {
   it('uses the singular for one vote only', () => {
     expect([0, 1, 3].map(yesVotesLabel)).toEqual(['0 yes votes', '1 yes vote', '3 yes votes']);
+  });
+});
+
+describe('unfinishedVotersLabel (Story_020)', () => {
+  it('uses the singular for one member only', () => {
+    expect([1, 2].map(unfinishedVotersLabel)).toEqual([
+      "1 member hasn't finished voting.",
+      "2 members haven't finished voting.",
+    ]);
   });
 });

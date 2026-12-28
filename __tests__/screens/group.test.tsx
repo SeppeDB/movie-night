@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import GroupScreen from '../../app/(app)/group/[id]';
 import { router } from 'expo-router';
 import { deleteGroup, getGroup, leaveGroup, removeMember, transferOwnership } from '../../src/services/groupService';
-import { getMovieNight, removeSuggestion, startVoting } from '../../src/services/movieNightService';
+import { endVoting, getMovieNight, removeSuggestion, startVoting } from '../../src/services/movieNightService';
 import { useAuthStore } from '../../src/state/useAuthStore';
 import type { GroupDetails } from '../../src/types/Group';
 import type { MovieNight } from '../../src/types/MovieNight';
@@ -19,6 +19,7 @@ jest.mock('../../src/services/movieNightService', () => ({
   getMovieNight: jest.fn(),
   removeSuggestion: jest.fn(),
   startVoting: jest.fn(),
+  endVoting: jest.fn(),
 }));
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn() },
@@ -30,6 +31,7 @@ const loadGroup = jest.mocked(getGroup);
 const loadNight = jest.mocked(getMovieNight);
 const remove = jest.mocked(removeSuggestion);
 const start = jest.mocked(startVoting);
+const end = jest.mocked(endVoting);
 
 const group: GroupDetails = {
   id: 'g1',
@@ -253,6 +255,105 @@ describe('Group page (Story_016)', () => {
       expect(screen.getByText('Only the owner of this group can do that.')).toBeTruthy();
       expect(await screen.findByText('Alien')).toBeTruthy();
       expect(screen.queryByTestId('start-voting-button')).toBeNull();
+    });
+  });
+
+  describe('ending the voting early (Story_020)', () => {
+    const voting: MovieNight = { ...night, phase: 'VOTING' };
+    const finished: MovieNight = { ...night, phase: 'FINISHED', winnerId: 's1', films: [{ ...night.films[0], yesVotes: 1 }] };
+
+    beforeEach(async () => {
+      end.mockReset().mockResolvedValue();
+      loadNight.mockResolvedValue(voting);
+      useAuthStore.setState({ user: { id: 'u1', email: 'anna@example.test', name: 'Anna' } });
+      await render(<GroupScreen />);
+      await screen.findByTestId('end-voting-button');
+    });
+
+    const open = () => fireEvent.press(screen.getByTestId('end-voting-button'));
+
+    it('says how many members have not finished, with the latest number', async () => {
+      loadNight.mockResolvedValue({ ...voting, memberCount: 4, membersDone: 1 });
+      await open();
+
+      expect(screen.getByText('End voting?')).toBeTruthy();
+      expect(await screen.findByText("3 members haven't finished voting. Only the votes given so far count.")).toBeTruthy();
+      expect(end).not.toHaveBeenCalled();
+    });
+
+    it('leaves out the number when everyone has finished (R-57)', async () => {
+      loadNight.mockResolvedValue({ ...voting, membersDone: voting.memberCount });
+      await open();
+
+      expect(await screen.findByText('Only the votes given so far count.')).toBeTruthy();
+    });
+
+    it('closes the dialog when the voting has ended meanwhile (R-56)', async () => {
+      loadNight.mockResolvedValue(finished);
+      await open();
+
+      expect(await screen.findByTestId('winner')).toBeTruthy();
+      expect(screen.queryByTestId('dialog')).toBeNull();
+      expect(end).not.toHaveBeenCalled();
+    });
+
+    it('leaves another dialog open when the voting has ended meanwhile (R-56)', async () => {
+      let finishLoading = (_night: MovieNight) => {};
+      loadNight.mockReturnValue(new Promise((resolve) => { finishLoading = resolve; }));
+      // The block body doesn't return the promise, so the test doesn't wait for the slow answer
+      await act(async () => { screen.getByTestId('end-voting-button').props.onClick(); });
+      await fireEvent.press(screen.getByTestId('dialog-cancel'));
+      await fireEvent.press(screen.getByTestId('group-menu-button'));
+      await fireEvent.press(screen.getByTestId('menu-leave'));
+
+      await act(async () => { finishLoading(finished); });
+
+      expect(screen.getByTestId('winner')).toBeTruthy();
+      expect(screen.getByTestId('dialog')).toBeTruthy();
+    });
+
+    it('keeps the dialog open when loading the night again fails (R-56)', async () => {
+      loadNight.mockRejectedValue(new Error('No connection.'));
+      await open();
+
+      expect(screen.getByText('End voting?')).toBeTruthy();
+    });
+
+    it('shows the winner before the message, after confirming (AC1)', async () => {
+      await open();
+      let finishLoading = (_night: MovieNight) => {};
+      loadNight.mockReturnValue(new Promise((resolve) => { finishLoading = resolve; }));
+      // The block body doesn't return the promise, so the test doesn't wait for the slow answer
+      await act(async () => { screen.getByTestId('dialog-confirm').props.onClick(); });
+      expect(end).toHaveBeenCalledWith('n1');
+      expect(screen.queryByText('Voting has ended')).toBeNull();
+
+      await act(async () => { finishLoading(finished); });
+
+      expect(screen.queryByTestId('dialog')).toBeNull();
+      expect(screen.getByText('Voting has ended')).toBeTruthy();
+      expect(screen.getByTestId('winner')).toBeTruthy();
+      expect(screen.queryByTestId('end-voting-button')).toBeNull();
+    });
+
+    it('does nothing after Cancel', async () => {
+      await open();
+      await fireEvent.press(screen.getByTestId('dialog-cancel'));
+
+      expect(end).not.toHaveBeenCalled();
+      expect(screen.getByTestId('voting-status')).toBeTruthy();
+    });
+
+    it('shows the winner when the last vote came first', async () => {
+      await open();
+      end.mockRejectedValue(new Error('The voting has already ended.'));
+      loadNight.mockResolvedValue(finished);
+
+      await fireEvent.press(screen.getByTestId('dialog-confirm'));
+
+      expect(screen.getByText('The voting has already ended.')).toBeTruthy();
+      expect(screen.queryByTestId('dialog')).toBeNull();
+      expect(await screen.findByTestId('winner')).toBeTruthy();
     });
   });
 

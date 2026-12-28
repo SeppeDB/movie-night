@@ -72,3 +72,14 @@ export async function castVote(suggestionId: string, wantsToWatch: boolean): Pro
   });
   if (error !== null) throw toUserError(error);
 }
+
+/**
+ * Ends the voting before everyone is done (Story_020, ADR009). Only the votes given so far count.
+ * The database checks the rules: only the group owner, and only while the voting is open.
+ *
+ * @throws When it is refused, with the reason for the user.
+ */
+export async function endVoting(nightId: string): Promise<void> {
+  const { error } = await supabase.rpc('end_voting', { target_night: nightId });
+  if (error !== null) throw toUserError(error);
+}

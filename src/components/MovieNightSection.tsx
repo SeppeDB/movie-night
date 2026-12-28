@@ -26,6 +26,7 @@ interface MovieNightSectionProps {
   onRemove: (film: Suggestion) => void;
   onStartVoting: () => void;
   onVote: () => void;
+  onEndVoting: () => void;
 }
 
 function suggesterName({ suggestedBy }: Suggestion, currentUserId?: string): string {
@@ -44,7 +45,7 @@ function suggesterName({ suggestedBy }: Suggestion, currentUserId?: string): str
  * then. Everyone sees that the voting has started (Story_017, BR-START-001, BR-START-002).
  *
  * During the voting, members see whether they still have to vote and how many members are done
- * (Story_018, AC3).
+ * (Story_018, AC3). The owner can end the voting early (Story_020, BR-FINISH-002).
  *
  * After the voting, everyone sees the winner and the other films ranked by yes votes (Story_019,
  * AC2). The films already arrive in that order.
@@ -62,6 +63,7 @@ export function MovieNightSection({
   onRemove,
   onStartVoting,
   onVote,
+  onEndVoting,
 }: MovieNightSectionProps) {
   if (night === null) return error !== '' ? <ErrorState message={error} onRetry={onRetry} /> : <LoadingState />;
 
@@ -86,6 +88,9 @@ export function MovieNightSection({
             </Text>
           </Stack>
           {filmsToVote > 0 && <StyledButton label="Vote" onPress={onVote} testID="vote-button" />}
+          {isOwner && (
+            <StyledButton label="End voting" variant="secondary" onPress={onEndVoting} testID="end-voting-button" />
+          )}
         </Stack>
       )}
       {isFinished && <WinnerCard night={night} />}
