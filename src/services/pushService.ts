@@ -2,12 +2,14 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import { isRunningInExpoGo } from 'expo';
-import type { DevicePushToken } from 'expo-notifications';
+import type { DevicePushToken, NotificationResponse } from 'expo-notifications';
 import { supabase } from './api';
 import { toUserError } from './errors';
 import { colors } from '../theme';
 
 const ASKED_KEY = 'notifications-asked';
+const TAPPED_KEY = 'notifications-tapped';
+const MAX_REMEMBERED_TAPS = 10;
 // The same name as in `010_notifications.sql`: Android doesn't show messages for an unknown channel
 const VOTING_CHANNEL = 'voting';
 
@@ -102,4 +104,49 @@ export async function watchPushAddress(onChange: (address: DevicePushToken) => v
   if (Notifications === null) return () => {};
   const subscription = Notifications.addPushTokenListener(onChange);
   return () => subscription.remove();
+}
+
+/**
+ * Whether this notification was already opened on this phone. Android can give the app the same tap
+ * again when it is opened from the recent apps after being closed. That can be an older one than the
+ * last, so the app remembers a few (Story_024, AC5, R-69).
+ */
+async function isTappedBefore(notificationId: string): Promise<boolean> {
+  try {
+    const tapped: string[] = JSON.parse((await SecureStore.getItemAsync(TAPPED_KEY)) ?? '[]');
+    if (tapped.includes(notificationId)) return true;
+    await SecureStore.setItemAsync(TAPPED_KEY, JSON.stringify([notificationId, ...tapped].slice(0, MAX_REMEMBERED_TAPS)));
+  } catch (error) {
+    // Opening the group matters more than remembering the tap
+    console.warn('Tapped notification not remembered:', error);
+  }
+  return false;
+}
+
+/**
+ * Calls `onTap` with the group of a tapped notification: the tap that opened the app, and every tap
+ * after that. Each notification counts once (Story_024, ADR011 §3).
+ *
+ * @returns A function that stops listening.
+ */
+export function watchNotificationTaps(onTap: (groupId: string) => void): () => void {
+  const Notifications = loadNotifications();
+  if (Notifications === null) return () => {};
+  let isActive = true;
+
+  const handleTap = async ({ notification }: NotificationResponse) => {
+    Notifications.clearLastNotificationResponse();
+    const { identifier, content } = notification.request;
+    const groupId = content.data?.groupId;
+    if (typeof groupId !== 'string' || groupId === '') return;
+    if (!(await isTappedBefore(identifier)) && isActive) onTap(groupId);
+  };
+
+  const openedWith = Notifications.getLastNotificationResponse();
+  if (openedWith !== null) handleTap(openedWith);
+  const subscription = Notifications.addNotificationResponseReceivedListener(handleTap);
+  return () => {
+    isActive = false;
+    subscription.remove();
+  };
 }

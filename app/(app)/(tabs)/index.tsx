@@ -60,6 +60,8 @@ export default function GroupsScreen() {
   useFocusEffect(
     useCallback(() => {
       loadGroups();
+      // A tapped notification can open a group while the sheet is open (R-68)
+      return () => setIsSheetOpen(false);
     }, [loadGroups])
   );
 

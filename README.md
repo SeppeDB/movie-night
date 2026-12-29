@@ -59,6 +59,7 @@ When the group's owner starts the voting, the other members get a notification o
 5. In the browser, suggest two films.
 6. Close the app on the phone by swiping it away, and lock the phone.
 7. In the browser, tap **Start voting** and confirm. The phone shows a notification with the group's name.
+8. Tap the notification. The app opens that group, where you can vote.
 
 The owner, who starts the voting, gets no notification. The app asks only once per phone. If you said no, allow notifications in Android's settings and go back to the app.
 

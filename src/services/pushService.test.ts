@@ -8,6 +8,7 @@ import {
   registerPushDevice,
   rememberAsked,
   shouldAskForNotifications,
+  watchNotificationTaps,
   watchPushAddress,
 } from './pushService';
 import * as webVersion from './pushService.web';
@@ -25,6 +26,9 @@ jest.mock('expo-notifications', () => ({
   requestPermissionsAsync: jest.fn(),
   getExpoPushTokenAsync: jest.fn(),
   addPushTokenListener: jest.fn(),
+  getLastNotificationResponse: jest.fn(),
+  clearLastNotificationResponse: jest.fn(),
+  addNotificationResponseReceivedListener: jest.fn(),
 }));
 
 const TOKEN = 'ExponentPushToken[abc]';
@@ -157,8 +161,9 @@ describe('pushService (Story_023)', () => {
     await askForNotifications();
     await registerPushDevice();
     (await watchPushAddress(jest.fn()))();
+    watchNotificationTaps(jest.fn())();
 
-    for (const name of ['setNotificationHandler', 'getPermissionsAsync', 'requestPermissionsAsync', 'addPushTokenListener'] as const) {
+    for (const name of ['setNotificationHandler', 'getPermissionsAsync', 'requestPermissionsAsync', 'addPushTokenListener', 'getLastNotificationResponse'] as const) {
       expect(library[name]).not.toHaveBeenCalled();
     }
     expect(rpc).not.toHaveBeenCalled();
@@ -167,5 +172,94 @@ describe('pushService (Story_023)', () => {
   it('has the same functions in the browser, where it never asks (AC5)', async () => {
     expect(Object.keys(webVersion).sort()).toEqual(Object.keys(jest.requireActual('./pushService')).sort());
     expect(await webVersion.shouldAskForNotifications()).toBe(false);
+  });
+});
+
+describe('watchNotificationTaps (Story_024)', () => {
+  const onTap = jest.fn();
+  const remove = jest.fn();
+  // Only these fields of a tapped notification are used
+  const tapped = (identifier: string, data: unknown) =>
+    ({ notification: { request: { identifier, content: { data } } } }) as never;
+  const tapWhileOpen = async (response: never) => {
+    library.addNotificationResponseReceivedListener.mock.lastCall?.[0](response);
+    await settle();
+  };
+  const settle = () => new Promise((resolve) => { setTimeout(resolve, 0); });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.replaceProperty(Platform, 'OS', 'android');
+    isExpoGo.mockReturnValue(false);
+    // Remembers like the real storage
+    let saved: string | null = null;
+    stored.mockImplementation(async () => saved);
+    jest.mocked(SecureStore.setItemAsync).mockImplementation(async (_key, value) => { saved = value; });
+    library.getLastNotificationResponse.mockReturnValue(null);
+    library.addNotificationResponseReceivedListener.mockReturnValue({ remove } as never);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('gives the group when the app is open or in the background (AC1)', async () => {
+    watchNotificationTaps(onTap);
+    expect(onTap).not.toHaveBeenCalled();
+
+    await tapWhileOpen(tapped('n1', { groupId: 'g1' }));
+    await tapWhileOpen(tapped('n2', { groupId: 'g2' }));
+
+    expect(onTap.mock.calls).toEqual([['g1'], ['g2']]);
+  });
+
+  it('gives the group when the tap started the app, only once (AC1, AC5)', async () => {
+    library.getLastNotificationResponse.mockReturnValue(tapped('n1', { groupId: 'g1' }));
+    watchNotificationTaps(onTap);
+    await settle();
+    expect(onTap.mock.calls).toEqual([['g1']]);
+    expect(library.clearLastNotificationResponse).toHaveBeenCalledTimes(1);
+
+    // Android gives the same tap again, for example when opened from the recent apps
+    watchNotificationTaps(onTap);
+    await settle();
+    expect(onTap).toHaveBeenCalledTimes(1);
+  });
+
+  it('also recognises an older notification, and remembers the last ten (R-69)', async () => {
+    watchNotificationTaps(onTap);
+    for (let i = 1; i <= 10; i += 1) await tapWhileOpen(tapped(`n${i}`, { groupId: `g${i}` }));
+    onTap.mockClear();
+
+    await tapWhileOpen(tapped('n1', { groupId: 'g1' }));
+    expect(onTap).not.toHaveBeenCalled();
+
+    await tapWhileOpen(tapped('n11', { groupId: 'g11' }));
+    await tapWhileOpen(tapped('n11', { groupId: 'g11' }));
+    expect(onTap.mock.calls).toEqual([['g11']]);
+    expect(JSON.parse(jest.mocked(SecureStore.setItemAsync).mock.lastCall?.[1] ?? '')).toHaveLength(10);
+  });
+
+  it.each([[null], [{}], [{ groupId: 7 }], [{ groupId: '' }]])('ignores a message without a valid group: %j', async (data) => {
+    watchNotificationTaps(onTap);
+    await tapWhileOpen(tapped('n1', data));
+
+    expect(onTap).not.toHaveBeenCalled();
+  });
+
+  it('still opens the group when the tap can not be remembered', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    stored.mockRejectedValue(new Error('Storage'));
+    watchNotificationTaps(onTap);
+    await tapWhileOpen(tapped('n1', { groupId: 'g1' }));
+
+    expect(onTap).toHaveBeenCalledWith('g1');
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops, also for a tap that is still being handled', async () => {
+    library.getLastNotificationResponse.mockReturnValue(tapped('n1', { groupId: 'g1' }));
+    watchNotificationTaps(onTap)();
+    await settle();
+
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(onTap).not.toHaveBeenCalled();
   });
 });

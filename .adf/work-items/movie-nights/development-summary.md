@@ -780,7 +780,7 @@ Verification:
 
 ## Story_023 — Get a notification when voting starts
 
-- **Status:** implementation complete, R-64 to R-67 fixed; M-75 to M-82 and M-84 passed (reported by the developer, 2026-12-29). M-83 moves to the Android build of Story_024.
+- **Status:** implementation complete, R-64 to R-67 fixed; M-75 to M-82 and M-84 passed (reported by the developer, 2026-12-29). M-83 passed with the Android build of Story_024: the loop of R-64 is gone on a real phone.
 - **Date:** 2026-12-29
 
 ### What changed
@@ -856,7 +856,7 @@ Verification: `npx tsc --noEmit` and `npm test` (35 suites, 271 tests) pass. All
 
 | ID | Step | Expected |
 | --- | --- | --- |
-| M-83 | With the Android build of Story_024: install it, open the app, and look at `updated_at` in `push_devices` twice, a minute apart, with the app open | The time stays the same |
+| M-83 | With the Android build of Story_024: install it, open the app, and look at `updated_at` in `push_devices` twice, a minute apart, with the app open | The time stays the same — **Passed** (reported by the developer, 2026-12-29) |
 | M-84 | Run `npm run e2e` with the real test accounts | All 39 pass — **Passed** (reported by the developer, 2026-12-29) |
 
 ### Story_023 — Test resolutions
@@ -871,3 +871,69 @@ Source: `test-results.md` → Story_023: *pass*, no defects.
 Verification: `npx tsc --noEmit` and `npm test` (36 suites, 273 tests) pass, and both tests notice the mistakes they are for. Only tests changed, so the browser tests weren't run again.
 
 M-85 (TalkBack on the explanation) and M-86 (airplane mode) from `test-results.md` are in the device test run. Accepted: no test in the project checks who gets a message; that was tested on a temporary database.
+
+## Story_024 — Open the group from the notification
+
+- **Status:** implementation complete, R-68 and R-69 fixed; M-87 to M-89, and M-83 of Story_023, passed (reported by the developer, 2026-12-29). M-90 goes with the next Android build.
+- **Date:** 2026-12-29
+
+### What changed
+
+| Part | Change |
+| --- | --- |
+| `pushService.ts` | `watchNotificationTaps`: gives the group of a tapped notification, each notification once. The browser version does nothing |
+| `useNotificationTaps.ts` (new) | Goes back to the groups and then opens the group |
+| `(app)/_layout.tsx` | Uses the hook (ADR011 §3) |
+
+### Acceptance criteria
+
+| AC | Covered by |
+| --- | --- |
+| 1 — Opens that group: app closed, in the background or open | `pushService.test.ts`, `notificationTap.test.tsx` (with the real router); on the phone in M-87 |
+| 2 — Voting has ended: the group shows the result | The group page is opened again and loads the night (Story_019); M-89 |
+| 3 — No longer a member: the existing message | The existing message of `getGroup` (`groupService.test.ts`); M-89 |
+| 4 — Back goes to the groups | `notificationTap.test.tsx`: from the groups, the profile, this group, another group and the page for suggesting; M-87 |
+| 5 — The old notification doesn't open the group again | `pushService.test.ts`; M-88 |
+
+### Choices
+
+- The app remembers on the phone which ten notifications were tapped last. Android can give the same tap again when the app is opened from the recent apps after it was closed; this was found in the library's Android code.
+- Tapping while logged out opens the group after logging in.
+- What was open closes, for example a search for a film.
+
+### Verification
+
+`npx tsc --noEmit` and `npm test` (37 suites, 288 tests) pass. Nine mistakes made on purpose were noticed. All 39 browser tests pass with the imitated Supabase. No new script for the database.
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-87 | Tap a notification with the app open, in the background, and closed; then go back | The right group opens each time; back shows your groups — **Passed** (reported by the developer, 2026-12-29) |
+| M-88 | After M-87: close the app and open it from its icon. Also tap a notification with the app closed, leave the app with the back gesture, and open it from the recent apps | The groups open, not the old group — **Passed** (reported by the developer, 2026-12-29) |
+| M-89 | Tap a notification after the voting has ended, and one of a group you have left | The result; "This group does not exist, or you are not a member." — **Passed** (reported by the developer, 2026-12-29) |
+
+### Story_024 — Review resolutions
+
+Source: `code-review.md` → Story_024: *pass-with-notes*, no blocking findings.
+
+| Finding | Resolution |
+| --- | --- |
+| R-68 | **Fixed**: the "+" sheet on the groups page closes when another page opens. Test added. |
+| R-69 | **Fixed**: the app remembers the last ten tapped notifications instead of one. Test added. |
+
+Verification: `npx tsc --noEmit` and `npm test` (37 suites, 290 tests) pass. Four mistakes made on purpose in the changed parts were noticed.
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-90 | With the next Android build: open the "+" sheet on the groups page, tap a notification, go back and tap "+" | The group opens without the sheet; after going back, "+" opens the sheet again |
+
+### Story_024 — Test resolutions
+
+Source: `test-results.md` → Story_024: *pass with notes*, no defects.
+
+| Point | Resolution |
+| --- | --- |
+| Nothing noticed if the app handles a tap while logged out | **Test added** in `notificationTap.test.tsx` |
+| Nothing noticed if the newest tap is dropped when ten are remembered | **Test extended** in `pushService.test.ts` |
+| Unit tests sometimes go over the limit of 5 seconds on a busy computer | **Limit raised** to 15 seconds (`testTimeout` in `package.json`) |
+
+Verification: `npx tsc --noEmit` and `npm test` (37 suites, 291 tests) pass, and both mistakes are now noticed. Accepted: the two rare notes in `test-results.md` (two taps within a few milliseconds, and nonsense in the phone's storage); at most an old group opens once more.

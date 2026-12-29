@@ -1,7 +1,7 @@
 # Test Results — movie-nights
 
 - **Tester:** testing agent (ADF Core)
-- **Date:** 2026-12-23, Story_026 on 2026-12-24, Story_017 on 2026-12-27, Story_018 to Story_022 on 2026-12-28, Story_023 on 2026-12-29
+- **Date:** 2026-12-23, Story_026 on 2026-12-24, Story_017 on 2026-12-27, Story_018 to Story_022 on 2026-12-28, Story_023 and Story_024 on 2026-12-29
 - **Scope:**
   - Story_015 (uncommitted, after the review fixes), tested on commit `bed6f18` plus the uncommitted changes. Also the existing screens that use the changed `InputField`, `Screen` and `ListRow`.
   - Story_016 (uncommitted, after the review fixes), tested on commit `3fd3755` plus the uncommitted changes. Also the retest of D-6 and D-7, and the existing group, profile and login screens.
@@ -13,6 +13,7 @@
   - Story_021 (uncommitted, after the fixes of R-58 and R-59), tested on commit `f028378` plus the uncommitted changes.
   - Story_022 (uncommitted, after the fixes of R-60 to R-63), tested on commit `edb2485` plus the uncommitted changes.
   - Story_023 (uncommitted, after the fixes of R-64 to R-67), tested on commit `2a1c4a7` plus the uncommitted changes.
+  - Story_024 (uncommitted, after the fixes of R-68 and R-69), tested on commit `8ed3f87` plus the uncommitted changes.
 - **Defect numbers** continue from `native-foundation/test-results.md` (last used: D-5).
 
 ## Result
@@ -28,7 +29,8 @@
 | Story_020 | Pass | Nothing |
 | Story_021 | Pass | Nothing |
 | Story_022 | Fail | D-15 (high), D-16 (high), D-17 (medium). Fixed after this test, see `development-summary.md`; not tested again by the testing agent |
-| Story_023 | Pass | Nothing. M-83 (the loop of R-64 on a real phone) follows with the Android build of Story_024 |
+| Story_023 | Pass | Nothing. M-83 (the loop of R-64 on a real phone) passed, reported by the developer |
+| Story_024 | Pass with notes | M-90 (the "+" sheet on a real phone), with the next Android build. One unit test of Story_023 failed on its time limit here |
 
 All acceptance criteria of the first eight stories are met in code and browser; TalkBack is still M-49 for Story_018, M-56 for Story_019, M-63 for Story_020 and M-68 for Story_021. No blocking defects in those stories. Story_022 doesn't meet AC1 and AC2 with touch in the tested browser: fix D-15 to D-17 before committing. Story_023 meets its acceptance criteria. This is test evidence, not a release approval.
 
@@ -1306,3 +1308,94 @@ The first two were tried in a copy, where they notice the first three mistakes a
 | **M-83:** `updated_at` stays the same while the app is open | With the Android build of Story_024 |
 | **M-85:** after installing again, with TalkBack on, open a group. Expected: the title and text of the explanation are read, and both buttons can be reached | In the device test run |
 | **M-86:** put the phone in airplane mode, start the voting in the browser, and go online again. Expected: the notification still arrives. Then, after installing again, tap "Turn on" in airplane mode, go online and return to the app. Expected: the phone is in `push_devices` | In the device test run |
+
+## Story_024 — Open the group from the notification
+
+- **Date:** 2026-12-29
+- **Scope:** uncommitted, after the fixes of R-68 and R-69, tested on commit `8ed3f87` plus the uncommitted changes. A light round: a small story, no database changes, already tried on a phone.
+- **Result:** Pass with notes. All acceptance criteria are met. No defects. The unit tests didn't pass in one complete run here, because of the time limit of 5 seconds: see "Checks". This is test evidence, not a release approval.
+
+Reported by the developer: M-83 and M-87 to M-89. Nothing was sent to the real Supabase, Expo or Firebase.
+
+### Checks
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` and `npx tsc --noEmit -p cypress` | Pass |
+| `npx jest`, two shards at the same time, 37 suites, 290 tests | **No complete pass.** First run, with an empty cache: 6 failed, 5 on the time limit and 1 in the same file right after such a test. Second run: 289 passed, 1 failed on the time limit (`NotificationPrompt`, "explains first", Story_023). The review saw the same with a test of that file. Every other test passed in the second run |
+| All browser tests, on a web build of the current code, imitated Supabase | Pass: 39 tests |
+| 100 extra browser checks of taps (temporary) | Pass |
+
+For the extra checks, a copy of the app ran in Edge without a window, with its real pages and router and the library's real JavaScript for taps. Only the native part, the phone's storage and Supabase were imitated. The copy used the Android `pushService.ts` in the browser, without the check for Android and without registering the phone.
+
+### Acceptance criteria
+
+| AC | Result | Evidence |
+| --- | --- | --- |
+| 1 — The group opens: app closed, in the background or open | Pass | Observed: app started by a tap, and app open. Background: Reported, M-87; for the JavaScript it is the same as open |
+| 2 — Voting has ended: the result | Pass | Observed: started by the tap, already open, and ended while the group page was open. Reported: M-89 |
+| 3 — No longer a member: the message | Pass | Observed: the message, and nothing about the group. Reported: M-89 |
+| 4 — Back goes to the groups | Pass | Observed from every page below. Reported: M-87 |
+| 5 — The old notification doesn't open the group again | Pass | Observed: normal start, the same tap given again, and the order A, B, A. Reported: M-88. See the notes for two rare exceptions |
+
+### Taps
+
+| Situation | Result |
+| --- | --- |
+| From the groups, the profile, another group, the same group, suggesting and voting | Only the group is open; back goes to the groups |
+| "+" sheet open, at the first step and at "Start a group" (R-68) | The sheet closes and doesn't come back. "+" opens it again at the first step |
+| Dialog, menu or sheet of a group open, tap for the same and for another group | All closed |
+| Question about notifications open | The group opens and asks again there, because it wasn't answered |
+| Logged out, then logging in as the same user | The group opens. Also 16 logins with storage of 0, 1, 5 and 100 ms |
+| Logged out, then another user who isn't in that group | "This group does not exist, or you are not a member." |
+| Two different ones at the same moment | The last one opens, one back to the groups. See the first note |
+| The same one twice at the same moment | Opens once for the user: one back to the groups |
+| Order A, B, A (R-69) | The second A opens nothing. The tenth-last is still remembered |
+| Storage fails, contains nonsense, or takes 1.5 seconds | The group still opens. See the second note |
+| Message without a valid group, 12 kinds | Ignored, and a normal one afterwards works |
+| Unknown group; an id that isn't a real id | An error message with "Try again"; back works |
+
+"Start a group" and "Join with a code" still work after coming back from a group, and the sheet is closed on the new page.
+
+### Can the tests fail?
+
+Eleven mistakes in a copy, with the tests of `pushService`, the taps, the groups page and the layout. Eight were noticed. Not noticed:
+
+- The app doesn't wait for the login before it handles a tap.
+- The newest tap is dropped when ten are already remembered.
+- The groups aren't loaded again when returning to the page. That code is older than this story.
+
+The code is right on all three.
+
+### Defects
+
+None. D-18 is still free.
+
+### Missing tests
+
+- **Login (recommended):** in `notificationTap.test.tsx`, open the app with `isInitialized` true and `isAuthenticated` false, and check that `watchNotificationTaps` isn't called. The current test only checks a user who is logged in but not loaded yet.
+- **Eleventh tap:** in the R-69 test, tap `n11` again and check that nothing opens.
+
+### Notes, no defects
+
+- **Two different taps at the same moment:** only the second is remembered, because both read the storage before either has written. If Android later gives the first one again, its group opens once more. The taps have to come within the few milliseconds that the storage needs, so by hand this is not expected.
+- **Nonsense in the storage** (`{oops`, `null`, `7`, `{}` or empty): it is never replaced, so no tap is remembered from then on. The app only writes valid lists itself, so this is not expected. Starting with an empty list when the value can't be read would solve it.
+- **Slow unit tests:** a higher `testTimeout` in the Jest settings would probably stop the failures on the time limit. The cause was not looked into.
+
+### Test assumptions
+
+- TA-19: the native part keeps the last tap until the app clears it, and also sends each tap to the app. This was read in the library's Android code, and the imitation does the same.
+
+### Not checked
+
+- A real phone, except for what the developer reported.
+- An extra Jest test with the unchanged `pushService.ts` and the real pages. The first try failed on a mistake in the test setup, and the second was stopped before it gave a result.
+- The one failing unit test was not run again alone.
+- TalkBack, Expo Go, tapping without a connection, and the deployed website.
+
+### Still to do
+
+| Check | When |
+| --- | --- |
+| The two test additions above | Optional, before committing |
+| **M-90:** the "+" sheet and a tap on a real phone | With the next Android build |

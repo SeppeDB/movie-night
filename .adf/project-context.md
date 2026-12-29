@@ -115,7 +115,7 @@ supabase/functions/      Edge Functions (Deno), deployed by the developer: searc
 
 ### Platform-specific code
 
-- `src/services/pushService.ts` / `pushService.web.ts`: notifications with `expo-notifications` on Android; the web version does nothing. In Expo Go the library isn't loaded (Story_023, ADR011).
+- `src/services/pushService.ts` / `pushService.web.ts`: notifications with `expo-notifications` on Android; the web version does nothing. In Expo Go the library isn't loaded (Story_023, ADR011). A tap opens the group through `useNotificationTaps` (Story_024).
 - `src/services/secureSessionStorage.ts` / `secureSessionStorage.web.ts`: Supabase session in `expo-secure-store` (Android Keystore) or in the browser's `localStorage`, with the same interface.
 - `app/(app)/group/[id].tsx`: invite share still builds a link from `window.location` and falls back to `navigator.clipboard` (browser-only; reworked in Story_005).
 - `app/+html.tsx`, `public/sw.js`, `public/manifest.json`: web/PWA only (HTML template, service worker registration, manifest, `interactive-widget` viewport setting). The film grain comes from `GrainOverlay` on both platforms.
@@ -143,4 +143,4 @@ supabase/functions/      Edge Functions (Deno), deployed by the developer: searc
 
 ## Open context gaps
 
-- What the settings screen should contain beyond profile and a switch for notifications (requirement 6).
+- ~~What the settings screen should contain (requirement 6).~~ Decided by the developer, 2026-12-29: keep it basic. Changing your name (exists already) and a switch for notifications; nothing else.

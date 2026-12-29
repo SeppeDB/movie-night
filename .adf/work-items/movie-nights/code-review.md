@@ -462,3 +462,46 @@ Not checked: a real phone, the real `pg_net`, Expo and Firebase, TalkBack, and `
 **Recommendation: rework-required** (1 blocking, 3 non-blocking)
 
 **Next action:** fix R-64 with its test and R-65 along with it, build the app again and check that `updated_at` stays the same while the app is open. Then update the README (R-66) and the comment (R-67).
+
+## Story_024 — Open the group from the notification
+
+Reviewed on 2026-12-29 against the uncommitted working tree on top of `8ed3f87` (`git diff` and the new files).
+
+**Files reviewed:** `src/services/pushService.ts`, `pushService.web.ts`, `src/hooks/useNotificationTaps.ts` and their tests, `app/(app)/_layout.tsx`, `__tests__/screens/notificationTap.test.tsx`, `README.md` and the changed ADF documents; for context ADR011 §3, `010_notifications.sql`, the groups, group, voting and login screens, `BottomSheet`, `Dialog`, `authService`, `useAuthStore`, and the source of `expo-notifications`, `expo-modules-core`, `expo-router`, `react-native-screens`, React Native's `Modal` and Supabase's auth library
+
+**Positive signals**
+- **No lost taps:** the library keeps the last tap until the app asks for it. A tap while the app starts, or while nobody is logged in, therefore waits.
+- **Navigation:** the real router handles the three steps in order, from every page. The same group is opened fresh, so it shows the current night.
+- **Group id:** it is only used to open a page. The database still checks who is a member.
+- **Platforms:** nothing is loaded in the browser or Expo Go.
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-68 | Non-blocking (fix recommended) | `src/hooks/useNotificationTaps.ts:20-22`, `app/(app)/(tabs)/index.tsx:60-64` | The "+" sheet on the groups page stays open after a tap. The groups page is not closed, it stays behind the group. Scenario: a member has the "+" sheet open and taps a notification. The group opens, but the sheet is still marked as open. Reproduced in a temporary Jest test with the real groups page and router: the sheet is still open on the group page and after going back. By reading the Android code of `react-native-screens` and React Native: the sheet disappears once the groups page is covered, and is not shown again after going back. "+" then does nothing, because the app thinks the sheet is already open, until the app has been in the background. That part was not seen on a phone. The summary says that what was open closes; that is not true for this sheet. | Close the sheet when the page loses focus: return `() => setIsSheetOpen(false)` in the existing `useFocusEffect`. Tried in the copy: the sheet closes, and the existing tests of the groups page pass. Add a test, and check once on the phone. |
+| R-69 | Non-blocking | `src/services/pushService.ts:112-121` | Only the last tapped notification is remembered, so an older one can open its group again (AC5). Scenario: the app is closed and a tap on notification A starts it. Later, with the app in the background, the member taps B. Android then stops the app to free memory, and the member opens it from the recent apps. Android starts it with the tap that started it first, A. The library passes that on (`ExpoNotificationLifecycleListener.onCreate` doesn't check for this). A is not the last one, so group A opens. Reproduced in Jest for the JavaScript part: A, B, A opens A twice. The Android part is from reading. The harm is small: the wrong page opens once. | Remember the last few ids, for example 10, instead of one. Add the order A, B, A to the test. |
+
+**AC coverage**
+
+| AC | Result |
+| --- | --- |
+| 1 — Opens that group: app closed, in the background or open | Met: tests; M-87. With the "+" sheet open: see R-68 |
+| 2 — Voting has ended: the result | Met: the page loads the night again; M-89 |
+| 3 — No longer a member: the existing message | Met: `getGroup`; M-89 |
+| 4 — Back goes to the groups | Met: tests with the real router; M-87 |
+| 5 — The old notification doesn't open the group again | Met for the last notification: tests; M-88. An older one: see R-69 |
+
+**Checks run in this review:** `npx tsc --noEmit` pass. `npx jest`: 287 of 288 tests pass in two shards at the same time. One test of `NotificationPrompt` (Story_023) took longer than 5 seconds; run alone, all 4 tests of that file pass. In a temporary copy: tapping while logged out and then logging in through the real login screen opens the group, also when Supabase reports the login first and the storage needs at least 1 ms. (With a storage that answers at once, the groups open instead; the real storage is never that fast.) Strange ids (`../../login`, `..`, a web address, `?a=b`, `%`) stay inside the app; `..` shows the groups.
+
+Judged by reading only: open dialogs, sheets and menus on the group page close with the page. A vote that is being saved is still sent; only its message is lost. After logging in, the login screen goes to the groups before the phone's storage has answered, so it doesn't replace the opened group. If a tap comes in at the exact moment the app starts listening, it can be handled twice; that only opens the same group again.
+
+Not checked: a real phone, TalkBack, and `npm run e2e`. M-83 and M-87 to M-89 are taken from the developer's report. `.env` and `cypress.env.json` were not opened.
+
+**Recommendation: pass-with-notes** (0 blocking, 2 non-blocking)
+
+**Next action:** fix R-68 with a test and check it once on the phone. R-69 is small and can go along with it.
