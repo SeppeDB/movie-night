@@ -1,7 +1,8 @@
+import { Share } from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import GroupScreen from '../../app/(app)/group/[id]';
 import { router } from 'expo-router';
-import { deleteGroup, getGroup, leaveGroup, removeMember, transferOwnership } from '../../src/services/groupService';
+import { deleteGroup, getGroup, leaveGroup, newInviteCode, removeMember, transferOwnership } from '../../src/services/groupService';
 import { endVoting, getMovieNight, removeSuggestion, startNewNight, startVoting } from '../../src/services/movieNightService';
 import { shouldAskForNotifications } from '../../src/services/pushService';
 import { useAuthStore } from '../../src/state/useAuthStore';
@@ -16,6 +17,7 @@ jest.mock('../../src/services/groupService', () => ({
   deleteGroup: jest.fn(),
   transferOwnership: jest.fn(),
   removeMember: jest.fn(),
+  newInviteCode: jest.fn(),
 }));
 jest.mock('../../src/services/movieNightService', () => ({
   getMovieNight: jest.fn(),
@@ -604,5 +606,68 @@ describe('Group page without a connection (Story_006, AC3)', () => {
     expect(screen.getByTestId('toast')).toBeTruthy();
     expect(screen.queryByTestId('dialog')).toBeNull();
     expect(screen.queryByTestId('bottom-sheet')).toBeNull();
+  });
+});
+
+describe('Sharing the invite (Story_005)', () => {
+  const share = jest.spyOn(Share, 'share');
+  const message = 'Join "Roommates" on Movie Night with code ABC234';
+
+  beforeEach(async () => {
+    share.mockReset().mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
+    loadGroup.mockReset().mockResolvedValue(group);
+    loadNight.mockReset().mockResolvedValue(night);
+    useAuthStore.setState({ user: { id: 'u1', name: 'Anna', email: 'anna@example.test' } });
+    await render(<GroupScreen />);
+    await fireEvent.press(await screen.findByTestId('group-menu-button'));
+    await fireEvent.press(screen.getByTestId('menu-invite'));
+  });
+  afterEach(() => useAuthStore.setState({ user: null }));
+
+  it('shares only a text and keeps the sheet open (AC1, AC2)', async () => {
+    await fireEvent.press(screen.getByTestId('share-button'));
+
+    expect(share.mock.calls).toEqual([[{ message }]]);
+    expect(screen.getByTestId('invite-code')).toHaveTextContent('ABC234');
+  });
+
+  it.each([
+    ['the member cancels in a browser (AC2)', 'AbortError'],
+    ['the browser is already sharing (R-86)', 'InvalidStateError'],
+  ])('changes nothing when %s', async (_situation, name) => {
+    share.mockRejectedValue(Object.assign(new Error('Not shared'), { name }));
+    await fireEvent.press(screen.getByTestId('share-button'));
+
+    expect(screen.getByTestId('invite-code')).toHaveTextContent('ABC234');
+    expect(screen.queryByText('Invite code: ABC234')).toBeNull();
+  });
+
+  it('shows the code when sharing fails (AC3, AC5)', async () => {
+    share.mockRejectedValue(new Error('Share is not supported in this browser'));
+    await fireEvent.press(screen.getByTestId('share-button'));
+
+    expect(await screen.findByText('Invite code: ABC234')).toBeOnTheScreen();
+    expect(screen.queryByTestId('invite-code')).toBeNull();
+  });
+
+  it('shares the new code after making one (AC4)', async () => {
+    jest.mocked(newInviteCode).mockResolvedValue('XYZ789');
+    await fireEvent.press(screen.getByTestId('new-code-button'));
+    await screen.findByText('XYZ789');
+    await fireEvent.press(screen.getByTestId('share-button'));
+
+    expect(share).toHaveBeenCalledWith({ message: message.replace('ABC234', 'XYZ789') });
+  });
+
+  it("doesn't share the old code while a new one is being made (R-85)", async () => {
+    let finish = (_code: string) => {};
+    jest.mocked(newInviteCode).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    await fireEvent.press(screen.getByTestId('new-code-button'));
+    await fireEvent.press(screen.getByTestId('share-button'));
+    expect(share).not.toHaveBeenCalled();
+
+    await act(async () => finish('XYZ789'));
+    await fireEvent.press(screen.getByTestId('share-button'));
+    expect(share).toHaveBeenCalledTimes(1);
   });
 });

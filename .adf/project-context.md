@@ -118,7 +118,7 @@ supabase/functions/      Edge Functions (Deno), deployed by the developer: searc
 - `src/services/connection.ts` / `connection.web.ts`: whether there is internet, from NetInfo on Android and from the browser itself on the web (Story_006, ADR003).
 - `src/services/pushService.ts` / `pushService.web.ts`: notifications with `expo-notifications` on Android; the web version does nothing. In Expo Go the library isn't loaded (Story_023, ADR011). A tap opens the group through `useNotificationTaps` (Story_024).
 - `src/services/secureSessionStorage.ts` / `secureSessionStorage.web.ts`: Supabase session in `expo-secure-store` (Android Keystore) or in the browser's `localStorage`, with the same interface.
-- `app/(app)/group/[id].tsx`: invite share still builds a link from `window.location` and falls back to `navigator.clipboard` (browser-only; reworked in Story_005).
+- `Share.share` on the group page: Android's share sheet, or the browser's own share dialog. A browser without one shows the invite code (Story_005, ADR007).
 - `app/+html.tsx`, `public/sw.js`, `public/manifest.json`: web/PWA only (HTML template, service worker registration, manifest, `interactive-widget` viewport setting). The film grain comes from `GrainOverlay` on both platforms.
 - `.github/workflows/deploy.yml`: deploys the web/PWA build.
 

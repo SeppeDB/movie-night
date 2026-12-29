@@ -27,3 +27,8 @@ export function yesVotesLabel(count: number): string {
 export function unfinishedVotersLabel(count: number): string {
   return `${memberCountLabel(count)} ${count === 1 ? "hasn't" : "haven't"} finished voting.`;
 }
+
+/** The text a member shares to invite friends: the group's name and code, no link (Story_005, ADR007). */
+export function inviteMessage(groupName: string, inviteCode: string): string {
+  return `Join "${groupName}" on Movie Night with code ${inviteCode}`;
+}

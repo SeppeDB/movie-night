@@ -322,3 +322,27 @@ Not noticed: `logout` doesn't wait until the saved data is removed (`useAuthStor
 | Decide on D-19 and D-20: fix or accept | Before committing |
 | M-106 | With the next Android build |
 | M-107: after more than an hour, open the app in airplane mode, wait half a minute, and turn airplane mode off. Expected: the saved groups stay, and the groups load by themselves within about a minute | With the next Android build |
+
+## Story_005 — Share a group invite through my phone's apps
+
+- **Date:** 2026-12-29
+- **Depth:** light round in the development session, without a separate tester: one screen, no database change.
+- **Result:** pass
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | 45 suites, 400 tests pass |
+| Browser tests, imitated Supabase | 43 pass, one of them new for this story |
+| Mistakes made on purpose | 6 of 6 noticed |
+| Phone: share, cancel, new code (M-109, M-110) | Passed (reported by the developer) |
+
+| AC | Result |
+| --- | --- |
+| 1 Share sheet with the text | Met: tests; M-109 |
+| 2 Cancel changes nothing | Met: tests; M-109 |
+| 3 Sharing fails | Met: screen test, with an imitated error |
+| 4 New code | Met: tests; M-110 |
+| 5 Browser without sharing | Met: screen and browser test |
+
+Not checked: a real browser's share dialog (Cypress can't operate it), and `npm run e2e` with the real accounts (M-111).

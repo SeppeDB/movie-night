@@ -738,4 +738,53 @@ Verification: `npx tsc --noEmit` and `npm test` (45 suites, 392 tests) pass. Fou
 
 | ID | Step | Expected |
 | --- | --- | --- |
-| M-108 | Run `npm run e2e` again with the real test accounts | All 42 pass |
+| M-108 | Run `npm run e2e` again with the real test accounts | All 42 pass — **Passed** (reported by the developer, 2026-12-29) |
+
+## Story_005 — Share a group invite through my phone's apps
+
+- **Status:** implementation complete; M-109 and M-110 passed (reported by the developer, 2026-12-29); review findings fixed; M-111 open.
+- **Date:** 2026-12-29
+- **ADRs followed:** ADR007 (React Native Share API), ADR008 (browser)
+
+### What changed
+
+| Area | Change |
+| --- | --- |
+| `src/utils/format.ts` | New `inviteMessage(groupName, inviteCode)`: the one place that builds the text. |
+| `app/(app)/group/[id].tsx` | **Share invite** shares only that text. The website link (`window.location`) and copying to the clipboard are gone. |
+
+### Acceptance criteria
+
+| AC | How | Checked by |
+| --- | --- | --- |
+| 1 Share sheet with the text | `Share.share({ message })` | Unit, screen and browser test; M-109 |
+| 2 Cancel changes nothing | The invite sheet stays open | Screen tests; M-109 |
+| 3 Sharing fails | Message `Invite code: ABC234`; the sheet closes so the message is visible | Screen test |
+| 4 New code | The text is built when tapping, from the current code | Screen test; M-110 |
+| 5 Browser without sharing | Same message as AC3 | Screen and browser test |
+
+### Choices
+
+- **The invite sheet also stays open after sharing.** Before, it closed. Android reports every share as sent, also a cancelled one, so the app can't tell the two apart.
+- Sharing also works offline: it needs nothing from the database.
+
+### Verification
+
+`npx tsc --noEmit` and `npm test` (45 suites, 398 tests) pass. All 43 browser tests pass against an imitated Supabase. Four mistakes made on purpose were noticed.
+
+### Manual verification
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-109 | On the phone: group → ⋮ → Invite friends → Share invite. Cancel, then share again to WhatsApp or Messages | After cancelling, the invite sheet is still open. The message is `Join "<group name>" on Movie Night with code <code>`, without a link — **Passed** (reported by the developer, 2026-12-29) |
+| M-110 | As the owner: Make a new code, then Share invite | The message has the new code — **Passed** (reported by the developer, 2026-12-29) |
+| M-111 | Run `npm run e2e` with the real test accounts | All 43 pass |
+
+### Story_005 — Review resolutions
+
+| Finding | Resolution |
+| --- | --- |
+| R-85 sharing the old code while a new one is being made | **Fixed**: Share invite does nothing until the new code is there. Test added. |
+| R-86 a double tap in a browser looks like a failure | **Fixed**: the refusal of a second share (`InvalidStateError`) is ignored. Test added. Not tried with a real browser's share dialog. |
+
+Verification: `npx tsc --noEmit`, `npm test` (45 suites, 400 tests) and all 43 browser tests (imitated Supabase) pass. Two mistakes made on purpose in the fixes were noticed.

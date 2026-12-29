@@ -280,3 +280,50 @@ Not checked: a real phone, TalkBack, `npm run e2e`, and how the real server trea
 **Recommendation: pass-with-notes** (0 blocking, 8 non-blocking)
 
 **Next action:** fix R-77, R-78 and R-79 with tests. R-83, R-84 and R-82 (b) are a few lines and can go along. Decide on R-80, R-81 and R-82 (a): fix or accept.
+
+---
+
+## Story_005 — Share a group invite through my phone's apps
+
+Reviewed on 2026-12-29 against the uncommitted working tree on top of `fe45281` (`git diff HEAD`).
+
+**Files reviewed:** `src/utils/format.ts`, `app/(app)/group/[id].tsx`, their tests, `cypress/e2e/groups.cy.ts` and the changed ADF documents; for context `StyledButton`, `useToast`, `analysis.md` §3.4, ADR008 §5, and the source of `Share` in `react-native` (JavaScript and Android) and `react-native-web`
+
+**Positive signals**
+- **One place for the text:** `inviteMessage` is a pure function with its own test, as ADR007 asks.
+- **Cancelling:** Android's `ShareModule` answers "shared" as soon as the share sheet opens. Keeping the invite sheet open is therefore the only way to meet AC2.
+- **Browser-only code is gone:** no `window.location` or `navigator.clipboard` is left in the app.
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-85 | Non-blocking (small) | `app/(app)/group/[id].tsx:136-146` | "Share invite" still works while a new code is being made. Situation: the owner taps "Make a new code" on a slow connection, and then "Share invite" before the answer arrives. The message then has the old code, which stops working a moment later, so friends can't join with it. By reading: only the "Make a new code" button is blocked by `isBusy`. This was already so before this story, but it touches AC4. | Also stop when busy: `if (group === null \|\| isBusy) return;`, with a test. |
+| R-86 | Non-blocking (small) | `app/(app)/group/[id].tsx:140-145` | A quick double tap in a browser can look like a failure. While the first share is open, the browser refuses a second one with an `InvalidStateError`, not an `AbortError`. The invite sheet then closes and the code appears in a message, although the first share dialog works. By reading, and from the Web Share standard; not tried in a browser. | Ignore a tap while a share is still open, for example with a `useRef`. Or also ignore `InvalidStateError`. |
+
+**AC coverage**
+
+| AC | Result |
+| --- | --- |
+| 1 — Share sheet with the text | Met: unit, screen and browser test; M-109 |
+| 2 — Cancelling changes nothing | Met: screen tests for Android's answer and the browser's `AbortError`; M-109 |
+| 3 — Sharing fails | Met: screen test |
+| 4 — New code | Met: screen test; M-110. While the new code is being made: see R-85 |
+| 5 — Browser without a share function | Met: screen and browser test. `react-native-web` rejects with an `Error` there |
+
+**Checks run in this review:** `npx tsc --noEmit` pass. `npx jest screens/group format`: all 67 tests pass.
+
+Judged and right:
+- **`Share.share` without `url` and `title`:** both are optional on Android and in the browser.
+- **Closing the sheet after an error:** the message would otherwise be behind the sheet.
+- **Documents:** they match the code. The old link and clipboard are only mentioned as history, in the context of ADR007 and in the summary.
+
+Not checked: a real phone, a real share dialog in a browser, and `npm run e2e` (M-111 is open). M-109 and M-110 are taken from the developer's report. `.env` and `cypress.env.json` were not opened.
+
+**Recommendation: pass-with-notes** (0 blocking, 2 non-blocking)
+
+**Next action:** fix R-85 (one line and a test), and R-86 along with it or accept it. Then run M-111.

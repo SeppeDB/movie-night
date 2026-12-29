@@ -36,7 +36,7 @@ import { PosterTitle } from '../../../src/components/PosterTitle';
 import { MovieNightSection } from '../../../src/components/MovieNightSection';
 import { NotificationPrompt } from '../../../src/components/NotificationPrompt';
 import { PageContent } from '../../../src/components/PageContent';
-import { memberCountLabel, unfinishedVotersLabel } from '../../../src/utils/format';
+import { inviteMessage, memberCountLabel, unfinishedVotersLabel } from '../../../src/utils/format';
 import { whenOnline } from '../../../src/utils/whenOnline';
 import { LoadingState } from '../../../src/components/LoadingState';
 import { ErrorState } from '../../../src/components/ErrorState';
@@ -129,22 +129,20 @@ export default function GroupScreen() {
     setConfirm(next);
   };
 
+  /**
+   * Shares the invite through the phone's own apps (Story_005, ADR007). The sheet stays open, because
+   * Android doesn't tell whether the member shared or cancelled.
+   */
   const shareInvite = async () => {
-    if (group === null) return;
-    const url = typeof window !== 'undefined' ? `${window.location.href.split('/group/')[0]}/` : '';
-    const message = `Join "${group.name}" on Movie Night with code ${group.inviteCode}`;
+    // While a new code is being made, the current one is about to stop working (R-85)
+    if (group === null || isBusy) return;
     try {
-      await Share.share({ title: 'Movie Night', message, url });
-      setSheet('none');
+      await Share.share({ message: inviteMessage(group.name, group.inviteCode) });
     } catch (e) {
-      if (e instanceof Error && e.name === 'AbortError') return;
+      // A browser reports cancelling as AbortError, and a second tap while sharing as InvalidStateError (R-86)
+      if (e instanceof Error && ['AbortError', 'InvalidStateError'].includes(e.name)) return;
       setSheet('none');
-      try {
-        await navigator.clipboard.writeText(`${message}\n${url}`);
-        showToast('Invite copied to clipboard');
-      } catch {
-        showToast(`Invite code: ${group.inviteCode}`);
-      }
+      showToast(`Invite code: ${group.inviteCode}`);
     }
   };
 
@@ -390,7 +388,7 @@ export default function GroupScreen() {
             <StyledButton
               label="Make a new code"
               variant="ghost"
-              onPress={handleNewCode}
+              onPress={() => { handleNewCode(); }}
               isLoading={isBusy}
               testID="new-code-button"
             />

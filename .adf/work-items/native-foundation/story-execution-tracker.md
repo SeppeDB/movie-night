@@ -11,7 +11,7 @@
 | 7 | Story_006 | Know when I'm offline | E3 — Use the app offline | Done |
 | 8 | Story_007 | Read my groups while offline | E3 — Use the app offline | Done |
 | 9 | Story_008 | Log out of the app | E2 — Stay signed in | Done |
-| 10 | Story_005 | Share a group invite through my phone's apps | E4 — Invite friends from the phone | ToDo |
+| 10 | Story_005 | Share a group invite through my phone's apps | E4 — Invite friends from the phone | Done |
 | 11 | Story_013 | Test group management in the browser | E6 — Movie Night in the browser | ToDo |
 | 12 | Story_014 | Get a warning when a pushed change breaks something | E6 — Movie Night in the browser | ToDo |
 | 13 | Story_029 | Use the app with a screen reader and large text | E10 — Usable for everyone | ToDo |

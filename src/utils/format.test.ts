@@ -1,4 +1,4 @@
-import { filmCountLabel, memberCountLabel, unfinishedVotersLabel, yesVotesLabel } from './format';
+import { filmCountLabel, inviteMessage, memberCountLabel, unfinishedVotersLabel, yesVotesLabel } from './format';
 
 describe('filmCountLabel (Story_016)', () => {
   it('uses the singular for one film only', () => {
@@ -29,5 +29,15 @@ describe('unfinishedVotersLabel (Story_020)', () => {
       "1 member hasn't finished voting.",
       "2 members haven't finished voting.",
     ]);
+  });
+});
+
+describe('inviteMessage (Story_005)', () => {
+  it('holds the group name and the invite code', () => {
+    expect(inviteMessage('Roommates', 'ABC234')).toBe('Join "Roommates" on Movie Night with code ABC234');
+  });
+
+  it('keeps quotes and other signs in the group name', () => {
+    expect(inviteMessage('The "A" team & co', 'ABC234')).toBe('Join "The "A" team & co" on Movie Night with code ABC234');
   });
 });

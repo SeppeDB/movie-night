@@ -42,6 +42,32 @@ describe('Groups', () => {
     cy.get('[data-testid^="member-"]').should('have.length', 2);
   });
 
+  it('shares the invite as a text, or shows the code when the browser can\'t share (Story_005)', () => {
+    const name = `${TEST_GROUP_PREFIX}Share`;
+    /** Replaces the browser's own share function, which Cypress can't operate. */
+    const setShare = (share: unknown) =>
+      cy.window().then((win) => Object.defineProperty(win.navigator, 'share', { value: share, configurable: true }));
+    cy.login('owner');
+    cy.startGroup(name);
+    cy.getByTestId('group-menu-button').click();
+    cy.getByTestId('menu-invite').click();
+
+    cy.getByTestId('invite-code').invoke('text').then((code) => {
+      const share = cy.stub().resolves();
+      setShare(share);
+      cy.getByTestId('share-button').click().then(() => {
+        const [content] = share.firstCall.args;
+        expect(content.text).to.equal(`Join "${name}" on Movie Night with code ${code}`);
+        expect(content.url).to.equal(undefined);
+      });
+      cy.getByTestId('invite-code').should('be.visible');
+
+      setShare(undefined);
+      cy.getByTestId('share-button').click();
+      cy.contains(`Invite code: ${code}`).should('be.visible');
+    });
+  });
+
   it('asks for a name when starting a group without one', () => {
     cy.login('owner');
     cy.getByTestId('fab').click();
