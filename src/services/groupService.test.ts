@@ -2,7 +2,7 @@ import { getGroup } from './groupService';
 import { supabase } from './api';
 
 const mockSingle = jest.fn();
-jest.mock('./api', () => ({ supabase: { from: jest.fn() } }));
+jest.mock('./api', () => ({ supabase: { auth: { getSession: async () => ({ data: { session: {} } }) }, from: jest.fn() } }));
 
 describe('getGroup (Story_016)', () => {
   beforeEach(() => {

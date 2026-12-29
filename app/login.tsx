@@ -7,6 +7,7 @@ import { InputField } from '../src/components/primitives/InputField';
 import { StyledButton } from '../src/components/StyledButton';
 import { Stack } from '../src/components/primitives/Stack';
 import { Text } from '../src/components/primitives/Text';
+import { OfflineBanner } from '../src/components/OfflineBanner';
 import { PosterTitle } from '../src/components/PosterTitle';
 import { colors, fonts, spacing } from '../src/theme';
 
@@ -67,6 +68,9 @@ export default function LoginScreen() {
         { paddingTop: spacing.xl + insets.top, paddingBottom: spacing.xl + insets.bottom },
       ]}
     >
+      <View style={[styles.offline, { top: insets.top }]}>
+        <OfflineBanner />
+      </View>
       <View style={styles.content}>
         <PosterTitle lines={['Movie', 'Night']} style={styles.title} />
 
@@ -122,6 +126,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     backgroundColor: colors.background,
   },
+  offline: { position: 'absolute', left: 0, right: 0 },
   content: { width: '100%', maxWidth: 420, gap: spacing.xl + 8 },
   title: { paddingBottom: spacing.md },
   italic: { fontFamily: fonts.displayItalic, fontSize: 20 },

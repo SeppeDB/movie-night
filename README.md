@@ -92,6 +92,7 @@ Typical user: 18–35, watches through several streaming services, and plans the
 - [x] Start a new night after the result
 - [x] A notification on your phone when the voting starts
 - [x] Settings: your profile, and notifications on or off
+- [x] Offline: a banner, your groups stay readable, and logging out still works
 - [ ] Live updates with Supabase Realtime, e.g. "waiting for 2 others"
 - [ ] Extras: history of past nights, a movie details page, a share link to join a group
 
@@ -179,8 +180,8 @@ app/                  Screens (Expo Router: every file is a route)
   +html.tsx           HTML template: PWA manifest, icons, service worker
 src/
   components/         Reusable UI (buttons, inputs, text, …)
-  services/           Supabase calls (auth, groups, films)
-  state/              Zustand store for the logged-in user
+  services/           Supabase calls (auth, groups, films), saved data for offline use
+  state/              Zustand stores for the logged-in user and the connection
   theme.ts            Colours, fonts and spacing
 cypress/              Browser tests (end-to-end)
 public/

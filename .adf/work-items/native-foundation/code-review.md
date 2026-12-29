@@ -212,3 +212,71 @@ Reviewed on 2026-12-23 against the uncommitted working tree (`git diff HEAD` and
 **Recommendation: pass-with-notes** (0 blocking, 7 non-blocking)
 
 **Next action:** preferably fix R-25 and R-26 before committing, because they can hide a broken app; R-27 to R-29 are small fixes in the same files. Then run `npm run e2e` once more.
+
+---
+
+## Story_006 — Know when I'm offline, Story_007 — Read my groups while offline, and Story_008 — Log out of the app
+
+Reviewed on 2026-12-29 against the uncommitted working tree on top of `e9b57b6` (`git diff HEAD` and the new files).
+
+**Files reviewed:** all changed and new files in `src/`, `app/`, `__tests__/` and `cypress/e2e/offline.cy.ts`, `jest.setup.ts`, `package.json`, `README.md` and the changed ADF documents; for context `secureSessionStorage.ts` / `.web.ts`, `useVoting`, the suggest and vote screens and the SQL scripts, and the source of `@supabase/auth-js` 2.118.0, `postgrest-js`, `supabase-js`, `expo/fetch` and NetInfo 12.0.1 (JavaScript and Android)
+
+**Positive signals**
+- **Saved data per user:** the key holds the user, and nothing is saved when another user, or nobody, is logged in by then. Logging out first removes the user and then the data.
+- **Logging out while the login is being renewed:** Supabase notices that the stored login is gone, and throws the new one away.
+- **No wrong logout offline:** a lost connection or a time limit keeps the login. Only a refusal by the server removes it.
+- **Time limit:** one place for every request, including the login and the film search.
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-77 | Non-blocking (fix recommended) | `src/services/requireConnection.ts:23-24` | A request still goes out without a login when Supabase finds no stored login and gives no error. The groups are then an empty list, and that replaces the good saved list. Situation 1, in the browser: two tabs are open, and the member logs out offline in one. That doesn't tell the other tab, because the login is removed outside Supabase. When the connection returns, the other tab still looks logged in and says "No groups yet". Situation 2: secure storage fails once while reading, which `secureSessionStorage` reports as "nothing stored". Reproduced in Jest with the real Supabase library and a failing storage: the request had no login of the user, and `[]` was the result. In the hook, `[]` then replaced the saved groups. The two tabs were judged by reading. | Also stop when there is no login: `if (error !== null \|\| data.session === null)`. The saved data then stays, with an error. Some tests imitate "no login, no error" and need a login in their mock. |
+| R-78 | Non-blocking (fix strongly recommended) | `src/services/authService.ts:144-155`, `src/services/requireConnection.ts:23` | After more than about an hour offline, the app can stay blocked for up to a minute after the connection returns. The banner is gone, but every page and action says "Something went wrong. Check your connection and try again", and "Try again" does nothing. Cause: while offline, Supabase keeps trying to renew the login every 30 seconds. After a failure it refuses to try again for 60 seconds. Measured with the real library, with the app open: up to 60 seconds. The comment in `useCachedData` knows this delay, but the user gets a wrong explanation. This is the case that wasn't confirmed on a phone. | Stop the renewing while offline and start it when the connection returns (`stopAutoRefresh` / `startAutoRefresh`, also depending on `isOnline`). Tried: the app then works within 2 seconds. Also skip `revalidateStoredLogin` while offline. After opening the app offline a shorter wait can remain, because Supabase tries once by itself at the start. |
+| R-79 | Non-blocking (fix recommended) | `app/(app)/(tabs)/settings.tsx:96-102`, `src/services/authService.ts:63` | A member can be logged in again after logging out. Situation: on a slow connection they tap "Save name" and then "Log out". When the answer to the name arrives after logging out, Supabase stores the old login again and reports a user. The app then leaves the login screen by itself. Reproduced with the real library and delayed answers, online and offline. Online, the server has ended the login, so the next check sends the user back to the login screen. The order of answers on the real server was not tested. The library already did this before these stories. | Don't allow "Log out" while the name is being saved. `StyledButton` has no `disabled` yet; ignoring the tap, or waiting for the save before logging out, also works. |
+| R-80 | Non-blocking | `src/services/authService.ts:59-66`, `app/(app)/(tabs)/settings.tsx:36`, `89` | Story_006 AC4 says that no partial change remains, but here one can. The summary lists this as a choice, with "the user can save again". That isn't possible for somebody who wants to keep the old name. Situation: Anna changes her name to Bob, and the connection drops between the two steps. The others see Bob, and her own Settings show Anna. When she types Anna again, the Save button disappears, because nothing seems changed. She has to save another name first. By reading. | Change the name in one request: only `updateUser`, and a database trigger that copies the name to `profiles`, like the one for signing up. This needs a new SQL script. Or accept it, and correct the AC and the summary. |
+| R-81 | Non-blocking | `src/hooks/useCachedData.ts:41-62`, `src/services/authService.ts:42-53` | On a bad connection that the phone still calls online, waiting takes longer than 15 seconds. When the login needs renewing, Supabase tries twice. Measured with a server that never answers: saved groups appear after 15 seconds, or 31 when the login needs renewing. Logging out takes as long, with only a spinner. The limit per request does work. | Show the saved data right away when the page is still empty, and replace it when the answer arrives. For logging out, 31 seconds is acceptable, or wait a few seconds at most for the server. |
+| R-82 | Non-blocking | `src/services/connection.ts:10-12` | The app can think it's offline while it isn't. (a) Android only calls a network good after its own check with Google. On Wi-Fi that blocks this check, but not Supabase, the app stays offline and blocks everything, also logging in. Before these stories that worked. NetInfo also calls a VPN offline when Android reports a speed of 0. (b) The comment says that what isn't known yet counts as online, but NetInfo's Android code gives `isConnected: false` for the type `unknown`. If the app asks before Android has answered, the banner can appear for a moment at the start. Both from the source; not seen on a phone. | (a) Accept it and write it down as a known limit: Android itself also says "no internet" there. (b) Count the type `unknown` as online, and add it to the test. |
+| R-83 | Non-blocking (small) | `src/state/useAuthStore.ts:43-49` | Saved data is only removed at the moment of logging out. When the app starts and finds no login, for example because secure storage can't be read, the login screen appears but the groups stay on the phone. ADR002 says the cache is cleared then. Nobody else sees them in the app, because the key holds the user. Reproduced in Jest. | Also call `clearCache()` when `getCurrentUser` gives `null`. This also repairs a removal that failed earlier. |
+| R-84 | Non-blocking (small) | `app/login.tsx:71-73` | No test notices when the banner is missing from the login screen (Story_006, AC1). Tried: without it, no extra test fails. | Add one test to `login.test.tsx`. |
+
+**AC coverage**
+
+| AC | Result |
+| --- | --- |
+| Story_006, 1 and 2 — Banner | Met: tests; M-98. Login screen without a test: see R-84. Wrongly offline: see R-82 |
+| Story_006, 3 — Actions say that they need a connection | Met: tests for all 21 actions; M-99 |
+| Story_006, 4 — Connection drops during an action | Met, except for changing the name: see R-80 |
+| Story_006, 5 — Log out offline | Met: tests; M-102 |
+| Story_007, 1 — Groups and profile offline | Met: tests; M-98 |
+| Story_007, 2 — Opened offline | Met: tests, and with the real library for a login that needs renewing; M-100 |
+| Story_007, 3 — Group that was never opened | Met: tests; M-99 |
+| Story_007, 4 — Latest data when the connection returns | Met: tests; M-98. After a long time offline up to a minute late: see R-78 |
+| Story_007, 5 — Only your own data | Met: tests; M-103 |
+| Story_008, 1 — Log out online | Met: tests. While a name is being saved: see R-79 |
+| Story_008, 2 — Log out offline | Met: tests; M-102 |
+| Story_008, 3 — Another account | Met: tests; M-103 |
+| Story_008, 4 — Login screen after opening again | Met: tests; M-102 |
+| Story_008, 5 — Nothing left in the browser | Met for one tab: `offline.cy.ts`. With a second tab: see R-77 |
+| Story_025, 2 — Logged out offline | Met: tests; M-104 |
+
+**Checks run in this review:** `npx tsc --noEmit` pass. `npx jest`: all 384 tests pass, in two shards at the same time. In a temporary copy, the real Supabase library ran with imitated storage and network, for R-77 to R-79, R-81 and R-83. Five mistakes were made there on purpose; only the missing banner on the login screen wasn't noticed.
+
+Judged and right:
+- **Ignoring `INITIAL_SESSION`:** the stored user is used instead. A login refused at the start does give a logout event, and the saved data is then removed (tried).
+- **`useCachedData`:** only the last request counts. A renewed login causes at most one extra load after a failure, not a loop. Going back and forth quickly loads again each time, which is cheap while offline.
+- **Kinds of errors:** a time limit has no code in `postgrest-js`, so it counts as a lost connection and the saved data is shown.
+- **NetInfo on Android:** uses Android's own answer, so there are no extra requests to Google. The versions fit Expo SDK 58.
+- **Backup:** the generated Android project doesn't include the saved data in Google's backup.
+- **Notifications:** taking the phone off the list needs no login, and runs when the connection returns.
+- **Accessibility:** the banner is announced, because its outer view is always there. Not tried with TalkBack.
+
+Not checked: a real phone, TalkBack, `npm run e2e`, and how the real server treats a renewal whose answer got lost. M-97 to M-105 are taken from the developer's report. `.env` and `cypress.env.json` were not opened.
+
+**Recommendation: pass-with-notes** (0 blocking, 8 non-blocking)
+
+**Next action:** fix R-77, R-78 and R-79 with tests. R-83, R-84 and R-82 (b) are a few lines and can go along. Decide on R-80, R-81 and R-82 (a): fix or accept.

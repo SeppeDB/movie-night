@@ -1,7 +1,7 @@
 import { posterUrl, searchFilms } from './filmService';
 import { supabase } from './api';
 
-jest.mock('./api', () => ({ supabase: { functions: { invoke: jest.fn() } } }));
+jest.mock('./api', () => ({ supabase: { auth: { getSession: async () => ({ data: { session: {} } }) }, functions: { invoke: jest.fn() } } }));
 
 const invoke = jest.mocked(supabase.functions.invoke);
 

@@ -5,6 +5,7 @@ import { isRunningInExpoGo } from 'expo';
 import type { DevicePushToken, NotificationResponse } from 'expo-notifications';
 import { REQUEST_TIMEOUT_MS, supabase } from './api';
 import { toUserError } from './errors';
+import { requireOnline } from './requireConnection';
 import { colors } from '../theme';
 
 const ASKED_KEY = 'notifications-asked';
@@ -180,6 +181,7 @@ export async function areNotificationsOn(): Promise<boolean | null> {
  *   "off" while they can still arrive.
  */
 export async function turnOffNotifications(): Promise<void> {
+  requireOnline();
   await rememberAsked();
   await SecureStore.setItemAsync(TURNED_OFF_KEY, 'yes');
   try {
@@ -199,6 +201,7 @@ export async function turnOffNotifications(): Promise<void> {
 export async function turnOnNotifications(): Promise<void> {
   const Notifications = loadNotifications();
   if (Notifications === null) return;
+  requireOnline();
   await rememberAsked();
   await SecureStore.deleteItemAsync(TURNED_OFF_KEY);
   const { granted, canAskAgain } = await Notifications.getPermissionsAsync();

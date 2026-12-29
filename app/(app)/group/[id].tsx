@@ -14,9 +14,10 @@ import {
 } from '../../../src/services/groupService';
 import { endVoting, removeSuggestion, startNewNight, startVoting } from '../../../src/services/movieNightService';
 import { useAuthStore } from '../../../src/state/useAuthStore';
+import { useCachedData } from '../../../src/hooks/useCachedData';
 import { useMovieNight } from '../../../src/hooks/useMovieNight';
 import { useToast } from '../../../src/hooks/useToast';
-import type { GroupDetails, GroupMember } from '../../../src/types/Group';
+import type { GroupMember } from '../../../src/types/Group';
 import type { Suggestion } from '../../../src/types/MovieNight';
 import { Stack } from '../../../src/components/primitives/Stack';
 import { Text } from '../../../src/components/primitives/Text';
@@ -36,6 +37,7 @@ import { MovieNightSection } from '../../../src/components/MovieNightSection';
 import { NotificationPrompt } from '../../../src/components/NotificationPrompt';
 import { PageContent } from '../../../src/components/PageContent';
 import { memberCountLabel, unfinishedVotersLabel } from '../../../src/utils/format';
+import { whenOnline } from '../../../src/utils/whenOnline';
 import { LoadingState } from '../../../src/components/LoadingState';
 import { ErrorState } from '../../../src/components/ErrorState';
 import { List } from '../../../src/components/List';
@@ -51,7 +53,8 @@ const NIGHT_DIALOGS: Confirm[] = ['removeFilm', 'startVoting', 'endVoting', 'new
  * Group page: the group's movie night (Story_016), where the owner starts the voting (Story_017)
  * and can end it early (Story_020), and a new night after the result (Story_021), members with the
  * owner's crown, the ⋮ menu (invite, rename, leave, delete), member management sheets, confirmation dialogs and toasts.
- * The first time a member opens a group, the app asks for notifications (Story_023).
+ * The first time a member opens a group, the app asks for notifications (Story_023). Offline it shows what
+ * was loaded last (Story_007), and changing something says that it needs a connection (Story_006).
  *
  * Content and toasts keep clear of Android's navigation bar using the bottom safe-area
  * inset, because this screen has no tab bar (Story_001, AC5).
@@ -60,8 +63,8 @@ export default function GroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const currentUserId = useAuthStore((state) => state.user?.id);
   const insets = useSafeAreaInsets();
-  const [group, setGroup] = useState<GroupDetails | null>(null);
-  const [error, setError] = useState('');
+  const loadGroup = useCallback(() => getGroup(id), [id]);
+  const { data: group, error, reload: reloadGroup, show: showGroup } = useCachedData(`group:${id}`, loadGroup);
   const [menuOpen, setMenuOpen] = useState(false);
   const [sheet, setSheet] = useState<Sheet>('none');
   const [confirm, setConfirm] = useState<Confirm>('none');
@@ -74,19 +77,6 @@ export default function GroupScreen() {
   const { toast, showToast } = useToast();
   const { night, error: nightError, reload: reloadNight } = useMovieNight(id);
 
-  const load = useCallback(async () => {
-    setError('');
-    try {
-      setGroup(await getGroup(id));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load this group.');
-    }
-  }, [id]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
   // A dialog about the night no longer applies when another device ended it or started a new one (R-56, R-58)
   const nightId = night?.id;
   const nightPhase = night?.phase;
@@ -95,7 +85,7 @@ export default function GroupScreen() {
   }, [nightId, nightPhase]);
 
   const refresh = async () => {
-    await Promise.all([load(), reloadNight()]);
+    await Promise.all([reloadGroup(), reloadNight()]);
   };
 
   // What was loaded before stays on the page when a refresh fails (code review R-38)
@@ -104,6 +94,8 @@ export default function GroupScreen() {
   const isOwner = group !== null && group.ownerId === currentUserId;
   const otherMembers = group?.members.filter((member) => member.id !== currentUserId) ?? [];
   const nextOwner = otherMembers[0];
+
+  const ifOnline = (action: () => void) => whenOnline(action, showToast);
 
   const openInvite = () => {
     setCodeRenewed(false);
@@ -161,7 +153,7 @@ export default function GroupScreen() {
     setIsBusy(true);
     try {
       const code = await newInviteCode(group.id);
-      setGroup({ ...group, inviteCode: code });
+      showGroup({ ...group, inviteCode: code });
       setCodeRenewed(true);
     } catch (e) {
       setSheet('none');
@@ -181,7 +173,7 @@ export default function GroupScreen() {
     setIsBusy(true);
     try {
       await renameGroup(group.id, trimmed);
-      setGroup({ ...group, name: trimmed });
+      showGroup({ ...group, name: trimmed });
       setSheet('none');
       showToast('Group renamed');
     } catch (e) {
@@ -208,12 +200,12 @@ export default function GroupScreen() {
         setConfirm('none');
         showToast(`${selectedMember.name} is now the owner`);
         // Not awaited: a dialog opened meanwhile would stay locked until the group is loaded (D-10)
-        load();
+        reloadGroup();
       } else if (confirm === 'remove' && selectedMember !== null) {
         await removeMember(group.id, selectedMember.id);
         setConfirm('none');
         showToast(`${selectedMember.name} was removed`);
-        load();
+        reloadGroup();
       } else if (confirm === 'removeFilm' && selectedFilm !== null) {
         await removeSuggestion(selectedFilm.id);
         // First the list, so the message doesn't appear while the film is still there (R-41)
@@ -304,9 +296,9 @@ export default function GroupScreen() {
 
   const menuItems = [
     { label: 'Invite friends', onPress: openInvite, testID: 'menu-invite' },
-    ...(isOwner ? [{ label: 'Rename group', onPress: openRename, testID: 'menu-rename' }] : []),
-    { label: 'Leave group', variant: 'danger' as const, onPress: () => setConfirm('leave'), testID: 'menu-leave' },
-    ...(isOwner ? [{ label: 'Delete group', variant: 'danger' as const, onPress: () => setConfirm('delete'), testID: 'menu-delete' }] : []),
+    ...(isOwner ? [{ label: 'Rename group', onPress: () => ifOnline(openRename), testID: 'menu-rename' }] : []),
+    { label: 'Leave group', variant: 'danger' as const, onPress: () => ifOnline(() => setConfirm('leave')), testID: 'menu-leave' },
+    ...(isOwner ? [{ label: 'Delete group', variant: 'danger' as const, onPress: () => ifOnline(() => setConfirm('delete')), testID: 'menu-delete' }] : []),
   ];
 
   return (
@@ -339,12 +331,12 @@ export default function GroupScreen() {
               currentUserId={currentUserId}
               isOwner={isOwner}
               onRetry={reloadNight}
-              onSuggest={() => router.push({ pathname: '/group/[id]/suggest', params: { id } })}
-              onRemove={openRemoveFilm}
-              onStartVoting={() => setConfirm('startVoting')}
-              onVote={() => router.push({ pathname: '/group/[id]/vote', params: { id } })}
-              onEndVoting={openEndVoting}
-              onNewNight={() => setConfirm('newNight')}
+              onSuggest={() => ifOnline(() => router.push({ pathname: '/group/[id]/suggest', params: { id } }))}
+              onRemove={(film) => ifOnline(() => openRemoveFilm(film))}
+              onStartVoting={() => ifOnline(() => setConfirm('startVoting'))}
+              onVote={() => ifOnline(() => router.push({ pathname: '/group/[id]/vote', params: { id } }))}
+              onEndVoting={() => ifOnline(openEndVoting)}
+              onNewNight={() => ifOnline(() => setConfirm('newNight'))}
             />
 
             <Stack gap="sm">
@@ -376,7 +368,7 @@ export default function GroupScreen() {
                         </>
                       }
                       trailing={canManage ? <Icon name="chevron-forward" size={20} color={colors.textMuted} /> : undefined}
-                      onPress={canManage ? () => openMember(member) : undefined}
+                      onPress={canManage ? () => ifOnline(() => openMember(member)) : undefined}
                       testID={`member-${member.id}`}
                     />
                   );

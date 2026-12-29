@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { usePushRegistration } from './usePushRegistration';
 import { registerPushDevice, removePushDevice, watchPushAddress } from '../services/pushService';
 import { useAuthStore } from '../state/useAuthStore';
+import { useConnectivityStore } from '../state/useConnectivityStore';
 
 jest.mock('../services/api', () => ({ supabase: {} }));
 jest.mock('../services/pushService', () => ({
@@ -120,5 +121,16 @@ describe('usePushRegistration (Story_023)', () => {
     await renderHook(() => usePushRegistration());
 
     expect(console.warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes the phone off the list once the connection returns, after logging out offline (Story_025, AC2)', async () => {
+    useAuthStore.setState({ user: { id: 'u1', email: '', name: '' } });
+    await renderHook(() => usePushRegistration());
+    await act(async () => useConnectivityStore.setState({ isOnline: false }));
+    await logIn(null);
+    expect(removeDevice).not.toHaveBeenCalled();
+
+    await act(async () => useConnectivityStore.setState({ isOnline: true }));
+    expect(removeDevice).toHaveBeenCalledTimes(1);
   });
 });

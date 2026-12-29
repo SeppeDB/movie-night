@@ -1,7 +1,7 @@
 import { castVote, endVoting, getMovieNight, removeSuggestion, startNewNight, startVoting, suggestFilm } from './movieNightService';
 import { supabase } from './api';
 
-jest.mock('./api', () => ({ supabase: { rpc: jest.fn() } }));
+jest.mock('./api', () => ({ supabase: { auth: { getSession: async () => ({ data: { session: {} } }) }, rpc: jest.fn() } }));
 
 // The real `rpc` returns a query builder; the service only awaits its result
 const rpc = supabase.rpc as unknown as jest.Mock;

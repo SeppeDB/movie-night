@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import SettingsScreen from '../../app/(app)/(tabs)/settings';
+import { useAuthStore } from '../../src/state/useAuthStore';
 
 jest.mock('../../src/services/api', () => ({ supabase: {} }));
 jest.mock('expo-router', () => ({
@@ -26,5 +27,22 @@ describe('Settings tab', () => {
 
     expect(screen.getByTestId('tmdb-logo')).toBeTruthy();
     expect(screen.getByText('This product uses the TMDB API but is not endorsed or certified by TMDB.')).toBeTruthy();
+  });
+
+  it('does not log out while the name is being saved (R-79)', async () => {
+    let finishSaving: () => void = () => {};
+    const logout = jest.fn().mockResolvedValue(undefined);
+    const updateName = () => new Promise<void>((resolve) => { finishSaving = resolve; });
+    useAuthStore.setState({ user: { id: 'u1', email: '', name: 'Anna' }, logout, updateName });
+    await render(<SettingsScreen />);
+    await fireEvent.changeText(screen.getByTestId('name-input'), 'Bob');
+    // Not returned: pressing would wait until the name is saved
+    await act(async () => { screen.getByTestId('save-name-button').props.onClick(); });
+    await fireEvent.press(screen.getByTestId('logout-button'));
+    expect(logout).not.toHaveBeenCalled();
+
+    await act(async () => finishSaving());
+    await fireEvent.press(screen.getByTestId('logout-button'));
+    expect(logout).toHaveBeenCalledTimes(1);
   });
 });

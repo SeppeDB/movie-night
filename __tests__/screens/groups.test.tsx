@@ -2,8 +2,11 @@ import type { ComponentProps } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import GroupsScreen from '../../app/(app)/(tabs)/index';
 import type { BottomSheet } from '../../src/components/BottomSheet';
-import { createGroup } from '../../src/services/groupService';
+import { createGroup, getMyGroups } from '../../src/services/groupService';
+import { ConnectionError } from '../../src/services/errors';
+import { useConnectivityStore } from '../../src/state/useConnectivityStore';
 
+jest.mock('../../src/services/api', () => ({ supabase: {} }));
 jest.mock('../../src/services/groupService', () => ({
   getMyGroups: jest.fn().mockResolvedValue([]),
   createGroup: jest.fn(),
@@ -16,8 +19,10 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
   useFocusEffect: (effect: () => () => void) =>
     jest.requireActual('react').useEffect(() => {
-      mockLeavePage = effect();
-      return mockLeavePage;
+      const leave = effect();
+      const leaveOthers = mockLeavePage;
+      mockLeavePage = () => { leave(); leaveOthers(); };
+      return leave;
     }, [effect]),
 }));
 
@@ -82,5 +87,30 @@ describe('Groups screen: "+" sheet', () => {
     expect(screen.getByTestId('start-group-option')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('join-group-option'));
     expect(screen.getByTestId('group-input').props.value).toBe('');
+  });
+});
+
+describe('Groups screen without a connection', () => {
+  afterEach(() => useConnectivityStore.setState({ isOnline: true }));
+
+  it('says that "+" needs a connection, and opens no sheet (Story_006, AC3)', async () => {
+    useConnectivityStore.setState({ isOnline: false });
+    await render(<GroupsScreen />);
+    await fireEvent.press(screen.getByTestId('fab'));
+
+    expect(screen.getByText("You're offline. Connect to the internet and try again.")).toBeTruthy();
+    expect(screen.queryByTestId('sheet-open')).toBeNull();
+  });
+
+  it('keeps the groups when loading again fails, and loads them with "Try again" (Story_007)', async () => {
+    const group = { id: 'g1', name: 'Roommates', inviteCode: 'ABC234', memberCount: 2 };
+    jest.mocked(getMyGroups).mockRejectedValueOnce(new ConnectionError('Check your connection')).mockResolvedValueOnce([group]);
+    await render(<GroupsScreen />);
+    expect(screen.getByText('Check your connection')).toBeTruthy();
+    expect(screen.queryByText('No groups yet.')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('retry-button'));
+    expect(screen.getByText('Roommates')).toBeTruthy();
+    expect(screen.queryByText('Check your connection')).toBeNull();
   });
 });

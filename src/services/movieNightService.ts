@@ -1,5 +1,6 @@
 import { supabase } from './api';
 import { GENERAL_ERROR, toUserError } from './errors';
+import { requireConnection } from './requireConnection';
 import type { Film } from '../types/Film';
 import type { MovieNight } from '../types/MovieNight';
 
@@ -9,6 +10,7 @@ import type { MovieNight } from '../types/MovieNight';
  * @throws With a message for the user, e.g. when they are not a member of the group.
  */
 export async function getMovieNight(groupId: string): Promise<MovieNight> {
+  await requireConnection();
   const { data, error } = await supabase.rpc('get_movie_night', { target_group: groupId });
   if (error !== null) throw toUserError(error);
   // Without a list of films the page would break, e.g. after a mistake in a later script (test defect D-9)
@@ -24,6 +26,7 @@ export async function getMovieNight(groupId: string): Promise<MovieNight> {
  * @throws When the film is refused, with the reason for the user.
  */
 export async function suggestFilm(groupId: string, film: Film): Promise<void> {
+  await requireConnection();
   const { error } = await supabase.rpc('suggest_film', {
     target_group: groupId,
     film_id: film.tmdbId,
@@ -42,6 +45,7 @@ export async function suggestFilm(groupId: string, film: Film): Promise<void> {
  * @throws When it is refused, with the reason for the user.
  */
 export async function removeSuggestion(suggestionId: string): Promise<void> {
+  await requireConnection();
   const { error } = await supabase.rpc('remove_suggestion', { target_suggestion: suggestionId });
   if (error !== null) throw toUserError(error);
 }
@@ -53,6 +57,7 @@ export async function removeSuggestion(suggestionId: string): Promise<void> {
  * @throws When it is refused, with the reason for the user.
  */
 export async function startVoting(nightId: string): Promise<void> {
+  await requireConnection();
   const { error } = await supabase.rpc('start_voting', { target_night: nightId });
   if (error !== null) throw toUserError(error);
 }
@@ -66,6 +71,7 @@ export async function startVoting(nightId: string): Promise<void> {
  * @throws When it is refused or not saved, with the reason for the user.
  */
 export async function castVote(suggestionId: string, wantsToWatch: boolean): Promise<void> {
+  await requireConnection();
   const { error } = await supabase.rpc('cast_vote', {
     target_suggestion: suggestionId,
     wants_to_watch: wantsToWatch,
@@ -80,6 +86,7 @@ export async function castVote(suggestionId: string, wantsToWatch: boolean): Pro
  * @throws When it is refused, with the reason for the user.
  */
 export async function endVoting(nightId: string): Promise<void> {
+  await requireConnection();
   const { error } = await supabase.rpc('end_voting', { target_night: nightId });
   if (error !== null) throw toUserError(error);
 }
@@ -91,6 +98,7 @@ export async function endVoting(nightId: string): Promise<void> {
  * @throws When it is refused, with the reason for the user.
  */
 export async function startNewNight(nightId: string): Promise<void> {
+  await requireConnection();
   const { error } = await supabase.rpc('start_new_night', { target_night: nightId });
   if (error !== null) throw toUserError(error);
 }

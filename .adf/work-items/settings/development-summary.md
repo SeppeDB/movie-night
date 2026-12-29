@@ -2,7 +2,7 @@
 
 ## Story_030 — Change my settings in one place, with Story_025 — No notifications after logging out
 
-- **Status:** implementation complete, review findings and D-18 fixed; M-91 to M-96 passed (reported by the developer, 2026-12-29). M-97 goes with the next Android build.
+- **Status:** implementation complete, review findings and D-18 fixed; M-91 to M-96 passed (reported by the developer, 2026-12-29). M-97 passed with the Android build of Story_006 to Story_008.
 - **Date:** 2026-12-29
 
 ### What changed
@@ -69,7 +69,7 @@ Verification: `npx tsc --noEmit` and `npm test` (38 suites, 308 tests) pass. Sev
 
 | ID | Step | Expected |
 | --- | --- | --- |
-| M-97 | With the next Android build: turn the switch off, block notifications in Android's settings, return, tap the switch, allow them there and return. Then send a test notification | The switch is on, and the notification arrives |
+| M-97 | With the next Android build: turn the switch off, block notifications in Android's settings, return, tap the switch, allow them there and return. Then send a test notification | The switch is on, and the notification arrives — **Passed** (reported by the developer, 2026-12-29) |
 
 ### Test resolutions
 

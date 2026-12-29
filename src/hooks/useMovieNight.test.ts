@@ -4,6 +4,7 @@ import { useMovieNight } from './useMovieNight';
 import { getMovieNight } from '../services/movieNightService';
 import type { MovieNight } from '../types/MovieNight';
 
+jest.mock('../services/api', () => ({ supabase: {} }));
 jest.mock('../services/movieNightService', () => ({ getMovieNight: jest.fn() }));
 jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),

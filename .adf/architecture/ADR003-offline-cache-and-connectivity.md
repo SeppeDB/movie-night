@@ -7,6 +7,14 @@
 
 > **Note (2026-12-01):** this decision also applies to the web build unchanged: AsyncStorage is backed by `localStorage` and NetInfo by `navigator.onLine` in the browser (ADR008).
 
+> **Amended (2026-12-29, Story_006 to Story_008):**
+> - Saving and reading the cache is in the hook `useCachedData`, not in the services, so a page can show old data and an error together.
+> - There is no `profile` key: the profile is read from the stored login.
+> - `clearCache()` removes the data of every user, instead of `clearUserCache(userId)`.
+> - The banner is part of the app bar, and separately on the login screen.
+> - Actions that need internet show a message instead of being disabled.
+> - The web uses the browser's own signal (`connection.web.ts`) instead of NetInfo.
+
 ## Context
 
 - While offline: a banner at the top, all read-only screens show the last loaded data, actions that change data are unavailable, nothing is queued (DEC-006, DEC-007).

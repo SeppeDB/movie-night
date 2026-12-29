@@ -17,6 +17,7 @@ import {
 } from './pushService';
 import * as webVersion from './pushService.web';
 import { supabase } from './api';
+import { useConnectivityStore } from '../state/useConnectivityStore';
 
 jest.mock('./api', () => ({ REQUEST_TIMEOUT_MS: 15_000, supabase: { rpc: jest.fn() } }));
 jest.mock('expo', () => ({ isRunningInExpoGo: jest.fn() }));
@@ -408,6 +409,15 @@ describe('Turning notifications off and on (Story_030), and logging out (Story_0
     jest.useRealTimers();
 
     expect(isListed).toBe(false);
+  });
+
+  it('changes nothing while offline (Story_006)', async () => {
+    useConnectivityStore.setState({ isOnline: false });
+    await expect(turnOffNotifications()).rejects.toThrow("You're offline.");
+    await expect(turnOnNotifications()).rejects.toThrow("You're offline.");
+    useConnectivityStore.setState({ isOnline: true });
+
+    expect(await areNotificationsOn()).toBe(true);
   });
 
   it('does not explain notifications in a group after turning them off (R-73)', async () => {

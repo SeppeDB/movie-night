@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import LoginScreen from '../../app/login';
 import { supabase } from '../../src/services/api';
 import { useAuthStore } from '../../src/state/useAuthStore';
+import { useConnectivityStore } from '../../src/state/useConnectivityStore';
 
 jest.mock('../../src/services/api', () => ({
   supabase: {
@@ -23,6 +24,18 @@ describe('Login screen (Story_001)', () => {
     expect(screen.getByTestId('email-input')).toBeTruthy();
     expect(screen.getByTestId('password-input')).toBeTruthy();
     expect(screen.getByTestId('login-button')).toBeTruthy();
+  });
+
+  it('says that the phone is offline (Story_006, AC1, AC3)', async () => {
+    useConnectivityStore.setState({ isOnline: false });
+    await render(<LoginScreen />);
+    expect(screen.getByTestId('offline-banner')).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByTestId('email-input'), 'demo@movienight.app');
+    await fireEvent.changeText(screen.getByTestId('password-input'), 'secret');
+    await fireEvent.press(screen.getByTestId('login-button'));
+    expect(screen.getByText("You're offline. Connect to the internet and try again.")).toBeTruthy();
+    useConnectivityStore.setState({ isOnline: true });
   });
 
   it('switches to sign-up and back', async () => {

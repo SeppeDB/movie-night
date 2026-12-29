@@ -642,3 +642,100 @@ Verification with an imitated Supabase: 10 of 10 pass (8 tests and 2 cleanups). 
 | ID | Step | Expected |
 | --- | --- | --- |
 | M-26 | Run `npm run e2e` again with the real test accounts | All 10 pass — **Passed** (reported by the developer, 2026-12-23) |
+
+## Story_006, Story_007 and Story_008 — Working offline
+
+- **Status:** implementation complete; M-98 to M-105 passed (reported by the developer, 2026-12-29), except opening the app after more than an hour offline, which wasn't confirmed separately. Review findings and D-20 fixed; M-106 and M-107 go with the next Android build.
+- **Date:** 2026-12-29
+
+### What changed
+
+| Part | Change |
+| --- | --- |
+| `@react-native-community/netinfo`, `@react-native-async-storage/async-storage` (new packages) | Whether the phone has internet; keeping data on the phone (ADR003) |
+| `connection.ts` / `.web.ts`, `useConnectivityStore.ts`, `OfflineBanner.tsx` (new) | `isOnline` and the banner, which is part of the app bar and also on the login screen |
+| `requireConnection.ts`, `whenOnline.ts` (new) | Stop an action that needs internet, with a message |
+| `errors.ts` | Tells a lost connection (`ConnectionError`) and a refusal by the server (`RefusedError`) apart |
+| `cache.ts`, `useCachedData.ts` (new) | Save what was loaded, and show it when the server can't be reached. Used by the Groups tab, the group page and the movie night |
+| `storedSession.ts` (new), `authService.ts`, `useAuthStore.ts` | Opening the app offline, logging out offline, and removing the saved data |
+| `api.ts` | Every request to the server fails after 15 seconds (D-12), and is not repeated by itself |
+| `usePushRegistration.ts` | Also runs when the connection returns, so after logging out offline (Story_025, AC2) |
+
+### Acceptance criteria
+
+| AC | Covered by |
+| --- | --- |
+| Story_006, 1 and 2 — Banner | `OfflineBanner.test.tsx`, `connection.test.ts`, `offline.cy.ts`; M-98 |
+| Story_006, 3 — Actions say that they need a connection | `requireConnection.test.ts` (all 21 actions), `groups.test.tsx`, `group.test.tsx`, `offline.cy.ts`; M-99 |
+| Story_006, 4 — Connection drops during an action | `authService.test.ts`, `api.test.ts`; M-101 |
+| Story_006, 5 and Story_008, 2 — Log out offline | `authService.test.ts`, `offline.cy.ts`; M-102 |
+| Story_007, 1 and 2 — Groups and profile offline, also after a restart | `useCachedData.test.ts`, `authService.test.ts`, `offline.cy.ts`; M-98, M-100 |
+| Story_007, 3 — Group that was never opened | `useCachedData.test.ts`; M-99 |
+| Story_007, 4 — Latest data when the connection returns | `useCachedData.test.ts`; M-98 |
+| Story_007, 5 and Story_008, 3 — Only your own data | `cache.test.ts`, `useCachedData.test.ts`, `useAuthStore.test.ts`; M-103 |
+| Story_008, 1 and 4 — Log out online | `authService.test.ts`, `auth.cy.ts` |
+| Story_008, 5 — Nothing left in the browser | `offline.cy.ts` |
+
+### Choices
+
+- Buttons that need internet stay normal and give a message when tapped, instead of being greyed out. A grey button doesn't say why, and a screen reader skips the reason too.
+- Saving and reading the data is done in one hook instead of in each service (ADR003 said services). That way the page can show the old data and the error together when the phone is online but the server isn't reached.
+- The profile isn't saved separately: it is part of the stored login.
+- Logging out removes the saved data of every account on the phone, not only of the current one.
+- On the web, the app uses the browser's own online/offline signal. NetInfo would check the root of `github.io`, which isn't this app.
+- The app now opens right away with the stored login and checks it with the server in the background. Before, it waited for that check. A login that was ended elsewhere can therefore show the app for a moment before the login screen appears (changes the resolution of R-05).
+- The name is changed in the profile first and then in the login. When the second part fails, the other members already see the new name and the user still sees the old one, until they save the new name again. So AC4 of Story_006 isn't fully met here (accepted, R-80).
+- After logging out offline, the login stays valid on the server until it expires (ADR002).
+
+### Verification
+
+`npx tsc --noEmit` (app and Cypress) and `npm test` (45 suites, 384 tests) pass. Fourteen mistakes made on purpose were noticed. All 42 browser tests pass with the imitated Supabase, 3 of them new (`offline.cy.ts`).
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-98 | Open Groups, a group and Settings online. Turn on airplane mode and look at them again; then turn it off | Banner; the same groups, members, films and name; then the banner disappears — **Passed** (reported by the developer, 2026-12-29) |
+| M-99 | In airplane mode: tap "+", Suggest a film, ⋮ → Rename group, save a new name, and open a group that was never opened | Each says that you're offline; the group shows a message with "Try again" — **Passed** (reported by the developer, 2026-12-29) |
+| M-100 | In airplane mode, close the app completely and open it. Do this again after more than an hour offline | Still logged in, with the groups and the banner — **Passed** (reported by the developer, 2026-12-29) The part after more than an hour offline wasn't confirmed separately |
+| M-101 | Connect to Wi-Fi without internet, for example a hotspot with mobile data off | The banner appears; the app doesn't hang — **Passed** (reported by the developer, 2026-12-29) |
+| M-102 | Log out in airplane mode, close and open the app | Login screen; logging in says that you're offline — **Passed** (reported by the developer, 2026-12-29) |
+| M-103 | Then log in online with another account and turn on airplane mode | Only the groups of that account — **Passed** (reported by the developer, 2026-12-29) |
+| M-104 | Log out in airplane mode, turn it off with the app open, and send a test notification | Nothing arrives (Story_025, AC2) — **Passed** (reported by the developer, 2026-12-29) |
+| M-105 | Run `npm run e2e` with the real test accounts | All 42 pass — **Passed** (reported by the developer, 2026-12-29) |
+
+### Story_006 to Story_008 — Review resolutions
+
+Source: `code-review.md`: *pass-with-notes*, no blocking findings.
+
+| Finding | Resolution |
+| --- | --- |
+| R-77 request without a login | **Fixed**: `requireConnection` stops when there is no login. Test added. |
+| R-78 blocked for up to a minute after a long time offline | **Fixed**: the app doesn't renew or check the login while offline, and does both when the connection returns. Test added. When the app is opened offline after more than an hour, up to a minute of waiting can remain, because Supabase itself then tries to renew the login. The saved groups stay visible. |
+| R-79 logged in again after "Save name" and "Log out" | **Fixed**: logging out isn't possible while the name is being saved. Test added. |
+| R-80 the name is changed in two steps | **Accepted** by the developer as a known limit. A real fix needs a database trigger. |
+| R-81 saved groups only after 15 seconds on a bad connection | **Fixed**: they appear after 2 seconds without an answer. Test added. Logging out can still take 15 seconds or more there, with a spinner. |
+| R-82 (a) Wi-Fi or a VPN that Android wrongly calls offline | **Accepted** by the developer as a known limit. |
+| R-82 (b) banner at the start | **Fixed**: the type "unknown" counts as online. Test added. |
+| R-83 saved data stays when the app finds no login | **Fixed**. Test added. |
+| R-84 no test for the banner on the login screen | **Added**. |
+
+Verification: `npx tsc --noEmit` (app and Cypress) and `npm test` (45 suites, 390 tests) pass. Eight mistakes made on purpose in the changed parts were noticed.
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-106 | With the next Android build: leave the app open in airplane mode for more than an hour, then turn airplane mode off | The groups load again within a few seconds, without "Something went wrong" |
+
+### Story_006 to Story_008 — Test resolutions
+
+Source: `test-results.md`: *pass with notes*, two rare defects of low severity.
+
+| Point | Resolution |
+| --- | --- |
+| D-19 a late check of the old login logs out the new one | **Accepted** by the developer as a known limit: Supabase's library also does this itself. The user logs in once more. |
+| D-20 "too many requests" logs the user out | **Fixed** for the check of the login: only a real refusal (401, 403 or an ended login) logs out. Tests added. Supabase's library can still do it when it renews an expired login. |
+| Saved groups hidden while the database is unavailable | **Fixed**: this now counts as a lost connection. Test added. |
+
+Verification: `npx tsc --noEmit` and `npm test` (45 suites, 392 tests) pass. Four mistakes made on purpose in the changed parts were noticed. The browser tests were not repeated here after these two fixes.
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-108 | Run `npm run e2e` again with the real test accounts | All 42 pass |

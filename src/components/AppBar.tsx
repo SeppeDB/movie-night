@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from './IconButton';
+import { OfflineBanner } from './OfflineBanner';
 import { Text } from './primitives/Text';
 import { colors, layout, spacing } from '../theme';
 
@@ -16,7 +17,8 @@ interface AppBarProps {
  * Top app bar shown on every screen: optional back arrow, title and action icons.
  *
  * On Android the app draws edge-to-edge, so the bar extends under the status bar
- * and pads its content down by the top safe-area inset (Story_001, AC5).
+ * and pads its content down by the top safe-area inset (Story_001, AC5). While offline, it says so
+ * (Story_006).
  */
 export function AppBar({ title, showBack = false, actions }: AppBarProps) {
   const insets = useSafeAreaInsets();
@@ -39,6 +41,7 @@ export function AppBar({ title, showBack = false, actions }: AppBarProps) {
         </View>
         {actions !== undefined && <View style={styles.actions}>{actions}</View>}
       </View>
+      <OfflineBanner />
     </View>
   );
 }

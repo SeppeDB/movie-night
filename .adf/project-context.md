@@ -42,6 +42,7 @@ Implemented today:
 - **Movie night:** every group has one night open for suggestions. Members search TMDB by title and add up to 3 films each, every film once; the group page lists them with who suggested them, and members can remove their own films (the owner any film) (Story_015, Story_016, Story_026). From 2 films the owner can start the voting, which closes the list and is shown to every member (Story_017). Members then vote yes or no on one film at a time, by swiping right or left or with the buttons (Story_022), and can continue later; the group page shows how many members are done, never how they voted (Story_018). The last missing vote ends the voting: everyone sees the same winner and the other films ranked by yes votes; a tie is decided at random, once (Story_019). The owner can also end the voting early; then only the votes given so far count (Story_020). The result stays until the owner starts a new, empty night; the old films and votes are deleted (Story_021).
 - **Settings:** change display name, see email, turn notifications on this phone on or off (Android only), log out (Story_030). Logging out takes the phone off the list for notifications (Story_025).
 - **Web/PWA:** installable PWA (manifest, icons, service worker) on GitHub Pages; same features except native-only ones. See "Platform-specific code" below.
+- **Offline:** a banner on every screen; groups, members, films and profile that were loaded before stay readable (`useCachedData`); changing something says that it needs a connection (`requireConnection`, `whenOnline`); logging out works and removes the saved data (Story_006 to Story_008).
 
 Planned (see README roadmap and `TODO.md`):
 
@@ -59,7 +60,7 @@ Domain terms in use: **group** (the people, with members, an owner and an invite
 | Framework | Expo SDK 58, React Native 0.88, React 19.3, React Native Web 0.21 |
 | Language | TypeScript 6 (strict, `noUnusedLocals`, `noUnusedParameters`), path alias `@/*` → `src/*` |
 | Routing | Expo Router 58 (file-based), typed routes, static web output (`web.output: "static"`) |
-| State | Zustand 5 (`src/state/useAuthStore.ts` for the logged-in user); screen data in local component state |
+| State | Zustand 5 (`src/state/useAuthStore.ts` for the logged-in user, `useConnectivityStore.ts` for the connection); screen data in local component state |
 | Backend | Supabase: Auth + PostgreSQL with Row Level Security; mutations through `security definer` SQL functions (RPC) |
 | Fonts / icons | `@expo-google-fonts/fraunces` (headings), `@expo-google-fonts/dm-sans` (body), `@expo/vector-icons` (Ionicons; MaterialCommunityIcons for the crown) |
 | Target platforms | **Native Android app** (Expo) and the **web/PWA** build of the same code. iOS/iPhone-specific work is out of scope. |
@@ -114,6 +115,7 @@ supabase/functions/      Edge Functions (Deno), deployed by the developer: searc
 
 ### Platform-specific code
 
+- `src/services/connection.ts` / `connection.web.ts`: whether there is internet, from NetInfo on Android and from the browser itself on the web (Story_006, ADR003).
 - `src/services/pushService.ts` / `pushService.web.ts`: notifications with `expo-notifications` on Android; the web version does nothing. In Expo Go the library isn't loaded (Story_023, ADR011). A tap opens the group through `useNotificationTaps` (Story_024).
 - `src/services/secureSessionStorage.ts` / `secureSessionStorage.web.ts`: Supabase session in `expo-secure-store` (Android Keystore) or in the browser's `localStorage`, with the same interface.
 - `app/(app)/group/[id].tsx`: invite share still builds a link from `window.location` and falls back to `navigator.clipboard` (browser-only; reworked in Story_005).

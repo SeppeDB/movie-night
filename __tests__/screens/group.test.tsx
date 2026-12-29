@@ -5,6 +5,7 @@ import { deleteGroup, getGroup, leaveGroup, removeMember, transferOwnership } fr
 import { endVoting, getMovieNight, removeSuggestion, startNewNight, startVoting } from '../../src/services/movieNightService';
 import { shouldAskForNotifications } from '../../src/services/pushService';
 import { useAuthStore } from '../../src/state/useAuthStore';
+import { useConnectivityStore } from '../../src/state/useConnectivityStore';
 import type { GroupDetails } from '../../src/types/Group';
 import type { MovieNight } from '../../src/types/MovieNight';
 
@@ -555,5 +556,53 @@ describe('Group page (Story_016)', () => {
     await fireEvent.press(screen.getByTestId('retry-button'));
 
     expect(await screen.findByText('Anna')).toBeTruthy();
+  });
+});
+
+describe('Group page without a connection (Story_006, AC3)', () => {
+  const owner = { id: 'u1', email: '', name: 'Anna' };
+  const films = [night.films[0], { ...night.films[0], id: 's2', tmdbId: 2, title: 'Alien' }];
+  const unvoted: MovieNight = { ...night, films };
+
+  beforeEach(() => {
+    jest.mocked(router.push).mockClear();
+    useAuthStore.setState({ user: owner });
+    loadGroup.mockReset().mockResolvedValue(group);
+  });
+  afterEach(() => {
+    useAuthStore.setState({ user: null });
+    useConnectivityStore.setState({ isOnline: true });
+  });
+
+  it.each<[string, MovieNight]>([
+    ['suggest-film-button', unvoted],
+    ['remove-film-1', unvoted],
+    ['start-voting-button', unvoted],
+    ['vote-button', { ...unvoted, phase: 'VOTING' }],
+    ['end-voting-button', { ...unvoted, phase: 'VOTING' }],
+    ['new-night-button', { ...unvoted, phase: 'FINISHED', winnerId: 's1' }],
+    ['member-u2', unvoted],
+  ])('%s says that it needs a connection', async (button, current) => {
+    loadNight.mockReset().mockResolvedValue(current);
+    await render(<GroupScreen />);
+    await act(async () => useConnectivityStore.setState({ isOnline: false }));
+    await fireEvent.press(screen.getByTestId(button));
+
+    expect(within(screen.getByTestId('toast')).getByText("You're offline. Connect to the internet and try again.")).toBeTruthy();
+    expect(screen.queryByTestId('dialog')).toBeNull();
+    expect(screen.queryByTestId('bottom-sheet')).toBeNull();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it.each(['menu-rename', 'menu-leave', 'menu-delete'])('%s says that it needs a connection', async (item) => {
+    loadNight.mockReset().mockResolvedValue(night);
+    await render(<GroupScreen />);
+    await act(async () => useConnectivityStore.setState({ isOnline: false }));
+    await fireEvent.press(screen.getByTestId('group-menu-button'));
+    await fireEvent.press(screen.getByTestId(item));
+
+    expect(screen.getByTestId('toast')).toBeTruthy();
+    expect(screen.queryByTestId('dialog')).toBeNull();
+    expect(screen.queryByTestId('bottom-sheet')).toBeNull();
   });
 });

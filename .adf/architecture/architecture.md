@@ -82,7 +82,7 @@ Rules:
 
 - Screens never call Supabase or device storage directly; they use services and stores.
 - All authentication goes through `authService` and `useAuthStore` (prepares for 2FA/OAuth, C-5).
-- Services own the online/offline behaviour: reads are read-through cached; writes require `isOnline`.
+- Every service function that needs the server first calls `requireConnection`. `useCachedData` saves what was read and shows it when the server can't be reached.
 - Single-platform APIs live in a service with a platform file (`name.ts` / `name.web.ts`, same interface). Screens and stores never check the platform; browser globals only appear in `*.web.ts` files and `app/+html.tsx` (ADR008).
 
 ### 4.2 Impacted components (`native-foundation`)
@@ -94,12 +94,12 @@ Rules:
 | `src/services/secureSessionStorage.ts` (new) | Chunked SecureStore adapter | ADR002 |
 | `src/services/secureSessionStorage.web.ts` (new) | Same adapter on `localStorage`, safe during static export | ADR008 |
 | `src/services/authService.ts`, `src/state/useAuthStore.ts` | Logout with local fallback; clear cache on logout / rejected session | ADR002, ADR003 |
-| `src/services/cache.ts` (new) | Per-user JSON snapshots; `clearUserCache` | ADR003 |
-| `src/services/groupService.ts` | Read-through caching for reads; `OfflineError` for writes | ADR003 |
-| `src/state/useConnectivityStore.ts` (new) | NetInfo-backed `isOnline` | ADR003 |
+| `src/services/cache.ts`, `src/hooks/useCachedData.ts` (new) | Per-user JSON snapshots; `clearCache` | ADR003 |
+| `src/services/groupService.ts` | `requireConnection` for reads and writes | ADR003 |
+| `src/state/useConnectivityStore.ts` (new) | `isOnline`, from NetInfo or the browser (`connection.ts` / `.web.ts`) | ADR003 |
 | `src/components/OfflineBanner.tsx` (new) | "You're offline" banner | ADR003 |
-| `app/_layout.tsx` | Init connectivity + auto-refresh; render offline banner and grain overlay | ADR002, ADR003, ADR005 |
-| Screens (`(tabs)/index.tsx`, `(tabs)/settings.tsx`, `group/[id].tsx`) | Cached/offline states; disable mutating actions offline | ADR003 |
+| `app/_layout.tsx` | Init connectivity + auto-refresh; render the grain overlay (the offline banner is in `AppBar`) | ADR002, ADR003, ADR005 |
+| Screens (`(tabs)/index.tsx`, `(tabs)/settings.tsx`, `group/[id].tsx`) | Cached/offline states; changing something offline gives a message | ADR003 |
 | `app/(app)/group/[id].tsx` | Share via `Share.share` with text-only message | ADR007 |
 | `app/+html.tsx` | Kept; CSS grain removed (only `GrainOverlay`) | ADR005, ADR008 |
 | `public/sw.js`, `public/manifest.json`, `public/icons/`, `.github/workflows/deploy.yml` | Kept (web/PWA delivery) | ADR008 |

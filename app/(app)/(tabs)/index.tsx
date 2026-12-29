@@ -2,15 +2,18 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { createGroup, getMyGroups, joinGroup } from '../../../src/services/groupService';
-import type { Group } from '../../../src/types/Group';
+import { useCachedData } from '../../../src/hooks/useCachedData';
+import { useToast } from '../../../src/hooks/useToast';
 import { Stack } from '../../../src/components/primitives/Stack';
 import { Icon } from '../../../src/components/primitives/Icon';
 import { InputField } from '../../../src/components/primitives/InputField';
+import { Toast } from '../../../src/components/primitives/Toast';
 import { EmptyState } from '../../../src/components/primitives/EmptyState';
 import { StyledButton } from '../../../src/components/StyledButton';
 import { PosterTitle } from '../../../src/components/PosterTitle';
 import { PageContent } from '../../../src/components/PageContent';
 import { memberCountLabel } from '../../../src/utils/format';
+import { whenOnline } from '../../../src/utils/whenOnline';
 import { LoadingState } from '../../../src/components/LoadingState';
 import { ErrorState } from '../../../src/components/ErrorState';
 import { List } from '../../../src/components/List';
@@ -19,7 +22,7 @@ import { AppBar } from '../../../src/components/AppBar';
 import { Fab } from '../../../src/components/Fab';
 import { BottomSheet } from '../../../src/components/BottomSheet';
 import { SheetOption } from '../../../src/components/SheetOption';
-import { colors } from '../../../src/theme';
+import { colors, spacing } from '../../../src/theme';
 
 type Sheet = 'choose' | 'create' | 'join';
 
@@ -31,39 +34,23 @@ const sheetTitles: Record<Sheet, string> = {
 
 /**
  * Groups tab: lists the user's groups and opens the "+" sheet to start or join one.
- * Built from the shared components (REF-001).
+ * Built from the shared components (REF-001). Offline it shows the groups that were loaded last
+ * (Story_007), and "+" says that it needs a connection (Story_006).
  *
  * Closing the sheet leaves its content as it is, so nothing changes while it slides away
  * (test defect D-4). Opening it again starts with an empty form.
  */
 export default function GroupsScreen() {
-  const [groups, setGroups] = useState<Group[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  const { data: groups, error: loadError, reload } = useCachedData('groups', getMyGroups);
+  const { toast, showToast } = useToast();
   const [sheet, setSheet] = useState<Sheet>('choose');
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [value, setValue] = useState('');
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const loadGroups = useCallback(async () => {
-    setLoadError('');
-    try {
-      setGroups(await getMyGroups());
-    } catch (e) {
-      setLoadError(e instanceof Error ? e.message : 'Could not load your groups.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      loadGroups();
-      // A tapped notification can open a group while the sheet is open (R-68)
-      return () => setIsSheetOpen(false);
-    }, [loadGroups])
-  );
+  // A tapped notification can open a group while the sheet is open (R-68)
+  useFocusEffect(useCallback(() => () => setIsSheetOpen(false), []));
 
   const openSheet = (next: Sheet) => {
     setSheet(next);
@@ -99,10 +86,9 @@ export default function GroupsScreen() {
       <PageContent bottomSpace={FAB_CLEARANCE}>
         <PosterTitle lines={['Your', 'groups']} />
 
-        {isLoading ? (
-          <LoadingState />
-        ) : loadError !== '' ? (
-          <ErrorState message={loadError} onRetry={loadGroups} />
+        {loadError !== '' && <ErrorState message={loadError} onRetry={reload} />}
+        {groups === null ? (
+          loadError === '' && <LoadingState />
         ) : groups.length === 0 ? (
           <EmptyState title="No groups yet." description="Tap + to start one, or join a friend's with their invite code." />
         ) : (
@@ -123,7 +109,13 @@ export default function GroupsScreen() {
         )}
       </PageContent>
 
-      <Fab icon="add" onPress={() => openSheet('choose')} accessibilityLabel="Start or join a group" testID="fab" />
+      <Fab
+        icon="add"
+        onPress={() => whenOnline(() => openSheet('choose'), showToast)}
+        accessibilityLabel="Start or join a group"
+        testID="fab"
+      />
+      <Toast visible={toast !== ''} message={toast} variant="error" bottomInset={FAB_CLEARANCE - spacing.lg} />
 
       <BottomSheet visible={isSheetOpen} onClose={closeSheet} title={sheetTitles[sheet]}>
         {sheet === 'choose' ? (

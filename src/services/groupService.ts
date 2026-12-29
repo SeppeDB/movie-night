@@ -1,6 +1,10 @@
 import { supabase } from './api';
-import { GENERAL_ERROR } from './errors';
+import { RefusedError, toUserError } from './errors';
+import { requireConnection } from './requireConnection';
 import type { Group, GroupDetails } from '../types/Group';
+
+// PostgREST's code when `.single()` finds nothing
+const NO_SUCH_ROW = 'PGRST116';
 
 interface GroupRow {
   id: string;
@@ -24,11 +28,12 @@ interface CreatedGroupRow {
 }
 
 export async function getMyGroups(): Promise<Group[]> {
+  await requireConnection();
   const { data, error } = await supabase
     .from('groups')
     .select('id, name, invite_code, group_members(count)')
     .order('created_at', { ascending: false });
-  if (error !== null) throw new Error(error.message);
+  if (error !== null) throw toUserError(error);
 
   return (data as GroupRow[]).map((row) => ({
     id: row.id,
@@ -39,14 +44,15 @@ export async function getMyGroups(): Promise<Group[]> {
 }
 
 export async function getGroup(id: string): Promise<GroupDetails> {
+  await requireConnection();
   const { data, error } = await supabase
     .from('groups')
     .select('id, name, invite_code, owner_id, group_members(user_id, joined_at, profiles(name))')
     .eq('id', id)
     .single();
   if (error !== null) {
-    // Without a connection there is no code from the server
-    throw new Error(error.code ? 'This group does not exist, or you are not a member.' : GENERAL_ERROR);
+    if (error.code === NO_SUCH_ROW) throw new RefusedError('This group does not exist, or you are not a member.');
+    throw toUserError(error);
   }
 
   const row = data as unknown as GroupDetailsRow;
@@ -65,22 +71,25 @@ export async function getGroup(id: string): Promise<GroupDetails> {
 }
 
 export async function createGroup(name: string): Promise<Group> {
+  await requireConnection();
   const { data, error } = await supabase.rpc('create_group', { group_name: name });
-  if (error !== null) throw new Error(error.message);
+  if (error !== null) throw toUserError(error);
   const row = data as CreatedGroupRow;
   return { id: row.id, name: row.name, inviteCode: row.invite_code, memberCount: 1 };
 }
 
 export async function joinGroup(code: string): Promise<Group> {
+  await requireConnection();
   const { data, error } = await supabase.rpc('join_group', { code });
-  if (error !== null) throw new Error(error.message);
+  if (error !== null) throw toUserError(error);
   const row = data as CreatedGroupRow;
   return { id: row.id, name: row.name, inviteCode: row.invite_code, memberCount: 0 };
 }
 
 async function callGroupFunction(name: string, args: Record<string, string>): Promise<unknown> {
+  await requireConnection();
   const { data, error } = await supabase.rpc(name, args);
-  if (error !== null) throw new Error(error.message);
+  if (error !== null) throw toUserError(error);
   return data;
 }
 

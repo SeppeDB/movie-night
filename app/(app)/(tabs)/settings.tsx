@@ -25,6 +25,7 @@ export default function SettingsScreen() {
   const [name, setName] = useState(user?.name ?? '');
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const { toast, showToast } = useToast();
 
   useEffect(() => {
@@ -52,6 +53,16 @@ export default function SettingsScreen() {
       setError(e instanceof Error ? e.message : 'Could not save your name.');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  // Not while the name is being saved: the answer to that would store the login again (R-79)
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setIsLoggingOut(false);
     }
   };
 
@@ -83,7 +94,13 @@ export default function SettingsScreen() {
 
         <NotificationSetting />
 
-        <StyledButton label="Log out" variant="secondary" onPress={logout} testID="logout-button" />
+        <StyledButton
+          label="Log out"
+          variant="secondary"
+          onPress={() => { handleLogout(); }}
+          isLoading={isLoggingOut || isSaving}
+          testID="logout-button"
+        />
 
         <Stack gap="sm">
           <Text size="sm" weight="medium" color={colors.textMuted}>about</Text>

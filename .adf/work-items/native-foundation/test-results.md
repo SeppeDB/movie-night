@@ -187,3 +187,138 @@ D-1 to D-4 were found in the first round; D-5 comes from Story_012.
 | D-2: a clear message without internet | Story_006/007 |
 | Profile test: also check the name in a group | Done (2026-12-23) |
 | Open the installed web app once offline (not reported separately, no AC) | Optional |
+
+---
+
+## Story_006, Story_007 and Story_008 — Working offline
+
+- **Date:** 2026-12-29
+- **Scope:** uncommitted, after the fixes of R-77 to R-84, tested on commit `e9b57b6` plus the uncommitted changes. A focused round of four checks.
+- **Result:** Pass with notes. No acceptance criterion fails in normal use. Two rare defects of low severity (D-19 and D-20). This is test evidence, not a release approval.
+
+Reported by the developer, before the review fixes: M-97 to M-105. Nothing was sent to the real Supabase, Expo or Firebase.
+
+### Checks
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` and `npx tsc --noEmit -p cypress` | Pass |
+| `npx jest`, two shards at the same time, 45 suites | Pass: 390 tests |
+| All browser tests, on a new web build, imitated Supabase | Pass: 42 tests |
+| The app's services, stores and `useCachedData` with the real Supabase library, random flows | 1 of 450 wrong: D-19. See "Random flows" |
+| Extra browser checks | Pass, with one observation. See "Extra browser checks" |
+| Mistakes made on purpose, in a copy | 7 of 8 noticed. See "Can the tests fail?" |
+
+### Acceptance criteria
+
+| AC | Result | Evidence |
+| --- | --- | --- |
+| Story_006, 1 and 2 — Banner | Pass | Observed: browser tests and screenshots, also on the login, voting and search pages. Reported: M-98 |
+| Story_006, 3 — Actions say that they need a connection | Pass | Observed: unit and browser tests. Reported: M-99 |
+| Story_006, 4 — Connection drops during an action | Pass, except changing the name (R-80, accepted) | Observed: extra browser checks. Reported: M-101 |
+| Story_006, 5 — Log out offline | Pass | Observed: browser tests, 284 times in the flows. Reported: M-102 |
+| Story_007, 1 — Groups and profile offline | Pass | Observed: browser tests. Reported: M-98 |
+| Story_007, 2 — Opened offline | Pass | Observed: flows, also 2 hours later. Reported: M-100 |
+| Story_007, 3 — Group that was never opened | Pass | Observed: unit tests. Reported: M-99 |
+| Story_007, 4 — Latest data when the connection returns | Pass, sometimes up to a minute late | Observed: flows. See the notes. Reported: M-98 |
+| Story_007, 5 — Only your own data | Pass | Observed: flows. Reported: M-103 |
+| Story_008, 1 — Log out online | Pass | Observed: flows, the login was ended on the server |
+| Story_008, 2 — Log out offline | Pass | Observed: browser tests, flows. Reported: M-102 |
+| Story_008, 3 — Another account | Pass | Observed: flows. Reported: M-103 |
+| Story_008, 4 — Login screen after opening again | Pass | Observed: flows, browser tests. Reported: M-102 |
+| Story_008, 5 — Nothing left in the browser | Pass | Observed: browser test, with one tab |
+
+The time limit works (D-12): without an answer, the error appears after 15 seconds. The technical text of D-2 no longer appears.
+
+### Random flows
+
+Only the storage, the connection signal, the network, the clock and the screens were imitated. The imitated server renews, ends and refuses logins, and gives an empty list to a request without a login.
+
+Each flow had 40 random steps: log in as A or B, log out, go offline or online (with a late signal), the server ends the login, data changes, change the name, open a group, go to the background, wait up to 2 hours, and close and open the app, also 2 hours later. After that everything worked again.
+
+| Check | Result |
+| --- | --- |
+| 450 flows, 1,958 requests that were slow, lost, refused with a server error, or without an answer | 449 right, 1 wrong (D-19) |
+| Logged in exactly when they should be | Yes, except D-19 |
+| Data of another user on the page or in the saved data | Never |
+| Something left after logging out (424 times online, 284 times offline) | Never |
+| Good saved data replaced by empty data | Never |
+| The latest data after everything worked again | Always. 13 flows took more than 5 seconds, the longest 60 |
+| The same with answers "too many requests" (429), 100 flows | **24 wrong: D-20** |
+| Can this check fail? Six mistakes on purpose, 60 flows each | Yes, all six were noticed |
+
+An earlier run of 600 flows, without closing the app for 2 hours, gave no wrong login and no wrong data. In one of those flows a request went out without a login. Its answer wasn't shown or saved. The exact cause was not looked into.
+
+### Extra browser checks
+
+| Situation | Result |
+| --- | --- |
+| Offline while a dialog is open (start voting, delete group), then confirm | The dialog closes with "You're offline…". Afterwards it can be opened and used again |
+| The connection drops while "Start voting" is on its way | The dialog closes with "Something went wrong. Check your connection and try again.". Nothing stays locked |
+| Offline in a sheet (rename, new code, new group) | Renaming and a new group: the message is in the sheet, the text stays, and it works when online again. New code: the sheet closes with a message |
+| No answer when opening Groups with saved data | Saved groups after 2.1 seconds, the error after 15.1 seconds. The groups stay |
+| Error 500, as JSON or as a web page | Saved groups with an error; "Try again" works |
+| Error 503 with a database code | An error **without** the saved groups: see the notes |
+| Offline on the voting page | The film stays, with a message. Also after opening the page offline. Voting works when online again |
+| Offline on the search page | A message for searching and for adding a film. "Try again" works when online again |
+| Banner and message at 360, 384 and 412 px, on Groups, a group, Settings and login | Looked at the screenshots: nothing overlaps the banner, no text is cut off, no sideways scrolling |
+
+### Can the tests fail?
+
+Noticed: saving for a user who is gone, an old answer replacing a newer one, a refused group that stays saved, not renewing the login when the connection returns, every error counted as a lost connection, logging out when the server doesn't answer, and deleting a group offline.
+
+Not noticed: `logout` doesn't wait until the saved data is removed (`useAuthStore.ts`). This matters little: it only makes a difference when the app is stopped right then, and the next start removes the data too (R-83).
+
+### Defects
+
+**D-19 — A late check of the old login logs out the new one** (low, open)
+
+- **Steps:** 1. Return to the app with a slow connection. The app asks the server whether the login is still accepted, and that request is delayed. 2. Log out. 3. Log in again, with the same or another account. 4. The delayed request now reaches the server, which says that the old login has ended.
+- **Expected:** the new login stays.
+- **Actual:** the new login is removed from the phone, and the login screen appears without a reason. Logging in again works.
+- **How often:** 8 of 8 when the request is delayed by 12 seconds on purpose, and 1 of 450 random flows. All of this has to happen within the time limit of 15 seconds.
+- **Cause:** `confirmSessionWithServer` in `authService.ts`, and the Supabase library itself, remove whatever login is stored at that moment. They don't check that it's the one they asked about.
+- **Test setup?** The delay is imitated, and was not seen on a phone. The app code and the library are real.
+- **Simplest fix:** accept it as a known limit. A check in the app alone isn't enough, because the library also removes the login.
+
+**D-20 — "Too many requests" logs the user out** (low, open)
+
+- **Steps:** 1. Be logged in. 2. Open the app. The server answers 429 (too many requests) to the check of the login, or to renewing an expired login.
+- **Expected:** still logged in. The server only asks to wait; it didn't refuse the login.
+- **Actual:** the login screen appears. The login and the saved groups are removed from the phone.
+- **How often:** always: 1 answer is enough, tried once for each of the two requests. 24 of 100 random flows with many of these answers.
+- **Cause:** `confirmSessionWithServer` in `authService.ts` treats every answer except a lost connection or a server error as "refused". For renewing an expired login, the library does the same. The check exists since Story_002; removing the saved groups is new.
+- **Test setup?** The answer is imitated. Whether the real Supabase gives it in normal use was not tested; for a small app it isn't expected.
+- **Simplest fix:** only log out when the server answers 401 or 403. That solves the check, but not the renewing inside the library.
+
+### Missing tests
+
+- **Another reason than a refused login (recommended with a fix of D-20):** a 429 answer to the check keeps the login.
+- **Error 500 with saved groups (optional):** a browser test that the saved groups stay on the page.
+
+### Notes, no defects
+
+- **Up to a minute without data after opening the app offline:** the review resolution of R-78 calls this "a shorter wait". Measured, when the login needs renewing: online again after 3 seconds, 1 second; after 20 seconds, 6 seconds; after 28 seconds, **59 seconds**; after 50 seconds, 37 seconds; after 90 seconds, 2 seconds. Meanwhile the saved groups stay, with "Something went wrong. Check your connection and try again.", and "Try again" doesn't help. It solves itself.
+- **Error with a database code:** when the server answers quickly with a code, such as 503 with `PGRST002`, the page shows only the error and not the saved groups. The saved groups aren't lost. The phone isn't offline then, so this isn't against an AC.
+- **Red border:** the message on the group page has no red border, on the other pages it has. The group page uses one style for all its messages.
+
+### Test assumptions
+
+- TA-22: the imitated server treats logins like the real one: a renewal whose answer got lost may be repeated with the old token.
+- TA-23: in the browser, the signal `navigator.onLine` was imitated. Requests were blocked separately.
+
+### Not checked
+
+- A real phone after the review fixes, TalkBack, and the real Supabase.
+- Two browser tabs at the same time (R-77), and Safari or Firefox.
+- Notifications together with logging out offline: these flows left them out.
+- Larger text sizes, and the layout on Android itself.
+- Storage on the phone that is full or fails.
+
+### Still to do
+
+| Check | When |
+| --- | --- |
+| Decide on D-19 and D-20: fix or accept | Before committing |
+| M-106 | With the next Android build |
+| M-107: after more than an hour, open the app in airplane mode, wait half a minute, and turn airplane mode off. Expected: the saved groups stay, and the groups load by themselves within about a minute | With the next Android build |

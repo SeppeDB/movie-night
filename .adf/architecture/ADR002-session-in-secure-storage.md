@@ -7,6 +7,8 @@
 
 > **Amended (2026-12-01):** on the web there is no Keystore; `secureSessionStorage.web.ts` stores the session in the browser's `localStorage` with the same interface, kept until logout (DEC-013, NFR-SEC-003). See ADR008 §3.
 
+> **Amended (2026-12-29, Story_007, Story_008):** offline, logging out removes the stored login directly, because Supabase keeps it when it needs renewing and that fails. At the start, the app reads the stored user itself, because Supabase then says that nobody is logged in.
+
 ## Context
 
 - Users must stay logged in until they log out (DEC-003).

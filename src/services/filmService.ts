@@ -1,4 +1,5 @@
 import { supabase } from './api';
+import { requireConnection } from './requireConnection';
 import type { Film } from '../types/Film';
 
 /**
@@ -8,6 +9,7 @@ import type { Film } from '../types/Film';
  * @throws When the search is unavailable, with a message for the user.
  */
 export async function searchFilms(query: string): Promise<Film[]> {
+  await requireConnection();
   const { data, error } = await supabase.functions.invoke('search-films', { body: { query } });
   // Also an error when there is no list of films, e.g. after a wrong deployment (test defect D-6)
   if (error !== null || !Array.isArray(data?.films)) {
