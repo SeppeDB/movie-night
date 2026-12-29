@@ -12,7 +12,7 @@ export default function AppLayout() {
   if (!isInitialized) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator color={colors.primary} />
+        <ActivityIndicator color={colors.primary} accessible accessibilityLabel="Loading" />
       </View>
     );
   }

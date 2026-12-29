@@ -14,6 +14,10 @@ interface StyledButtonProps {
   testID?: string;
 }
 
+/**
+ * The app's text button. While loading it shows a spinner instead of the text, so screen readers get
+ * the text as a label, and that it is busy (Story_029).
+ */
 export function StyledButton({
   label,
   onPress,
@@ -30,6 +34,8 @@ export function StyledButton({
       onPress={onPress}
       disabled={isLoading}
       accessibilityRole="button"
+      accessibilityLabel={label}
+      aria-busy={isLoading}
       style={({ pressed }) => [
         styles.base,
         styles[variant],

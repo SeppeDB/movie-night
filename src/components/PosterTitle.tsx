@@ -18,6 +18,8 @@ interface PosterTitleProps {
  * Each entry of `lines` is rendered on its own line. A word joiner glues the full stop to the
  * last word so it can never wrap onto a line of its own.
  *
+ * Screen readers read all lines as one heading (Story_029).
+ *
  * @param size `display` for the large two-line headings (login, groups), `title` for a
  *   single heading such as a group name.
  */
@@ -27,7 +29,7 @@ export function PosterTitle({ lines, size = 'display', style, testID }: PosterTi
   const textSize = size === 'display' ? 'display' : undefined;
 
   return (
-    <View style={style} testID={testID}>
+    <View style={style} accessible accessibilityRole="header" accessibilityLabel={lines.join(' ')} testID={testID}>
       {lines.map((line, index) => (
         <Text key={`${index}-${line}`} size={textSize} font="display" style={textStyle}>
           {line}

@@ -11,6 +11,8 @@ interface TextProps {
   numberOfLines?: number;
   style?: StyleProp<TextStyle>;
   testID?: string;
+  accessibilityRole?: 'header';
+  accessibilityLabel?: string;
 }
 
 export function Text({
@@ -23,6 +25,8 @@ export function Text({
   numberOfLines,
   style,
   testID,
+  accessibilityRole,
+  accessibilityLabel,
 }: TextProps) {
   return (
     <RNText
@@ -36,6 +40,8 @@ export function Text({
       ]}
       numberOfLines={numberOfLines}
       testID={testID}
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel}
     >
       {children}
     </RNText>

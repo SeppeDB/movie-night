@@ -1,5 +1,5 @@
 import { Stack } from './primitives/Stack';
-import { Text } from './primitives/Text';
+import { AnnouncedText } from './primitives/AnnouncedText';
 import { StyledButton } from './StyledButton';
 import { colors } from '../theme';
 
@@ -17,7 +17,7 @@ interface ErrorStateProps {
 export function ErrorState({ message, onRetry }: ErrorStateProps) {
   return (
     <Stack gap="md">
-      <Text color={colors.danger} testID="error-message">{message}</Text>
+      <AnnouncedText color={colors.danger} testID="error-message">{message}</AnnouncedText>
       {onRetry !== undefined && (
         <StyledButton label="Try again" variant="secondary" onPress={onRetry} testID="retry-button" />
       )}

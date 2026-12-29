@@ -6,6 +6,7 @@ import { useAuthStore } from '../src/state/useAuthStore';
 import { InputField } from '../src/components/primitives/InputField';
 import { StyledButton } from '../src/components/StyledButton';
 import { Stack } from '../src/components/primitives/Stack';
+import { AnnouncedText } from '../src/components/primitives/AnnouncedText';
 import { Text } from '../src/components/primitives/Text';
 import { OfflineBanner } from '../src/components/OfflineBanner';
 import { PosterTitle } from '../src/components/PosterTitle';
@@ -94,7 +95,7 @@ export default function LoginScreen() {
             testID="password-input"
             error={error !== '' ? error : undefined}
           />
-          {info !== '' && <Text color={colors.success}>{info}</Text>}
+          {info !== '' && <AnnouncedText color={colors.success}>{info}</AnnouncedText>}
         </Stack>
 
         <Stack gap="md">

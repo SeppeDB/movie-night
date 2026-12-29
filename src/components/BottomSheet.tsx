@@ -23,6 +23,7 @@ export function BottomSheet({ visible, onClose, title, children }: BottomSheetPr
   return (
     <Modal
       visible={visible}
+      aria-label={title}
       transparent
       animationType="slide"
       statusBarTranslucent
@@ -30,10 +31,10 @@ export function BottomSheet({ visible, onClose, title, children }: BottomSheetPr
       onRequestClose={onClose}
     >
       <View style={styles.container}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         <View style={[styles.sheet, { paddingBottom: spacing.xl + insets.bottom }]} testID="bottom-sheet">
           <View style={styles.handle} />
-          {title !== undefined && <Text font="display" style={styles.title}>{title}</Text>}
+          {title !== undefined && <Text font="display" style={styles.title} accessibilityRole="header">{title}</Text>}
           {children}
         </View>
       </View>

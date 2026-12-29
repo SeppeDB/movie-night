@@ -14,6 +14,7 @@ type TabButtonProps = TabTriggerSlotProps & {
   testID?: string;
 };
 
+/** One tab of the tab bar. `aria-selected` also works in the browser; `accessibilityState` doesn't (Story_029). */
 export function TabButton({ icon, activeIcon, label, isFocused = false, onPress, testID }: TabButtonProps) {
   const color = isFocused ? colors.primary : colors.textMuted;
 
@@ -22,7 +23,7 @@ export function TabButton({ icon, activeIcon, label, isFocused = false, onPress,
       onPress={onPress}
       accessibilityRole="tab"
       testID={testID}
-      accessibilityState={{ selected: isFocused }}
+      aria-selected={isFocused}
       style={({ pressed }) => [styles.base, pressed && styles.pressed]}
     >
       <Icon name={isFocused ? activeIcon : icon} size={24} color={color} />

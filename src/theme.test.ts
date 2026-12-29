@@ -13,11 +13,15 @@ function contrast(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-describe('theme (Story_015, AC7)', () => {
-  it.each([['page', colors.background], ['bottom sheet', colors.surface]])(
-    'has placeholder text with a contrast of at least 4.5 on a %s',
-    (_place, background) => {
-      expect(contrast(colors.placeholder, background)).toBeGreaterThanOrEqual(4.5);
+describe('theme (Story_015, AC7; Story_029, AC7)', () => {
+  const texts = ['text', 'textMuted', 'placeholder', 'primary', 'danger', 'success'] as const;
+  const backgrounds = ['background', 'surface', 'surfaceAlt'] as const;
+  const onDark = texts.flatMap((text) => backgrounds.map((background) => [text, background] as const));
+
+  it.each([...onDark, ['onPrimary', 'primary'], ['onPrimary', 'primaryPressed']] as const)(
+    'has a contrast of at least 4.5 for %s on %s',
+    (text, background) => {
+      expect(contrast(colors[text], colors[background])).toBeGreaterThanOrEqual(4.5);
     }
   );
 });

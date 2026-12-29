@@ -20,6 +20,7 @@ import { useToast } from '../../../src/hooks/useToast';
 import type { GroupMember } from '../../../src/types/Group';
 import type { Suggestion } from '../../../src/types/MovieNight';
 import { Stack } from '../../../src/components/primitives/Stack';
+import { AnnouncedText } from '../../../src/components/primitives/AnnouncedText';
 import { Text } from '../../../src/components/primitives/Text';
 import { Icon } from '../../../src/components/primitives/Icon';
 import { Avatar } from '../../../src/components/primitives/Avatar';
@@ -321,7 +322,7 @@ export default function GroupScreen() {
           <>
             <PosterTitle lines={[group.name]} size="title" testID="group-title" />
 
-            {refreshError !== '' && <Text color={colors.danger} testID="refresh-error">{refreshError}</Text>}
+            {refreshError !== '' && <AnnouncedText color={colors.danger} testID="refresh-error">{refreshError}</AnnouncedText>}
 
             <MovieNightSection
               night={night}
@@ -356,6 +357,7 @@ export default function GroupScreen() {
                               name="crown"
                               size={18}
                               color={colors.primary}
+                              accessibilityRole="image"
                               accessibilityLabel="Owner"
                               testID="owner-crown"
                             />
@@ -380,8 +382,18 @@ export default function GroupScreen() {
       <Menu visible={menuOpen} onClose={() => setMenuOpen(false)} items={menuItems} />
 
       <BottomSheet visible={sheet === 'invite'} onClose={() => setSheet('none')} title="Invite friends">
-        <Text font="display" style={styles.code} testID="invite-code">{group?.inviteCode ?? ''}</Text>
-        {codeRenewed && <Text size="sm" color={colors.success}>New code made. The old code no longer works.</Text>}
+        {/* Read letter by letter, not as a word (Story_029) */}
+        <Text
+          font="display"
+          style={styles.code}
+          accessibilityLabel={(group?.inviteCode ?? '').split('').join(' ')}
+          testID="invite-code"
+        >
+          {group?.inviteCode ?? ''}
+        </Text>
+        {codeRenewed && (
+          <AnnouncedText size="sm" color={colors.success}>New code made. The old code no longer works.</AnnouncedText>
+        )}
         <Stack gap="sm">
           <StyledButton label="Share invite" onPress={shareInvite} testID="share-button" />
           {isOwner && (

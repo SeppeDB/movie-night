@@ -788,3 +788,52 @@ Verification: `npx tsc --noEmit` and `npm test` (45 suites, 392 tests) pass. Fou
 | R-86 a double tap in a browser looks like a failure | **Fixed**: the refusal of a second share (`InvalidStateError`) is ignored. Test added. Not tried with a real browser's share dialog. |
 
 Verification: `npx tsc --noEmit`, `npm test` (45 suites, 400 tests) and all 43 browser tests (imitated Supabase) pass. Two mistakes made on purpose in the fixes were noticed.
+
+## Story_029 — Use the app with a screen reader
+
+- **Status:** implementation complete; review findings R-88 and R-89 fixed; M-112 and M-113 open.
+- **Date:** 2026-12-29
+- **Scope:** labels and contrast only (DEC-030).
+
+### What was missing and is fixed
+
+| Where | Problem | Fix |
+| --- | --- | --- |
+| `StyledButton` | A busy button had no name: the spinner replaces the text | The text is also the label, and `aria-busy` says it is busy |
+| `TabButton` | In the browser, nothing said which tab is selected: React Native Web ignores `accessibilityState` | `aria-selected`, which works on both |
+| `LoadingState`, start of the app | A spinner without a name | "Loading" |
+| Errors under a field, error screens, messages on the login and group page | Not passed on by themselves | New `AnnouncedText`, with the same role and live region as the toast |
+| Sheets, dialogs, menu | The dimmed part to tap on had a label but no role; in the browser a sheet or dialog had no name | Role button; the title is the name |
+| Titles | Not marked as headings; a title of two lines was read as two texts | Role header; the lines are read as one |
+| Icons and initials | Could be read as unknown signs or loose letters | Skipped by screen readers |
+| Invite code | Read as a word | Read letter by letter on Android; in the browser a screen reader may ignore this (R-90) |
+| Owner's crown | A label without a role | Role image |
+
+### Contrast
+
+Every text colour on the page, sheet and raised backgrounds, and dark text on yellow: at least 4.7:1. Only "Leave group" and "Delete group" in the menu had 4.2:1, while being pressed; the pressed colour is now darker (5.4:1). `theme.test.ts` checks the combinations.
+
+Not text, so not part of this: the thin lines of input fields and outlined buttons have about 1.4:1. The labels and texts say what they are.
+
+### Verification
+
+`npx tsc --noEmit` and `npm test` (46 suites, 426 tests) pass. All 46 browser tests pass against an imitated Supabase, of which 3 are new: `accessibility.cy.ts` goes through the screens and checks that every control has a name. It leaves out two invisible elements that React Native Web adds to an open sheet. Eight mistakes made on purpose were noticed, one of them after making its test stricter. Screenshots of four screens show no visible difference.
+
+### Manual verification
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-112 | Device test run, with TalkBack on: go over the Groups tab, a group, its menu, Invite friends and Settings; log in once without a password | Every button has a clear name, the tabs say which one is selected, the code is read letter by letter, and the error is read by itself. Also tap "+" in airplane mode: the message is read by itself (R-87) |
+| M-113 | Run `npm run e2e` with the real test accounts | All 47 pass (also covers M-111) |
+
+### Story_029 — Review resolutions
+
+| Finding | Resolution |
+| --- | --- |
+| R-87 Android may not read a new error by itself | **Open** until M-112. If it stays silent, the outer view of `AnnouncedText` and the toast must always be there. |
+| R-88 the row of a film that is being added doesn't say it is busy | **Fixed** with `isBusy` on `FilmRow` and `ListRow`. Test added. |
+| R-89 the group menu has no name in the browser | **Fixed**: "Menu". Checked in `accessibility.cy.ts`. |
+| R-90 letter-by-letter label of the invite code in the browser | **Accepted** by the developer; the text above now says so. |
+| Screens that the browser test didn't open | **Added**: member sheet, search results, a dialog and the voting screen. |
+
+Verification: `npx tsc --noEmit`, `npm test` (46 suites, 427 tests) and all 47 browser tests (imitated Supabase) pass. A mistake made on purpose in R-88 was noticed. The browser test first closed a sheet with Escape, which React Native Web ignores until the sheet has finished sliding in; it now taps beside the sheet.

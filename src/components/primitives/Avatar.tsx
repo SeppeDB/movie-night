@@ -8,17 +8,18 @@ interface AvatarProps {
   size?: 'sm' | 'md' | 'lg';
 }
 
+/** Photo or initials of a member. The name belongs next to it, so screen readers skip it (Story_029). */
 export function Avatar({ uri, name, size = 'md' }: AvatarProps) {
   const initials = name
     ? name.split(' ').map((part) => part[0]).join('').toUpperCase().slice(0, 2)
     : '?';
 
   if (uri !== undefined) {
-    return <Image source={{ uri }} style={[styles.base, styles[size]]} />;
+    return <Image source={{ uri }} style={[styles.base, styles[size]]} aria-hidden />;
   }
 
   return (
-    <View style={[styles.base, styles[size], styles.fallback]}>
+    <View style={[styles.base, styles[size], styles.fallback]} aria-hidden>
       <Text size={textSizes[size]} weight="bold" color={colors.primary}>{initials}</Text>
     </View>
   );

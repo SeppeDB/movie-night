@@ -28,13 +28,14 @@ export function Menu({ items, visible, onClose }: MenuProps) {
   return (
     <Modal
       visible={visible}
+      aria-label="Menu"
       transparent
       animationType="fade"
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={onClose}
     >
-      <Pressable onPress={onClose} style={styles.overlay} accessibilityLabel="Close menu" />
+      <Pressable onPress={onClose} style={styles.overlay} accessibilityRole="button" accessibilityLabel="Close menu" />
       <View style={[styles.anchor, { top: MENU_TOP + insets.top }]}>
         <View style={styles.menu} accessibilityRole="menu">
           {items.map((item) => (
@@ -85,5 +86,5 @@ const styles = StyleSheet.create({
     boxShadow: '0 8px 24px rgba(0, 0, 0, 0.5)',
   },
   menuItem: { minHeight: 48, justifyContent: 'center', paddingHorizontal: spacing.md },
-  menuItemPressed: { backgroundColor: colors.border },
+  menuItemPressed: { backgroundColor: colors.surface },
 });

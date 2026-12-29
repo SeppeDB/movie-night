@@ -13,6 +13,7 @@ interface ListRowProps {
   trailing?: ReactNode;
   size?: 'large' | 'regular';
   onPress?: () => void;
+  isBusy?: boolean;
   testID?: string;
 }
 
@@ -29,6 +30,7 @@ interface ListRowProps {
  * @param titleFont `display` for serif titles such as group names, `body` for names in a list.
  * @param titleLines Number of lines before a long title is cut off; 1 by default.
  * @param size `large` for roomy rows (group list), `regular` for compact rows (member list).
+ * @param isBusy Tells screen readers that a tapped row is being handled (R-88).
  */
 export function ListRow({
   title,
@@ -40,6 +42,7 @@ export function ListRow({
   trailing,
   size = 'regular',
   onPress,
+  isBusy = false,
   testID,
 }: ListRowProps) {
   const content = (
@@ -70,6 +73,7 @@ export function ListRow({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      aria-busy={isBusy}
       style={({ pressed }) => [styles.row, styles[size], pressed && styles.pressed]}
       testID={testID}
     >

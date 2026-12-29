@@ -346,3 +346,35 @@ Not noticed: `logout` doesn't wait until the saved data is removed (`useAuthStor
 | 5 Browser without sharing | Met: screen and browser test |
 
 Not checked: a real browser's share dialog (Cypress can't operate it), and `npm run e2e` with the real accounts (M-111).
+
+## Story_029 — Use the app with a screen reader
+
+- **Date:** 2026-12-29
+- **Depth:** light round in the development session, without a separate tester: labels and one colour, no database change.
+- **Result:** pass with notes: TalkBack itself is still to do (M-112).
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | 46 suites, 427 tests pass |
+| Browser tests, imitated Supabase | 47 pass, 4 of them new for this story |
+| Mistakes made on purpose | 9 noticed, one of them after making its test stricter |
+| Look | Four screens at 384 px wide: no visible difference |
+
+| Screen | Every control has a name (browser) |
+| --- | --- |
+| Login | Pass |
+| Groups tab, sheet to start a group | Pass |
+| Settings | Pass; the notification switch only exists on the phone and has a unit test |
+| Group page, menu, Invite friends, member sheet, dialog | Pass |
+| Suggest a film, with results | Pass |
+| Voting | Pass |
+
+| AC | Result |
+| --- | --- |
+| 1 Label and role | Met: tests |
+| 3 Errors passed on by themselves | Met in the browser, by reading; on Android open until M-112 (R-87) |
+| 5 States | Met: tests |
+| 7 Contrast | Met: calculated, at least 4.7:1 |
+
+Not checked: TalkBack, a screen reader in a browser. Out of scope (DEC-030): the largest font size and using only the keyboard.

@@ -9,8 +9,12 @@ interface IconProps {
   color?: string;
 }
 
+/**
+ * Icon from the Ionicons set. Screen readers skip it, so the button or text around it needs the label
+ * (Story_029).
+ */
 export function Icon({ name, size = 24, color }: IconProps) {
-  return <Ionicons name={name} size={size} color={color} style={styles.base} />;
+  return <Ionicons name={name} size={size} color={color} style={styles.base} aria-hidden />;
 }
 
 const styles = StyleSheet.create({

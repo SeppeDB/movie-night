@@ -36,7 +36,7 @@ export function AppBar({ title, showBack = false, actions }: AppBarProps) {
         )}
         <View style={[styles.titleWrap, !showBack && styles.titleInset]}>
           {title !== undefined && (
-            <Text font="display" style={styles.title} numberOfLines={1}>{title}</Text>
+            <Text font="display" style={styles.title} numberOfLines={1} accessibilityRole="header">{title}</Text>
           )}
         </View>
         {actions !== undefined && <View style={styles.actions}>{actions}</View>}

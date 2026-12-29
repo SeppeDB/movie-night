@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { TextInput, View, StyleSheet } from 'react-native';
+import { AnnouncedText } from './AnnouncedText';
 import { Text } from './Text';
 import { colors, fonts } from '../../theme';
 
@@ -19,7 +20,8 @@ interface InputFieldProps {
  * Labelled text field with an underline, focus colour and optional error message.
  *
  * The field is at least 48 dp high, so it is easy to tap (Story_001 AC5, test defect D-1).
- * Screen readers read the label when the field gets focus (Story_015, AC7).
+ * Screen readers read the label when the field gets focus (Story_015, AC7), and the error by
+ * themselves when it appears (Story_029).
  *
  * @param onSubmit Called when the user presses Enter, or the confirm key of the phone's
  *   keyboard (test defect D-3).
@@ -57,7 +59,7 @@ export function InputField({
         testID={testID}
         autoCapitalize="none"
       />
-      {error !== undefined && <Text size="sm" color={colors.danger}>{error}</Text>}
+      {error !== undefined && <AnnouncedText size="sm" color={colors.danger}>{error}</AnnouncedText>}
     </View>
   );
 }

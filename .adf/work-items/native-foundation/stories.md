@@ -533,44 +533,40 @@ So that a broken version doesn't go unnoticed.
 
 ## Epic E10 — Usable for everyone
 
-- **Purpose:** people who use a screen reader or large text can use the whole app.
+- **Purpose:** people who use a screen reader can use the whole app.
 - **Scope:** all screens in the final version, from every work item.
 - **Source requirements:** NFR-ACC-003, NFR-ACC-004, DEC-028; course accessibility guidance.
 
-### Story_029 — Use the app with a screen reader and large text
+### Story_029 — Use the app with a screen reader
 
 - **Epic:** E10 · **Delivery context:** MVP
 - **Layer tags:** Front-End
 - **Dependencies:** Every story that adds or changes a screen, including the settings work item. Runs just before Story_010.
+- **Changed (2026-12-29, DEC-030):** limited to labels and contrast. Former AC2, AC4, AC6 and AC8 are dropped; the numbers of the others stay.
 
 **Description**
-As a member who uses a screen reader or large text
-I want every screen to be readable and usable
+As a member who uses a screen reader
+I want every control to have a clear label and every text to be readable
 So that I can pick a film with my group like everyone else.
 
 **Deliverables**
-- Every screen, sheet, dialog and menu in the app checked with TalkBack and with large text, and the problems found fixed.
-- A list of the checked screens and their results in the test results.
-- In the browser, a button keeps the keyboard focus while it is busy (R-50, found in Story_018).
+- Every control in the app has a label, a role and, where it has one, a state.
+- The contrast of every text colour is calculated, and too low values are fixed.
 
 **Acceptance criteria**
-1. Given TalkBack is on, when a member goes through any screen, then every control is read out with a clear label and its role, in a logical order.
-2. Given TalkBack is on, when a member logs in, starts a group, suggests a film, votes and changes a setting, then each can be completed without looking at the screen.
-3. Given an error under an input field or a toast appears, then it is read out.
-4. Given a sheet, dialog or menu is open, then the screen behind it can't be reached with the screen reader.
-5. Given a control that is selected, switched on or unavailable, then that state is read out.
-6. Given Android's largest font size at a width of 360 dp, when any screen is opened, then all text can be read and every button can be reached, by scrolling if needed.
-7. Given any text, then its contrast is at least 4.5:1, or 3:1 for large text, and nothing is shown by colour alone.
-8. Given the web version, when only the keyboard is used, then all controls can be reached and used, and it is visible which one is selected.
+1. Given a screen reader, when a member goes to any control, then it has a clear label and its role.
+3. Given an error or a toast appears, then it is passed on to the screen reader by itself.
+5. Given a control that is selected, switched on or busy, then that state is passed on.
+7. Given any text, then its contrast is at least 4.5:1, and nothing is shown by colour alone.
 
 **Test scenarios**
-- Device: walk through every screen with TalkBack on the S24, and again with the largest font size.
-- Component: errors are announced; states such as selected and disabled are passed on.
-- Browser: go through the app with only the Tab, Enter and Escape keys.
-- Calculated: contrast of every text and background combination in `theme.ts`.
+- Component: labels, roles, states and errors.
+- Browser: every control on every screen has a name.
+- Calculated: contrast of the text and background combinations in `theme.ts`.
+- Device: a short round with TalkBack.
 
-**Regression suite:** Yes (component tests); the device checks are done by hand.
-**Requirement traceability:** NFR-ACC-003, NFR-ACC-004, NFR-ACC-001, NFR-ACC-002, DEC-028; course accessibility guidance; course requirement 5.
-**Demo scope:** vote on a film with TalkBack on.
+**Regression suite:** Yes.
+**Requirement traceability:** NFR-ACC-003, NFR-ACC-004, NFR-ACC-001, NFR-ACC-002, DEC-028, DEC-030; course accessibility guidance; course requirement 5.
+**Demo scope:** go through a group with TalkBack on.
 **Business value:** nobody in the group is left out.
-**Out of scope:** a separate high-contrast theme.
+**Out of scope:** the largest font size, using the web version with only the keyboard (R-50), completing whole flows with TalkBack, and a separate high-contrast theme.

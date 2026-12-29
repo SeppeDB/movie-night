@@ -25,7 +25,7 @@
 | 18 | Story_025: only its phone check after logging out offline | Needs Story_008; the rest is built at 14 |
 | 19 | Story_005 Share invites | Small and independent |
 | 20–23 | Story_027, 028, 013, 014 | Nice-to-have, as far as time allows |
-| 24 | Story_029 Screen reader and large text | Checks every screen, once they are all there |
+| 24 | Story_029 Screen reader labels and contrast | Checks every screen, once they are all there |
 | Last | Story_010 README and final APK | Contains everything above |
 
 ---

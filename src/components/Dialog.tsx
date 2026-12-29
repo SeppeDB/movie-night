@@ -35,6 +35,7 @@ export function Dialog({
   return (
     <Modal
       visible={visible}
+      aria-label={title}
       transparent
       animationType="fade"
       statusBarTranslucent
@@ -42,9 +43,9 @@ export function Dialog({
       onRequestClose={onCancel}
     >
       <View style={styles.container}>
-        <Pressable style={styles.backdrop} onPress={onCancel} accessibilityLabel="Close" />
+        <Pressable style={styles.backdrop} onPress={onCancel} accessibilityRole="button" accessibilityLabel="Close" />
         <View style={styles.card} accessibilityRole="alert" testID="dialog">
-          <Text font="display" style={styles.title}>{title}</Text>
+          <Text font="display" style={styles.title} accessibilityRole="header">{title}</Text>
           {message !== undefined && <Text color={colors.textMuted}>{message}</Text>}
           <View style={styles.actions}>
             <StyledButton

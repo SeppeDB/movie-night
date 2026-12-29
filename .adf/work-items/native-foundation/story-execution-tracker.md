@@ -14,7 +14,7 @@
 | 10 | Story_005 | Share a group invite through my phone's apps | E4 — Invite friends from the phone | Done |
 | 11 | Story_013 | Test group management in the browser | E6 — Movie Night in the browser | ToDo |
 | 12 | Story_014 | Get a warning when a pushed change breaks something | E6 — Movie Night in the browser | ToDo |
-| 13 | Story_029 | Use the app with a screen reader and large text | E10 — Usable for everyone | ToDo |
+| 13 | Story_029 | Use the app with a screen reader | E10 — Usable for everyone | Done |
 | 14 | Story_010 | Install the app from the README | E5 — Deliver the app for evaluation | ToDo |
 
 Story_009 (Retire the website version) is superseded and no longer executed; see `stories.md`.

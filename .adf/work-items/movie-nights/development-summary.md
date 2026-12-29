@@ -440,7 +440,7 @@ Source: `code-review.md` → Story_018: *pass-with-notes*, 0 blocking, 5 non-blo
 | R-47 error although the vote was saved | **Fixed:** after an error the night is loaded again; when this vote turns out to be saved, the next film appears without a message. For this, `reload` of `useMovieNight` returns the loaded night. |
 | R-48 a double tap votes on two films | **Fixed:** `useVoting` ignores taps in the first half second after saving. |
 | R-49 the end isn't read out | **Fixed:** "You're done." is a polite live region. TalkBack itself is part of M-49. |
-| R-50 the keyboard focus is lost after every vote | **Moved** to Story_029, because it comes from the shared `StyledButton`. |
+| R-50 the keyboard focus is lost after every vote | **Accepted** as a known limit (DEC-030, 2026-12-29); before that moved to Story_029. |
 | R-51 no test that every film starts fresh | **Added** to `vote.test.tsx`. |
 
 Verification after resolutions: `npx tsc --noEmit` (app and Cypress) and `npm test` (30 suites, 181 tests) pass. All 30 browser tests pass with the project's SQL on a temporary Postgres. The unit tests noticed all 10 mistakes made on purpose.

@@ -84,6 +84,14 @@ describe('Suggesting a film (Story_016)', () => {
     expect(router.dismissTo).toHaveBeenCalledWith({ pathname: '/group/[id]', params: { id: 'g1' } });
   });
 
+  it('tells screen readers which film is being added (R-88)', async () => {
+    suggest.mockReturnValue(new Promise(() => {}));
+
+    await fireEvent.press(screen.getByTestId('film-1'));
+
+    expect(screen.getByRole('button', { name: /Heat/, busy: true })).toBe(screen.getByTestId('film-1'));
+  });
+
   it('does not navigate when the member already left the screen (R-37)', async () => {
     suggest.mockResolvedValue();
     mockIsFocused.mockReturnValueOnce(false);

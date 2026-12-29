@@ -78,6 +78,7 @@ export default function SuggestScreen() {
                 key={film.tmdbId}
                 film={film}
                 onPress={() => { handlePick(film); }}
+                isBusy={addingFilm?.tmdbId === film.tmdbId}
                 trailing={
                   addingFilm?.tmdbId === film.tmdbId ? (
                     <Spinner size="small" color={colors.primary} />

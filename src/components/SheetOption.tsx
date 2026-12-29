@@ -13,6 +13,7 @@ interface SheetOptionProps {
   testID?: string;
 }
 
+/** One choice in a bottom sheet: icon, title and optional explanation. Screen readers skip the icon (Story_029). */
 export function SheetOption({ icon, title, subtitle, variant = 'default', onPress, testID }: SheetOptionProps) {
   return (
     <Pressable
@@ -21,7 +22,7 @@ export function SheetOption({ icon, title, subtitle, variant = 'default', onPres
       style={({ pressed }) => [styles.option, pressed && styles.pressed]}
       testID={testID}
     >
-      {icon}
+      <View aria-hidden>{icon}</View>
       <View style={styles.text}>
         <Text size="lg" weight="bold" color={variant === 'danger' ? colors.danger : colors.text}>{title}</Text>
         {subtitle !== undefined && <Text size="sm" color={colors.textMuted}>{subtitle}</Text>}

@@ -327,3 +327,52 @@ Not checked: a real phone, a real share dialog in a browser, and `npm run e2e` (
 **Recommendation: pass-with-notes** (0 blocking, 2 non-blocking)
 
 **Next action:** fix R-85 (one line and a test), and R-86 along with it or accept it. Then run M-111.
+
+## Story_029 — Use the app with a screen reader
+
+Reviewed on 2026-12-29 against the uncommitted working tree on top of `31b024d` (`git diff HEAD`). Scope as limited by DEC-030: labels and contrast.
+
+**Files reviewed:** all changed files in `app/` and `src/components/`, `AnnouncedText.tsx`, `accessibility.test.tsx`, `theme.test.ts`, `accessibility.cy.ts` and the changed ADF documents; for context the other components that are used on a screen, and the source of `Text`, `View`, `Pressable`, `Modal` and Android's accessibility code in `react-native`, and `Modal`, `Pressable` and `createDOMProps` in `react-native-web`
+
+**Positive signals**
+- **Fixed in the shared components:** every screen gets the labels without its own code.
+- **`aria-busy` and `aria-selected`:** the right choice, because they work on both platforms. React Native Web ignores `accessibilityState`.
+- **Menu colour:** the only text with too little contrast was found, although it is only visible while pressing.
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-87 | Non-blocking (check on the phone first) | `src/components/primitives/AnnouncedText.tsx:8`, used in `InputField.tsx:62`, `ErrorState.tsx:20`, `login.tsx:98`, `group/[id].tsx:325`, `:395` | On Android, a new error may not be read out by itself (AC3). The live region appears together with its text, and Android reports changes inside a region that is already there. Situation: a member with TalkBack logs in without a password; the error appears, but nothing is said. `OfflineBanner` and `NotificationSetting` keep the outer view on screen for this reason, and `OfflineBanner` says so in its comment. In a browser the role `alert` covers this. **Suspected**, from reading; the toast works the same way and was never tried with TalkBack. The unit test only checks the attributes, so it can't notice this. | Let M-112 decide, and also listen to a toast there. If it stays silent: always render the outer view and only put the text in it when there is one, as in `OfflineBanner`. |
+| R-88 | Non-blocking (small, fix recommended) | `app/(app)/group/[id]/suggest.tsx:77-88` | While a film is being added, only a spinner without a name replaces the plus. The row doesn't say that it is busy (AC5). Situation: a member with a screen reader taps a film on a slow connection, hears nothing, and taps another film, which is ignored without a message. **Confirmed by reading:** `FilmRow` and `ListRow` have no busy state. | Give `ListRow` and `FilmRow` an `isBusy` that sets `aria-busy` on the `Pressable`, with a test. |
+| R-89 | Non-blocking (small) | `src/components/primitives/Menu.tsx:29` | In the browser, the group menu is still a dialog without a name. The sheet and the dialog got `aria-label`, the menu didn't. **Confirmed by reading:** React Native Web gives every open `Modal` the role `dialog`. | `aria-label="Menu"` on the `Modal`. |
+| R-90 | Non-blocking (small) | `app/(app)/group/[id].tsx:386-393` | In the browser, the invite code may still be read as a word. The label is on a `div` without a role, and the ARIA standard doesn't allow a name there, so screen readers may ignore it. On Android it works. That the `div` has no role is **confirmed by reading**; what a screen reader does with it is **suspected**. No criterion asks for this. | Accept it, and write "on Android" in the table of `development-summary.md`. |
+
+**AC coverage**
+
+| AC | Result |
+| --- | --- |
+| 1 — Label and role | Met for every control in use. Only the name of the menu as a whole is missing in the browser: R-89 |
+| 3 — Errors and toasts | Met in the browser, by reading; on Android open until M-112: R-87 |
+| 5 — Selected, switched on, busy | Met for tabs, the notification switch and `StyledButton`; not for a film being added: R-88 |
+| 7 — Contrast | Met: calculated again, the lowest is 4.7:1 (the grey text on the raised background) |
+
+**Checks run in this review:** `npx tsc --noEmit` and `npx tsc --noEmit -p cypress` pass. `npx jest accessibility theme`: all 28 tests pass.
+
+Judged and right:
+- **`aria-label` on `Modal`:** Android ignores it without harm; there the title is a heading.
+- **Hidden icons:** every button with only an icon has its own label.
+- **`Card`, `Checkbox`, `Radio`, `Tag` and `NavItem`:** their controls have no role, but no screen uses them.
+- **`accessibilityState` in `NotificationSetting`:** the switch is only shown in the Android app, where it works.
+
+Worth knowing: `accessibility.cy.ts` doesn't visit the voting screen, search results, the member sheet or a dialog. Their controls were checked by reading.
+
+Not checked: a real phone, TalkBack, a screen reader in a browser, and `npm run e2e` (M-112 and M-113 are open). The look was only judged by reading. `.env` and `cypress.env.json` were not opened.
+
+**Recommendation: pass-with-notes** (0 blocking, 4 non-blocking)
+
+**Next action:** fix R-88 and R-89, accept R-90, and let M-112 decide about R-87.
