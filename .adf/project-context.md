@@ -88,7 +88,7 @@ src/
   theme.ts               Colours, fonts, spacing, radius, layout sizes
 public/                  PWA files (manifest.json, sw.js, web icons)
 assets/                  Native app icons, splash image, grain texture
-supabase/                SQL scripts, run in order in the Supabase SQL Editor (001_groups.sql, 002_group_management.sql, 003_movie_nights.sql, 004_remove_suggestion.sql, 005_start_voting.sql, 006_votes.sql, 007_winner.sql, 008_end_voting.sql, 009_new_night.sql)
+supabase/                SQL scripts, run in order in the Supabase SQL Editor (001_groups.sql, 002_group_management.sql, 003_movie_nights.sql, 004_remove_suggestion.sql, 005_start_voting.sql, 006_votes.sql, 007_winner.sql, 008_end_voting.sql, 009_new_night.sql, 010_notifications.sql)
 supabase/functions/      Edge Functions (Deno), deployed by the developer: search-films
 ```
 
@@ -104,6 +104,7 @@ supabase/functions/      Edge Functions (Deno), deployed by the developer: searc
 
 ### Configuration and build
 
+- Notifications: Expo project id and `google-services.json` are in the repository and not secret. The Firebase service account key is only in the Expo project and must never be in the app or the repository.
 - Env vars (`.env`, not committed): `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`. In CI they come from GitHub repository variables.
 - `app.json`: name "Movie Night", slug `movie-night`, scheme `movienight`, package `be.ucll.movienight`, dark interface style, native icons and splash from `assets/`; `web` block and `baseUrl` for the PWA build.
 - Local dev: `npx expo start` (Android via Expo Go on the S24) and `npx expo start --web` (browser; the dev server does not apply the `/movie-night` base path).
@@ -114,6 +115,7 @@ supabase/functions/      Edge Functions (Deno), deployed by the developer: searc
 
 ### Platform-specific code
 
+- `src/services/pushService.ts` / `pushService.web.ts`: notifications with `expo-notifications` on Android; the web version does nothing. In Expo Go the library isn't loaded (Story_023, ADR011).
 - `src/services/secureSessionStorage.ts` / `secureSessionStorage.web.ts`: Supabase session in `expo-secure-store` (Android Keystore) or in the browser's `localStorage`, with the same interface.
 - `app/(app)/group/[id].tsx`: invite share still builds a link from `window.location` and falls back to `navigator.clipboard` (browser-only; reworked in Story_005).
 - `app/+html.tsx`, `public/sw.js`, `public/manifest.json`: web/PWA only (HTML template, service worker registration, manifest, `interactive-widget` viewport setting). The film grain comes from `GrainOverlay` on both platforms.

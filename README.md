@@ -14,7 +14,7 @@ Choosing a film for a movie night usually means twenty minutes of scrolling and 
 3. Everyone swipes through the suggestions: right for yes, left for no.
 4. The app ranks the films by votes, and the winner is tonight's movie.
 
-It is a Progressive Web App (PWA) built for Android: open it in Chrome and install it on your home screen. It then runs full screen like a native app.
+It is an Android app that also runs in the browser. The web version can be installed on your home screen from Chrome, but only the Android app has notifications.
 
 ## Live app and demo login
 
@@ -46,6 +46,24 @@ Switch between *Groups* and *Profile* with the tab bar at the bottom.
 
 The data is stored in a hosted [Supabase](https://supabase.com) database (PostgreSQL). Row Level Security makes sure you only see the groups you are a member of.
 
+## Native feature: notifications
+
+When the group's owner starts the voting, the other members get a notification on their phone, also when the app is closed. This only works in the Android app, not in the browser or Expo Go.
+
+**Test it with one phone and a browser:**
+
+1. Install the APK you received on the phone and log in with the demo account.
+2. Open the [web app](https://seppedb.github.io/movie-night/) on a computer and create a second account.
+3. In the browser, start a group and open **⋮ → Invite friends** to see its code. On the phone, tap **+** and join with that code.
+4. The phone asks to turn on notifications. Tap **Turn on** and allow them.
+5. In the browser, suggest two films.
+6. Close the app on the phone by swiping it away, and lock the phone.
+7. In the browser, tap **Start voting** and confirm. The phone shows a notification with the group's name.
+
+The owner, who starts the voting, gets no notification. The app asks only once per phone. If you said no, allow notifications in Android's settings and go back to the app.
+
+**How it works:** Supabase sends the message to Expo's push service, which passes it on to Firebase and the phone.
+
 ## The idea
 
 ### Target audience
@@ -71,6 +89,7 @@ Typical user: 18–35, watches through several streaming services, and plans the
 - [x] Swipe voting: one card per film, swipe right for yes and left for no
 - [x] Results: the winner, and the other films ranked by votes
 - [x] Start a new night after the result
+- [x] A notification on your phone when the voting starts
 - [ ] Live updates with Supabase Realtime, e.g. "waiting for 2 others"
 - [ ] Extras: history of past nights, a movie details page, a share link to join a group
 
@@ -105,7 +124,7 @@ Movie Night fills the gap between these: a small, focused tool for the **decisio
    EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
    EXPO_PUBLIC_SUPABASE_ANON_KEY=your-publishable-key
    ```
-3. In the Supabase dashboard, open the **SQL Editor** and run the files in [`supabase/`](supabase/) in order: `001_groups.sql`, `002_group_management.sql`, `003_movie_nights.sql`, `004_remove_suggestion.sql`, `005_start_voting.sql`, `006_votes.sql`, `007_winner.sql`, `008_end_voting.sql`, then `009_new_night.sql`. They create the tables, security rules and functions.
+3. In the Supabase dashboard, open the **SQL Editor** and run the files in [`supabase/`](supabase/) in order: `001_groups.sql`, `002_group_management.sql`, `003_movie_nights.sql`, `004_remove_suggestion.sql`, `005_start_voting.sql`, `006_votes.sql`, `007_winner.sql`, `008_end_voting.sql`, `009_new_night.sql`, then `010_notifications.sql`. They create the tables, security rules and functions.
 4. Set up the film search:
    - Create a free [TMDB](https://www.themoviedb.org) account and copy the **API Read Access Token** from **Settings → API**.
    - In Supabase, open **Edge Functions → Secrets** and save the token as `TMDB_TOKEN`. Don't put it in `.env`.
@@ -114,6 +133,18 @@ Movie Night fills the gap between these: a small, focused tool for the **decisio
    ```sh
    npx expo start --web
    ```
+
+### Android app
+
+You need [Android Studio](https://developer.android.com/studio). These commands build the APK in `android/app/build/outputs/apk/release/`:
+
+```sh
+npx expo prebuild --platform android
+cd android
+./gradlew assembleRelease
+```
+
+With your own Supabase project, notifications also need your own Expo project (its id goes in `app.json`) and Firebase project (`google-services.json`). Upload the Firebase service account key to Expo, and never commit it.
 
 ### Tests
 

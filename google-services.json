@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "588611010412",
+    "project_id": "movie-night-38e57",
+    "storage_bucket": "movie-night-38e57.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:588611010412:android:5ca84f7b6a1ce220fa7d49",
+        "android_client_info": {
+          "package_name": "be.ucll.movienight"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCxCrQW4o8lPv6bDjLhIr4ck7h1jCZspKg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

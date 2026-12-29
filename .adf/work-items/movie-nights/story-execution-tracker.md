@@ -10,7 +10,7 @@
 | 6 | Story_020 | End the voting early | E8 — Vote and pick a winner | Done |
 | 7 | Story_021 | Start a new night | E8 — Vote and pick a winner | Done |
 | 8 | Story_022 | Vote by swiping | E8 — Vote and pick a winner | Done |
-| 9 | Story_023 | Get a notification when voting starts | E9 — Know when it's time to vote | ToDo |
+| 9 | Story_023 | Get a notification when voting starts | E9 — Know when it's time to vote | Done |
 | 10 | Story_024 | Open the group from the notification | E9 — Know when it's time to vote | ToDo |
 | 11 | Story_025 | No notifications after logging out | E9 — Know when it's time to vote | ToDo |
 | 12 | Story_026 | Remove a suggested film | E7 — Suggest films | Done |

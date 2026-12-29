@@ -33,6 +33,7 @@ import { SheetOption } from '../../../src/components/SheetOption';
 import { StyledButton } from '../../../src/components/StyledButton';
 import { PosterTitle } from '../../../src/components/PosterTitle';
 import { MovieNightSection } from '../../../src/components/MovieNightSection';
+import { NotificationPrompt } from '../../../src/components/NotificationPrompt';
 import { PageContent } from '../../../src/components/PageContent';
 import { memberCountLabel, unfinishedVotersLabel } from '../../../src/utils/format';
 import { LoadingState } from '../../../src/components/LoadingState';
@@ -50,6 +51,7 @@ const NIGHT_DIALOGS: Confirm[] = ['removeFilm', 'startVoting', 'endVoting', 'new
  * Group page: the group's movie night (Story_016), where the owner starts the voting (Story_017)
  * and can end it early (Story_020), and a new night after the result (Story_021), members with the
  * owner's crown, the ⋮ menu (invite, rename, leave, delete), member management sheets, confirmation dialogs and toasts.
+ * The first time a member opens a group, the app asks for notifications (Story_023).
  *
  * Content and toasts keep clear of Android's navigation bar using the bottom safe-area
  * inset, because this screen has no tab bar (Story_001, AC5).
@@ -443,6 +445,8 @@ export default function GroupScreen() {
         onConfirm={handleConfirm}
         onCancel={handleCancel}
       />
+
+      {group !== null && <NotificationPrompt />}
 
       <Toast visible={toast !== ''} message={toast} bottomInset={insets.bottom} />
     </View>

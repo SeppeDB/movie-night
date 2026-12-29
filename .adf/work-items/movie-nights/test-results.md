@@ -1,7 +1,7 @@
 # Test Results — movie-nights
 
 - **Tester:** testing agent (ADF Core)
-- **Date:** 2026-12-23, Story_026 on 2026-12-24, Story_017 on 2026-12-27, Story_018 to Story_022 on 2026-12-28
+- **Date:** 2026-12-23, Story_026 on 2026-12-24, Story_017 on 2026-12-27, Story_018 to Story_022 on 2026-12-28, Story_023 on 2026-12-29
 - **Scope:**
   - Story_015 (uncommitted, after the review fixes), tested on commit `bed6f18` plus the uncommitted changes. Also the existing screens that use the changed `InputField`, `Screen` and `ListRow`.
   - Story_016 (uncommitted, after the review fixes), tested on commit `3fd3755` plus the uncommitted changes. Also the retest of D-6 and D-7, and the existing group, profile and login screens.
@@ -12,6 +12,7 @@
   - Story_020 (uncommitted, after the fixes of R-56 and R-57), tested on commit `02118e5` plus the uncommitted changes.
   - Story_021 (uncommitted, after the fixes of R-58 and R-59), tested on commit `f028378` plus the uncommitted changes.
   - Story_022 (uncommitted, after the fixes of R-60 to R-63), tested on commit `edb2485` plus the uncommitted changes.
+  - Story_023 (uncommitted, after the fixes of R-64 to R-67), tested on commit `2a1c4a7` plus the uncommitted changes.
 - **Defect numbers** continue from `native-foundation/test-results.md` (last used: D-5).
 
 ## Result
@@ -26,11 +27,12 @@
 | Story_019 | Pass | Nothing |
 | Story_020 | Pass | Nothing |
 | Story_021 | Pass | Nothing |
-| Story_022 | Fail | D-15 (high), D-16 (high), D-17 (medium) |
+| Story_022 | Fail | D-15 (high), D-16 (high), D-17 (medium). Fixed after this test, see `development-summary.md`; not tested again by the testing agent |
+| Story_023 | Pass | Nothing. M-83 (the loop of R-64 on a real phone) follows with the Android build of Story_024 |
 
-All acceptance criteria of the first eight stories are met in code and browser; TalkBack is still M-49 for Story_018, M-56 for Story_019, M-63 for Story_020 and M-68 for Story_021. No blocking defects in those stories. Story_022 doesn't meet AC1 and AC2 with touch in the tested browser: fix D-15 to D-17 before committing. This is test evidence, not a release approval.
+All acceptance criteria of the first eight stories are met in code and browser; TalkBack is still M-49 for Story_018, M-56 for Story_019, M-63 for Story_020 and M-68 for Story_021. No blocking defects in those stories. Story_022 doesn't meet AC1 and AC2 with touch in the tested browser: fix D-15 to D-17 before committing. Story_023 meets its acceptance criteria. This is test evidence, not a release approval.
 
-The sections up to "Still to do (Story_015)" describe the first test of Story_015 and are kept as history. The retests, Story_016, Story_026, Story_017, Story_018, Story_019, Story_020, Story_021 and Story_022 follow after them.
+The sections up to "Still to do (Story_015)" describe the first test of Story_015 and are kept as history. The retests, Story_016, Story_026, Story_017, Story_018, Story_019, Story_020, Story_021, Story_022 and Story_023 follow after them.
 
 ## Kinds of evidence
 
@@ -1155,3 +1157,152 @@ Ten new mistakes in a copy, only with the unit tests of the card and the screen.
 | --- | --- |
 | Fix D-15, D-16 and D-17, then test them again | Before committing |
 | **M-73:** on the phone, in Chrome and in the app: open the voting from the group page. Swipe a film far to the right; then move the next one a little to the right and let go. Then zoom with two fingers on a film. Expected: the voting screen stays, only the first film gets a vote | After the fixes; doing it in Chrome before them would show whether D-15 and D-16 happen on a phone |
+
+## Story_023 — Get a notification when voting starts
+
+- **Date:** 2026-12-29
+- **Scope:** uncommitted, after the fixes of R-64 to R-67, tested on commit `2a1c4a7` plus the uncommitted changes. Most of the work went into the database, because `start_voting` was replaced and every group depends on it.
+- **Result:** Pass. The acceptance criteria are met; what needs a real phone was reported by the developer. No defects. This is test evidence, not a release approval.
+
+"Automated", "Observed" and "Reported" mean the same as above. Reported here are M-75 to M-82 and M-84. Nothing was sent to the real Supabase, Expo or Firebase.
+
+### Checks
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` and `npx tsc --noEmit -p cypress` | Pass |
+| `npx jest` | Pass: 35 suites, 271 tests. The first run in the new copy, with an empty cache, failed: 4 tests in 3 files, at least 3 of them on the time limit of 5 seconds. The next run passed without a change |
+| All browser tests, on a web build of the current code, imitated Supabase | Pass: 39 tests |
+| SQL on a separate temporary PostgreSQL 18 with real parallel connections, `pg_net` imitated | Pass: 40 situations in a fixed order, 2,950 groups in two mixed runs and one run about deleted accounts, and 1,800 votings started in waves of 30 |
+| 13 situations with the real JavaScript of `expo-notifications`; only its native part, Expo and Supabase were imitated (temporary) | Pass |
+| Extra browser checks in Edge without a window (temporary): the prompt and the normal web version | Pass: 22 of 23. The other one was a mistake in the check: it also matched the names of the app's own files |
+
+### Acceptance criteria
+
+| AC | Result | Evidence |
+| --- | --- | --- |
+| 1 — Notification with the group's name, app open, in the background and closed | Pass | Automated: message and receivers. Reported: M-80, M-81 (a real start with the app closed; test messages with the app open and in the background) |
+| 2 — None for the owner | Pass | Automated: no message to the phone of the person who started, in all runs. Reported: M-81 |
+| 3 — After a refusal the app works and doesn't ask again | Pass | Automated: "Not now" and refusing in Android's question. Reported: M-82 |
+| 4 — The voting starts when sending fails | Pass | Automated: see "When sending fails" |
+| 5 — Nothing in the browser or Expo Go | Pass | Observed in the web build. Expo Go: only the existing unit test |
+| 6 — README steps | Pass | Reported: M-81. The steps were not followed again here |
+| 7 — No service account key in the repository or app | Pass | Automated: see "Secret key" |
+
+### Two actions at the same moment
+
+Its own data folder and port; the developer's database was not used. A situation in a fixed order holds the first action open while the second one starts.
+
+| Situation | Result |
+| --- | --- |
+| Starting twice | The second waits, then "The voting has already started." One request to Expo. If the first is undone, the second goes on |
+| Two groups start, with the same old phone to delete | The second waits until the first is saved, then both have started and sent. Without an old phone nobody waits |
+| An old phone registers again | One waits. The registration is never lost. Registered first: the phone gets the message |
+| A phone registers, is new, or moves to another user | Nobody waits. The message goes to the phones as they were saved at that moment |
+| A member joins, leaves or is removed; the owner leaves; ownership moves; the group is renamed | Nobody waits. The members as saved at that moment get the message |
+| Group deleted, film added or removed, in both orders | One waits, and a refusal has a clear message |
+| Account of a member or the owner deleted | One waits. See the first note |
+| Running `010_notifications.sql` again | One waits, nothing is lost |
+
+- **Two mixed runs:** 2,250 groups in eleven kinds of situations, with up to 4 actions and a session that adds old phones. The actions overlapped in 1,492 groups. 2,069 starts were accepted, never two for one night. No group got two requests, no phone got a message twice, and no phone of another group got one. A member who didn't change was never missed when something was sent.
+- An outsider's phone got a message 277 times: each time the outsider had joined, or the phone had moved to a member.
+- 205 messages went to phones of 61 days old that had not registered again. In the second run, where this was recorded, all of these were added after the start had begun. That is the test setup: a real registration always has the time of now.
+- **Waves:** 1,800 groups, 30 connections at a time, with 0, 200 or 2,000 old phones to delete and 40 of them registering again. All 1,800 votings started and sent. No deadlock. Half took less than 4 ms, the longest 95 ms.
+
+### When sending fails
+
+| `pg_net` or the phone table, imitated | Result |
+| --- | --- |
+| Gives an error, or is missing; phone table missing | The voting starts, with a warning in the database log. Starting again: "The voting has already started." |
+| Second of two requests fails (more than 100 phones) | The voting starts, and nobody gets a message |
+| Takes 3 seconds | The voting starts after 3 seconds |
+| Takes 12 seconds, with a limit of 8 seconds per request | **The voting doesn't start.** See the second note |
+| Another session holds an old phone for 3 seconds | The voting starts when it lets go |
+
+### In the app
+
+| Situation | Result |
+| --- | --- |
+| Allowed, app open for 3 seconds (R-64) | The phone is asked for its address once, two registrations, then it stops. Without the fix, in the same test: 105 requests to Expo |
+| The address really changes; five new ones in a row | One registration for each, then it stops |
+| The address changes while offline | Not registered again on return, but the library itself passes the new address on to Expo when it is online. The address in the database stays the same |
+| Another account logs in while registering | The phone ends with the new account. See the third note for a very slow request |
+| Logging out while registering | Refused, nothing saved, nothing afterwards |
+| Allowed later in Android's settings, then back (R-65) | Registered |
+| Offline at the start, ten quick returns | One attempt for each return, none in between. Online again and back: registered |
+| "Turn on", then allow | First the channel, then Android's question. Three registrations, then it stops |
+| "Turn on" while offline | The prompt closes. Online again and back: registered |
+| "Turn on", then refuse; "Not now" | Nothing registered, not asked again |
+| Android 12 and older (allowed by default) | No question, registered at once |
+
+### The prompt and the web version
+
+The prompt was shown in the browser with a temporary change in a copy.
+
+- At 360 × 640, 384 × 832 and 412 × 832 it fits, with 24 px at the sides. "Turn on" is 56 px high, "Not now" 48 px.
+- Not now, a tap beside it and Escape (Android's back) close it and count as an answer. "Turn on" closes it at once, also while Android is still busy. When the answer can't be saved, it closes too and Android isn't asked. Two quick taps count once.
+- When it arrives late, it comes on top of an open dialog or the ⋮ menu. After "Not now" that dialog or menu is still there, and the dialog can be closed as usual.
+- Leaving the page before it arrives: it doesn't appear on the list of groups. Unknown group: no prompt.
+- The normal web version asked nothing, also after coming back to it, and sent nothing to other hosts. There were no errors in the console; the only warning is about a line in `+html.tsx` that this story didn't change. Starting a voting worked and made one message, for the member only.
+
+### Secret key
+
+| Place | Private key or service account in it? |
+| --- | --- |
+| All files that git would commit | No. Only `.gitignore` contains the name of such a file |
+| Earlier commits, for a private key | No |
+| `app-release.apk` of 17:37, built after the fixes, 1,310 files | No |
+
+`.env` and `cypress.env.json` are not among the files that git would commit. They were not opened.
+
+### Can the tests fail?
+
+Eleven new mistakes in a copy, with the unit tests of the parts that changed. Seven were noticed. Not noticed:
+
+- The layout doesn't use `usePushRegistration`: then no phone is registered at the start of the app.
+- The channel isn't made when registering. On Android 12 and older, that is the only place where the app makes it.
+- The channel has a low importance, so there is no banner.
+- The answer is remembered only after Android's question.
+
+The code is right on all of these.
+
+### Defects
+
+None. D-18 is still free.
+
+### Missing tests
+
+The first two were tried in a copy, where they notice the first three mistakes above.
+
+- **Layout (recommended):** a new `__tests__/screens/layout.test.tsx` that shows `app/(app)/_layout.tsx` and checks that `usePushRegistration` is called.
+- **Channel:** in `pushService.test.ts`, check that `registerPushDevice()` alone calls `setNotificationChannelAsync` with `'voting'` and the high importance.
+- No test in the project checks who gets a message, or that the voting starts when sending fails. The database checks for this are only temporary files.
+
+### Notes, no defects
+
+- **Deleting an account:** the database can block when the account of the person who made the group is deleted at the moment the voting starts, and that person has a phone of more than 60 days old. After 1 to 2 seconds it stops one of them; this can also be a second start of the same night. In a separate run with 700 such groups, the voting had started and the message was sent in every group that still existed afterwards. Deleting the account sometimes failed and had to be done again. The app can't delete accounts yet; keep it in mind for that story.
+- **Very slow `pg_net`:** the time limit of a request isn't caught by `when others`, so then the voting doesn't start. According to ADR011 the real `pg_net` sends later and doesn't wait for Expo, so this isn't expected (TA-17). The review noted the same.
+- **Very slow registration:** if the request of the previous user reaches the database after that of the new user, the phone stays linked to the previous user until the next registration. It needs a request that takes longer than logging out and in. Look at this in Story_025, which is about who gets notifications on a phone.
+
+### Test assumptions
+
+- TA-13 (locks work the same in Supabase's version) also applies here.
+- TA-17: the real `pg_net` only stores the request, in the same transaction, and returns at once. The imitation does that too.
+- TA-18: the native part of `expo-notifications` calls the listener after each question for the address, as the review found in its source. M-83 checks the result on a phone.
+
+### Not checked
+
+- A real phone, the real `pg_net`, Expo and Firebase, except for what the developer reported.
+- The loop of R-64 on a real phone (M-83).
+- Airplane mode and then online again, TalkBack, and a phone with Android 12 or older.
+- The prompt on Android itself, on top of another dialog; large text; landscape.
+- Expo Go by hand, and the deployed website, because the changes are not pushed.
+
+### Still to do
+
+| Check | When |
+| --- | --- |
+| The two test additions above | Optional, before committing |
+| **M-83:** `updated_at` stays the same while the app is open | With the Android build of Story_024 |
+| **M-85:** after installing again, with TalkBack on, open a group. Expected: the title and text of the explanation are read, and both buttons can be reached | In the device test run |
+| **M-86:** put the phone in airplane mode, start the voting in the browser, and go online again. Expected: the notification still arrives. Then, after installing again, tap "Turn on" in airplane mode, go online and return to the app. Expected: the phone is in `push_devices` | In the device test run |

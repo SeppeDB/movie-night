@@ -3,6 +3,7 @@ import GroupScreen from '../../app/(app)/group/[id]';
 import { router } from 'expo-router';
 import { deleteGroup, getGroup, leaveGroup, removeMember, transferOwnership } from '../../src/services/groupService';
 import { endVoting, getMovieNight, removeSuggestion, startNewNight, startVoting } from '../../src/services/movieNightService';
+import { shouldAskForNotifications } from '../../src/services/pushService';
 import { useAuthStore } from '../../src/state/useAuthStore';
 import type { GroupDetails } from '../../src/types/Group';
 import type { MovieNight } from '../../src/types/MovieNight';
@@ -22,12 +23,18 @@ jest.mock('../../src/services/movieNightService', () => ({
   endVoting: jest.fn(),
   startNewNight: jest.fn(),
 }));
+jest.mock('../../src/services/pushService', () => ({
+  shouldAskForNotifications: jest.fn().mockResolvedValue(false),
+  rememberAsked: jest.fn(),
+  askForNotifications: jest.fn(),
+}));
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn() },
   useLocalSearchParams: () => ({ id: 'g1' }),
   useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),
 }));
 
+const shouldAsk = jest.mocked(shouldAskForNotifications);
 const loadGroup = jest.mocked(getGroup);
 const loadNight = jest.mocked(getMovieNight);
 const remove = jest.mocked(removeSuggestion);
@@ -56,6 +63,31 @@ const night: MovieNight = {
 };
 const pullDown = () =>
   act(async () => { await screen.getByTestId('screen-scroll').props.refreshControl.props.onRefresh(); });
+
+describe('Notifications on the group page (Story_023)', () => {
+  beforeEach(() => {
+    loadGroup.mockReset().mockResolvedValue(group);
+    loadNight.mockReset().mockResolvedValue(night);
+  });
+  afterEach(() => shouldAsk.mockResolvedValue(false));
+
+  it('asks once the group is shown', async () => {
+    shouldAsk.mockResolvedValue(true);
+    await render(<GroupScreen />);
+
+    expect(await screen.findByText('Turn on notifications?')).toBeTruthy();
+    expect(screen.getByText('Heat')).toBeTruthy();
+  });
+
+  it('does not ask when the group cannot be opened', async () => {
+    shouldAsk.mockResolvedValue(true);
+    loadGroup.mockRejectedValue(new Error('This group was not found.'));
+    await render(<GroupScreen />);
+
+    expect(await screen.findByText('This group was not found.')).toBeTruthy();
+    expect(screen.queryByText('Turn on notifications?')).toBeNull();
+  });
+});
 
 describe('Group page (Story_016)', () => {
   beforeEach(() => {

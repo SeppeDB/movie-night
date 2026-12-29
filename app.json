@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "be.ucll.movienight",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0B0B0C"
@@ -34,8 +35,21 @@
           "resizeMode": "contain",
           "backgroundColor": "#0B0B0C"
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#F2C14E",
+          "defaultChannel": "voting"
+        }
       ]
     ],
+    "extra": {
+      "eas": {
+        "projectId": "4abc93dd-86fb-4c92-92dc-3abec27d578c"
+      }
+    },
     "experiments": {
       "typedRoutes": true,
       "baseUrl": "/movie-night"

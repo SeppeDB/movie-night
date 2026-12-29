@@ -1,7 +1,7 @@
 # Code Review — movie-nights
 
 - **Reviewer:** code-reviewer agent (ADF Core)
-- **Inputs:** `development-summary.md`, `stories.md`, `analysis.md` (CAP-011, CAP-012, CAP-014, CAP-015), `.adf/project-context.md`, ADR008, ADR009, ADR010, ADR012
+- **Inputs:** `development-summary.md`, `stories.md`, `analysis.md` (CAP-011, CAP-012, CAP-013, CAP-014, CAP-015), `.adf/project-context.md`, ADR008, ADR009, ADR010, ADR011, ADR012
 - **Finding numbers** continue from `native-foundation/code-review.md` (last used: R-31).
 
 ---
@@ -413,3 +413,52 @@ Judged by reading only: everything about Android, two fingers, rotation, layout 
 **Recommendation: pass-with-notes** (0 blocking, 4 non-blocking)
 
 **Next action:** fix R-60 with its test, then decide on R-61, and take R-62 and R-63 along. Run `npm test` again and finish M-71, then the story can go to testing.
+
+## Story_023 — Get a notification when voting starts
+
+Reviewed on 2026-12-29 against the uncommitted working tree (`git diff` and the new files).
+
+**Files reviewed:** `supabase/010_notifications.sql`, `src/services/pushService.ts`, `pushService.web.ts`, `src/hooks/usePushRegistration.ts`, `src/components/NotificationPrompt.tsx` and their tests, `app/(app)/_layout.tsx`, `app/(app)/group/[id].tsx`, `__tests__/screens/group.test.tsx`, `__tests__/config/appIdentity.test.ts`, `app.json`, `assets/notification-icon.png`, `.gitignore`, `package.json`, `README.md` and the changed ADF documents; for context ADR011, CAP-013, `001`, `002`, `003`, `005`, `006` and `009` of the SQL files, `Dialog`, `useAuthStore`, `authService`, and the JavaScript and Kotlin source of `expo-notifications` 58.1.12
+
+**Positive signals**
+- **Starting the voting:** `start_voting` is the same as in `005_start_voting.sql`, with only the notification block added. An error while sending is caught, so the voting starts anyway. `pg_net` sends after the change is saved.
+- **Receivers:** only members at that moment, never the person who starts. Two phones of one member both get the message.
+- **Rights:** the table and `notify_voting_started` are closed to the app. Only a logged-in user can register a phone, and only for themselves.
+- **Platforms:** the library is not loaded in Expo Go, on iOS or in the browser.
+- **Secrets:** `google-services.json` has no private key in it, and `.gitignore` covers Firebase's name for the service account key.
+
+### Blocking
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-64 | Blocking | `src/hooks/usePushRegistration.ts:19-24`, `src/services/pushService.ts:81`, `:93-98` | The app keeps registering the phone without end. Asking for the phone's address also calls the listener for a new address, even when the address is the same (`PushTokenModule.kt`: `promise.resolve(token)`, then `onNewToken(token)`). The listener registers again, which asks for the address again. Expo warns about this in `TokenEmitter.ts`: "it triggers the listener and may lead to an infinite loop". Scenario: every logged-in member who allowed notifications, as long as the app is open. Each round sends a request to Expo and one to Supabase, and doesn't wait for the previous ones. It costs battery and data, and may reach request limits. The user sees nothing, so M-79 to M-82 can pass. Reproduced in a temporary Jest test with the real JavaScript of the library and an imitation of the native part, which answers after 10 ms: 77 requests to Expo and 68 to Supabase in 2 seconds, and it also goes on offline. The speed on a real phone was not measured. The existing tests replace the whole library, so they can't notice it. | Pass the address that the listener receives on to `registerPushDevice`, and give it to `getExpoPushTokenAsync` as `devicePushToken`. The library then doesn't ask the phone again. Tried in the copy: 2 registrations at the start, then it stops, and the existing Jest tests pass. The call without an argument in `usePushRegistration.test.ts:44` then needs one for `tsc`. Add a test that the received address is passed on. Check on the phone that `updated_at` in `push_devices` stays the same while the app is open. |
+
+### Non-blocking
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-65 | Non-blocking (fix recommended) | `src/hooks/usePushRegistration.ts:15-35`, `README.md:63` | Allowing notifications later in Android's settings doesn't work until the app is really restarted. The hook only registers when it is first shown or when the user changes. Scenario: a member says "Not now", allows notifications in Android's settings and goes back to the app, as the README says. The app was still in memory, so nothing is registered and no notification arrives. The same happens after tapping "Turn on" without a connection: there is no new attempt when the phone is online again. Found by reading; the temporary test confirms that nothing listens for the app coming back. | Also register when the app comes to the foreground (`AppState` becomes `active`), and test it. Do this after R-64. |
+| R-66 | Non-blocking (fix recommended) | `README.md:55`, `:61`, `:137-147` | Someone who has never seen the app can't follow the test steps from the README alone (AC6). Step 1 says to install the APK, but not where to get it. Building it yourself needs `.env` with the values of the same Supabase project as the web app, and the README doesn't say so. On Windows the build also needs ninja 1.12 or newer according to `project-context.md`; that is missing too. Step 7 leaves out the confirmation after **Start voting**. Line 17 still describes the app only as a PWA. | Link to the APK, for example in a GitHub release, or say how the evaluator gets it. Mention ninja for Windows. Add "and confirm" to step 7. Say in the introduction that there is also an Android app. |
+| R-67 | Non-blocking | `supabase/005_start_voting.sql:3` | Running `005` again silently switches the notifications off, because it puts back the old `start_voting`. Its first lines still say that running it again is safe. Reproduced on the temporary Postgres: after running `005` again, the next voting sends nothing. | Add to the comment of `005`: after running this again, also run `010_notifications.sql` again. `006_votes.sql` has the same kind of note. |
+
+**AC coverage**
+
+| AC | Result |
+| --- | --- |
+| 1 — Notification with the group's name, app open, in the background and closed | Met: database checks; M-80 and M-81 on the phone |
+| 2 — None for the owner | Met: database checks; M-81 |
+| 3 — After a refusal the app works and doesn't ask again | Met: tests; M-82. Allowing it later: see R-65 |
+| 4 — The voting starts when sending fails | Met: database checks with `pg_net` missing and with an error |
+| 5 — Nothing in the browser or Expo Go | Met: tests and reading |
+| 6 — README steps | Partly: the steps work for the developer, but the APK can't be found (R-66) |
+| 7 — No service account key | Met for the repository. The APK was not searched again |
+
+**Checks run in this review:** `npx tsc --noEmit` pass; `npx jest` pass (35 suites, 269 tests); the 36 database checks pass. In a temporary copy: the endless registering, online and offline, with and without the suggested change (R-64), and running `005` again (R-67).
+
+Judged by reading only: locks between users, because the temporary Postgres has one connection. The night is locked per group. Two votings that start together can only wait for each other while deleting the same old phones, which is short. If they block each other, the error is caught: the voting starts, but the notification is lost. A cancelled query (time limit) is not caught by `when others`, but nothing here holds a lock long enough to expect that. Switching accounts while registering is safe: the phone is linked to whoever is logged in at the moment of saving, and without a login it is refused. The explanation can appear over a menu that was opened very quickly; it can be closed as usual.
+
+Not checked: a real phone, the real `pg_net`, Expo and Firebase, TalkBack, and `npm run e2e` with the real Supabase. M-75 to M-82 are taken from the developer's report. `.env` and `cypress.env.json` were not opened.
+
+**Recommendation: rework-required** (1 blocking, 3 non-blocking)
+
+**Next action:** fix R-64 with its test and R-65 along with it, build the app again and check that `updated_at` stays the same while the app is open. Then update the README (R-66) and the comment (R-67).

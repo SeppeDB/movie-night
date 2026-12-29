@@ -1,6 +1,7 @@
 -- Movie Night: starting the voting.
 -- Run this in the Supabase dashboard (SQL Editor -> New query -> paste -> Run), after 004_remove_suggestion.sql.
--- Existing data stays as it is, and running it again is safe.
+-- Existing data stays as it is. After running this again, also run 010_notifications.sql again: without
+-- it, nobody gets a notification when the voting starts.
 
 alter table public.movie_nights add column if not exists voting_started_at timestamptz;
 

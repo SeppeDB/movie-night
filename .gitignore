@@ -12,6 +12,9 @@ docs
 .idea
 .expo
 *.pem
+# Secret key for sending notifications (Story_023); google-services.json is not secret
+*firebase-adminsdk*.json
+*service-account*.json
 .env
 .env.local
 npm-debug.*

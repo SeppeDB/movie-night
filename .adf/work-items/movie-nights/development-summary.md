@@ -777,3 +777,97 @@ Verification:
 | --- | --- | --- |
 | M-73 | On the phone, in the app and in Chrome: open the voting from the group page. Swipe a film far to the right, then move the next one a little to the right and let go. Then move two fingers on a film | The voting screen stays, and only the first film gets a vote — **Passed** (reported by the developer, 2026-12-28) |
 | M-74 | Run `npm run e2e` with the real test accounts | All 39 pass — **Passed** (reported by the developer, 2026-12-28) |
+
+## Story_023 — Get a notification when voting starts
+
+- **Status:** implementation complete, R-64 to R-67 fixed; M-75 to M-82 and M-84 passed (reported by the developer, 2026-12-29). M-83 moves to the Android build of Story_024.
+- **Date:** 2026-12-29
+
+### What changed
+
+| Part | Change |
+| --- | --- |
+| `supabase/010_notifications.sql` (new) | Switches on `pg_net`; table `push_devices`; `register_push_device`; `start_voting` now also asks Expo to notify the other members (ADR011 §1, §2) |
+| `pushService.ts` (new) | Asks for permission, registers the phone, and shows notifications while the app is open. Android only |
+| `pushService.web.ts` (new) | The same functions for the browser, which do nothing |
+| `NotificationPrompt.tsx` (new) | The explanation before Android's own question, once per phone |
+| `usePushRegistration.ts` (new) | Registers the phone when the app starts, after logging in, and when its address changes |
+| `(app)/_layout.tsx`, `group/[id].tsx` | Use the hook and the prompt |
+| `app.json`, `assets/notification-icon.png` | Settings, icon and colour of the notification |
+| `.gitignore` | Keeps the Firebase service account key out of the repository (AC7) |
+| `package.json` | New package `expo-notifications` (ADR011, approved by the developer) |
+
+### Acceptance criteria
+
+| AC | Covered by |
+| --- | --- |
+| 1 — Notification with the group's name, also when closed | Database checks (message and receivers); on the phone in M-81 |
+| 2 — Not for the owner | Database checks |
+| 3 — After a refusal the app works and doesn't ask again | `pushService.test.ts`, `NotificationPrompt.test.tsx`; M-82 |
+| 4 — The voting starts even if sending fails | Database checks: `pg_net` missing, and sending fails |
+| 5 — Nothing in the browser or Expo Go | `pushService.test.ts`, the existing browser tests; the web build doesn't contain the library |
+| 6 — README steps | README, "Native feature: notifications"; tried in M-81 |
+| 7 — No secret key in the repository or app | `.gitignore`; the project folder and the contents of the APK were searched: not found |
+
+### Choices
+
+- "Not now" counts as an answer: the app doesn't ask again. The user can still allow notifications in Android's settings.
+- On Android 12 and older, notifications are allowed by default, so the app doesn't ask.
+- The explanation waits until the group is on screen, so it doesn't appear above an error.
+- An address must look like an Expo address, because one wrong address makes Expo refuse the messages to the whole group.
+- When registering fails, the user sees nothing. The app tries again when the user returns to it, and at the next start.
+- Until Story_025 is done, a phone still gets notifications after logging out.
+
+### Verification
+
+- `npx tsc --noEmit` and `npm test` (35 suites, 269 tests) pass. The web and Android bundles build.
+- All 39 browser tests pass with the project's SQL on a temporary Postgres, with an imitation of `pg_net`.
+- 36 checks of `010_notifications.sql`, and all earlier database checks, pass.
+- 18 of 19 mistakes made on purpose were noticed. The other one showed an unnecessary check, which is removed.
+- The release APK builds, with the Firebase settings in it. One message from the database reached the phone (M-80).
+- On the phone: the notification when the voting really starts (M-81), and refusing (M-82).
+- Not checked: airplane mode and then online again, TalkBack on the explanation, and `npm run e2e` with the real Supabase.
+
+### Manual steps
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-75 | Run `supabase/010_notifications.sql` in the SQL Editor | No errors — **Passed** (reported by the developer, 2026-12-29) |
+| M-76 | Make an Expo account and project, and put the project id in `app.json` | The id is in `extra.eas.projectId` — **Passed** (2026-12-29) |
+| M-77 | Make a Firebase project with the Android app `be.ucll.movienight`, and put `google-services.json` in the project | The build finds the file — file checked and in `app.json` (2026-12-29); the build follows in M-79 |
+| M-78 | Make a service account key in Firebase and upload it to Expo | Expo shows the key; it isn't in the project folder — **Passed** (reported by the developer, 2026-12-29). Expo also asked for a keystore; the standard debug keystore of the local build was used |
+| M-79 | Build and install the Android app, open a group and turn on notifications | The phone is in `push_devices` — **Passed** (reported by the developer, 2026-12-29) |
+| M-80 | Trial (R-13): send one message from the database to the phone | It arrives — **Passed** (reported by the developer, 2026-12-29). Expo first answered `InvalidCredentials`: it couldn't find the Firebase key. It worked after the key was checked on expo.dev, so `pg_net` stays and the fallback in ADR011 isn't needed |
+| M-81 | Follow the README: start the voting in the browser with the app open, in the background, closed, and with the phone locked | A notification with the group's name each time; none for the owner — **Passed** (reported by the developer, 2026-12-29). A real start with the app closed and the phone locked; a test message with the app open and in the background |
+| M-82 | Refuse the notifications after installing again | The app works and doesn't ask again — **Passed** (reported by the developer, 2026-12-29) |
+
+### Story_023 — Review resolutions
+
+Source: `code-review.md` → Story_023: *rework-required*, one blocking finding.
+
+| Finding | Resolution |
+| --- | --- |
+| R-64 (blocking) | **Fixed**: the listener now passes on the address it receives, so the phone isn't asked for it again. Registering happens at most twice at the start and then stops. Test added in which the library calls the listener, like the real one. |
+| R-65 | **Fixed**: as long as the phone isn't registered, the app tries again each time the user returns to it. Test added. |
+| R-66 | **Fixed, smaller than suggested** (decided by the developer): the README is for the teacher, who gets the APK beforehand. It now says to install that APK and to confirm "Start voting", and the introduction mentions the Android app. No download link and no note about building on Windows. The README gets one more pass before the final upload. |
+| R-67 | **Fixed**: the comment in `005_start_voting.sql` says to run `010_notifications.sql` again afterwards. |
+
+Verification: `npx tsc --noEmit` and `npm test` (35 suites, 271 tests) pass. All 39 browser tests pass with the project's SQL on a temporary Postgres. Six mistakes made on purpose in the changed parts were noticed. Not checked: the fix of R-64 on a real phone (M-83).
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-83 | With the Android build of Story_024: install it, open the app, and look at `updated_at` in `push_devices` twice, a minute apart, with the app open | The time stays the same |
+| M-84 | Run `npm run e2e` with the real test accounts | All 39 pass — **Passed** (reported by the developer, 2026-12-29) |
+
+### Story_023 — Test resolutions
+
+Source: `test-results.md` → Story_023: *pass*, no defects.
+
+| Gap | Resolution |
+| --- | --- |
+| Nothing noticed if the layout stops registering the phone | **Test added**: `__tests__/screens/layout.test.tsx` |
+| Nothing noticed if registering doesn't make the channel, or gives it a low importance | **Test added** in `src/services/pushService.test.ts` |
+
+Verification: `npx tsc --noEmit` and `npm test` (36 suites, 273 tests) pass, and both tests notice the mistakes they are for. Only tests changed, so the browser tests weren't run again.
+
+M-85 (TalkBack on the explanation) and M-86 (airplane mode) from `test-results.md` are in the device test run. Accepted: no test in the project checks who gets a message; that was tested on a temporary database.
