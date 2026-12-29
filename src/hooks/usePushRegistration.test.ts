@@ -1,13 +1,18 @@
 import { AppState } from 'react-native';
 import { act, renderHook } from '@testing-library/react-native';
 import { usePushRegistration } from './usePushRegistration';
-import { registerPushDevice, watchPushAddress } from '../services/pushService';
+import { registerPushDevice, removePushDevice, watchPushAddress } from '../services/pushService';
 import { useAuthStore } from '../state/useAuthStore';
 
 jest.mock('../services/api', () => ({ supabase: {} }));
-jest.mock('../services/pushService', () => ({ registerPushDevice: jest.fn(), watchPushAddress: jest.fn() }));
+jest.mock('../services/pushService', () => ({
+  registerPushDevice: jest.fn(),
+  removePushDevice: jest.fn(),
+  watchPushAddress: jest.fn(),
+}));
 
 const register = jest.mocked(registerPushDevice);
+const removeDevice = jest.mocked(removePushDevice);
 const watch = jest.mocked(watchPushAddress);
 const stop = jest.fn();
 const logIn = (id: string | null) =>
@@ -16,10 +21,11 @@ const logIn = (id: string | null) =>
 describe('usePushRegistration (Story_023)', () => {
   beforeEach(async () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {});
-    register.mockReset().mockResolvedValue(true);
+    register.mockReset().mockResolvedValue(undefined);
+    removeDevice.mockReset().mockResolvedValue(undefined);
     watch.mockReset().mockResolvedValue(stop);
     stop.mockReset();
-    useAuthStore.setState({ user: null });
+    useAuthStore.setState({ user: null, isInitialized: true });
   });
   afterEach(() => jest.restoreAllMocks());
 
@@ -48,12 +54,11 @@ describe('usePushRegistration (Story_023)', () => {
     expect(register.mock.calls).toEqual([[], [address]]);
   });
 
-  it('tries again when the user returns, until the phone is registered (R-65)', async () => {
+  it('registers again each time the user returns (R-65, R-71)', async () => {
     const remove = jest.fn();
     // Cleared, because React Native's own mock still has the calls of the tests before. Only `remove` is used
     const listen = jest.spyOn(AppState, 'addEventListener').mockClear().mockReturnValue({ remove } as never);
-    // Not allowed yet, then no connection, then it works
-    register.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('No connection'));
+    register.mockRejectedValueOnce(new Error('No connection'));
     await logIn('u1');
     const { unmount } = await renderHook(() => usePushRegistration());
     const returnToApp = () => act(async () => listen.mock.calls[0][1]('active'));
@@ -63,11 +68,36 @@ describe('usePushRegistration (Story_023)', () => {
     await returnToApp();
     await returnToApp();
     expect(register).toHaveBeenCalledTimes(3);
-    await returnToApp();
-    expect(register).toHaveBeenCalledTimes(3);
 
     await unmount();
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the phone off the list after logging out, and tries again later (Story_025)', async () => {
+    // Only `remove` of the subscription is used
+    const listen = jest.spyOn(AppState, 'addEventListener').mockClear().mockReturnValue({ remove: jest.fn() } as never);
+    removeDevice.mockRejectedValueOnce(new Error('No connection'));
+    await logIn('u1');
+    await renderHook(() => usePushRegistration());
+    expect(removeDevice).not.toHaveBeenCalled();
+
+    await logIn(null);
+    expect(removeDevice).toHaveBeenCalledTimes(1);
+    const returnToApp = () => act(async () => listen.mock.lastCall?.[1]('active'));
+    await returnToApp();
+
+    expect(removeDevice).toHaveBeenCalledTimes(2);
+    expect(register).toHaveBeenCalledTimes(1);
+    expect(watch).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits until it knows whether somebody is logged in', async () => {
+    await act(async () => useAuthStore.setState({ isInitialized: false }));
+    await renderHook(() => usePushRegistration());
+    expect(removeDevice).not.toHaveBeenCalled();
+
+    await act(async () => useAuthStore.setState({ isInitialized: true }));
+    expect(removeDevice).toHaveBeenCalledTimes(1);
   });
 
   it('stops watching when that was not ready yet', async () => {

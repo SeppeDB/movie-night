@@ -20,9 +20,9 @@
 | 3–10 | Story_015, 016, 026, 017–021 Suggest, remove, vote, winner, new night | The core of the app. Story_026 was moved up (developer, 2026-12-23): a wrong tap would use up one of your 3 films |
 | 11 | Story_022 Swiping | The way of voting the idea is built around |
 | 12–13 | Story_023, Story_024 Notification | The native feature; also the biggest technical risk (R-13) |
-| 14 | Settings work item | Course requirement 6. **Still needs its own analysis and stories** |
+| 14 | Story_030 Settings, with Story_025 No notifications after logout | Course requirement 6, see `settings/stories.md`. Both take the phone off the list, so they share one script and one build |
 | 15–17 | Story_006, Story_007, Story_008 Offline and logout | Covers the night screens too |
-| 18 | Story_025 No notifications after logout | Builds on offline logout |
+| 18 | Story_025: only its phone check after logging out offline | Needs Story_008; the rest is built at 14 |
 | 19 | Story_005 Share invites | Small and independent |
 | 20–23 | Story_027, 028, 013, 014 | Nice-to-have, as far as time allows |
 | 24 | Story_029 Screen reader and large text | Checks every screen, once they are all there |

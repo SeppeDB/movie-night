@@ -1,11 +1,11 @@
 import { getAccount, TEST_GROUP_PREFIX } from '../support/testData';
 
-/** Changing the display name on the Profile tab (Story_012, NFR-TEST-001). */
-describe('Profile', () => {
+/** Changing the display name on the Settings tab (Story_012, NFR-TEST-001). */
+describe('Settings', () => {
   const TEST_SUFFIX = ' [E2E]';
   let originalName = '';
 
-  /** Saves a new display name on the Profile tab and waits until it is confirmed. */
+  /** Saves a new display name on the Settings tab and waits until it is confirmed. */
   const saveName = (name: string) => {
     // The confirmation of an earlier save must not count for this one
     cy.getByTestId('toast').should('not.exist');
@@ -16,20 +16,20 @@ describe('Profile', () => {
   };
 
   /**
-   * Opens the Profile tab and waits for the current name. Logs in again instead of reusing a
+   * Opens the Settings tab and waits for the current name. Logs in again instead of reusing a
    * saved login, because that still contains the name from before the change.
    */
-  const openProfile = () => {
+  const openSettings = () => {
     const { email, password } = getAccount('owner');
     cy.clearLocalStorage();
     cy.visit('/login');
     cy.submitLogin(email, password);
-    cy.getByTestId('tab-profile').click();
+    cy.getByTestId('tab-settings').click();
     return cy.getByTestId('name-input').should('not.have.value', '').invoke('val');
   };
 
   before(() => {
-    openProfile().then((value) => {
+    openSettings().then((value) => {
       // A run that was stopped halfway can leave the suffix behind
       const currentName = String(value);
       const isLeftover = currentName.endsWith(TEST_SUFFIX);
@@ -40,7 +40,7 @@ describe('Profile', () => {
 
   it('changes the display name, also for the other members of a group', () => {
     const newName = `${originalName}${TEST_SUFFIX}`;
-    openProfile();
+    openSettings();
 
     saveName(newName);
 
@@ -55,7 +55,7 @@ describe('Profile', () => {
 
   // A test instead of an `after` hook: Cypress doesn't wait for pages in a hook after a failed test (D-5)
   it('cleans up: restores the name and removes the test group', () => {
-    openProfile().then((value) => {
+    openSettings().then((value) => {
       if (value !== originalName) saveName(originalName);
     });
     cy.removeTestGroups('owner');

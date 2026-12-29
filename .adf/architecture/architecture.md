@@ -99,7 +99,7 @@ Rules:
 | `src/state/useConnectivityStore.ts` (new) | NetInfo-backed `isOnline` | ADR003 |
 | `src/components/OfflineBanner.tsx` (new) | "You're offline" banner | ADR003 |
 | `app/_layout.tsx` | Init connectivity + auto-refresh; render offline banner and grain overlay | ADR002, ADR003, ADR005 |
-| Screens (`(tabs)/index.tsx`, `(tabs)/profile.tsx`, `group/[id].tsx`) | Cached/offline states; disable mutating actions offline | ADR003 |
+| Screens (`(tabs)/index.tsx`, `(tabs)/settings.tsx`, `group/[id].tsx`) | Cached/offline states; disable mutating actions offline | ADR003 |
 | `app/(app)/group/[id].tsx` | Share via `Share.share` with text-only message | ADR007 |
 | `app/+html.tsx` | Kept; CSS grain removed (only `GrainOverlay`) | ADR005, ADR008 |
 | `public/sw.js`, `public/manifest.json`, `public/icons/`, `.github/workflows/deploy.yml` | Kept (web/PWA delivery) | ADR008 |
@@ -123,9 +123,9 @@ Rules:
 | `src/components/` (new parts) | `MovieNightSection`, `FilmRow`, `FilmPoster`, `SwipeCard`, `WinnerCard` | ADR012 |
 | `app/(app)/group/[id].tsx` | Shows `MovieNightSection`; asks for notification permission the first time | ADR011, ADR012 |
 | `app/(app)/group/[id]/suggest.tsx`, `vote.tsx` (new) | Search and voting screens | ADR012 |
-| `app/(app)/_layout.tsx` | Registers the phone, opens the group when a notification is tapped | ADR011 |
-| `src/state/useAuthStore.ts` | Removes the phone's address at logout | ADR011 |
-| `app/(app)/(tabs)/profile.tsx` | "About" block that names TMDB | ADR010 |
+| `app/_layout.tsx` | Registers the phone, and takes it off the list while nobody is logged in (`usePushRegistration`) | ADR011 |
+| `app/(app)/_layout.tsx` | Opens the group when a notification is tapped | ADR011 |
+| `app/(app)/(tabs)/settings.tsx` | "About" block that names TMDB | ADR010 |
 | `app.json`, `google-services.json` (new), `assets/` | Expo project id, notification plugin, icon | ADR011 |
 | `cypress/e2e/movie-night.cy.ts` (new) | Suggest, vote, end, new night | ADR012 |
 | `README.md` | Native feature, how to test it, TMDB as source | ADR010, ADR011 |

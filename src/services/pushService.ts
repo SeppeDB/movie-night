@@ -1,13 +1,16 @@
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import { isRunningInExpoGo } from 'expo';
 import type { DevicePushToken, NotificationResponse } from 'expo-notifications';
-import { supabase } from './api';
+import { REQUEST_TIMEOUT_MS, supabase } from './api';
 import { toUserError } from './errors';
 import { colors } from '../theme';
 
 const ASKED_KEY = 'notifications-asked';
+const TURNED_OFF_KEY = 'notifications-off';
+// The address that may be on the list in the database, kept to take it off again
+const ADDRESS_KEY = 'notifications-address';
 const TAPPED_KEY = 'notifications-tapped';
 const MAX_REMEMBERED_TAPS = 10;
 // The same name as in `010_notifications.sql`: Android doesn't show messages for an unknown channel
@@ -36,6 +39,31 @@ function loadNotifications() {
 
 type NotificationLibrary = NonNullable<ReturnType<typeof loadNotifications>>;
 
+let lastChange: Promise<unknown> = Promise.resolve();
+
+/**
+ * Adds this phone to the list or takes it off, one after the other. Otherwise a slow request could
+ * undo a later one, for example when somebody logs out while the phone is being registered (Story_025).
+ */
+function inOrder<T>(change: () => Promise<T>): Promise<T> {
+  const result = lastChange.then(change);
+  lastChange = result.catch(() => {});
+  return result;
+}
+
+/** Gives up on a request that gets no answer, so it can't block the changes that wait for it (R-70). */
+async function withTimeLimit<T>(request: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('No answer in time.')), REQUEST_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([request, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Makes the "Voting" category in Android's settings. Android 13+ only shows its question when there is one. */
 async function createChannel(Notifications: NotificationLibrary): Promise<void> {
   await Notifications.setNotificationChannelAsync(VOTING_CHANNEL, {
@@ -57,7 +85,10 @@ export async function shouldAskForNotifications(): Promise<boolean> {
   return !(await Notifications.getPermissionsAsync()).granted;
 }
 
-/** Remembers on this phone that the user has answered, so the app never asks again (Story_023, AC3). */
+/**
+ * Remembers on this phone that the user has answered, so the app never asks again (Story_023, AC3).
+ * Using the switch in Settings counts as an answer too (R-73).
+ */
 export async function rememberAsked(): Promise<void> {
   await SecureStore.setItemAsync(ASKED_KEY, 'yes');
 }
@@ -73,24 +104,114 @@ export async function askForNotifications(): Promise<void> {
 
 /**
  * Links this phone to the logged-in user, so it gets their notifications (Story_023, ADR011 §2).
- * Does nothing when notifications aren't allowed or supported.
+ * Does nothing when notifications aren't allowed or supported. When the user turned them off, it makes
+ * sure that the phone is off the list (Story_030).
  *
  * @param newAddress The address that `watchPushAddress` gave. Without it, the phone is asked for its
  *   address, which also calls that listener: leaving it out there would never end (R-64).
- * @returns Whether the phone is registered now.
  * @throws When the phone's address can't be found or saved, for example without a connection.
  */
-export async function registerPushDevice(newAddress?: DevicePushToken): Promise<boolean> {
+export async function registerPushDevice(newAddress?: DevicePushToken): Promise<void> {
   const Notifications = loadNotifications();
-  if (Notifications === null || !(await Notifications.getPermissionsAsync()).granted) return false;
-  await createChannel(Notifications);
-  const { data: token } = await Notifications.getExpoPushTokenAsync({
-    projectId: Constants.expoConfig?.extra?.eas?.projectId,
-    devicePushToken: newAddress,
+  if (Notifications === null) return;
+  await inOrder(async () => {
+    if (await isTurnedOff()) {
+      await removeAddress();
+      return;
+    }
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    await createChannel(Notifications);
+    const { data: token } = await withTimeLimit(
+      Notifications.getExpoPushTokenAsync({
+        projectId: Constants.expoConfig?.extra?.eas?.projectId,
+        devicePushToken: newAddress,
+      })
+    );
+    // Before the request: when its answer gets lost, the phone may still be on the list
+    await SecureStore.setItemAsync(ADDRESS_KEY, token);
+    const { error } = await supabase.rpc('register_push_device', { device_token: token });
+    if (error !== null) throw toUserError(error);
   });
-  const { error } = await supabase.rpc('register_push_device', { device_token: token });
+}
+
+async function isTurnedOff(): Promise<boolean> {
+  return (await SecureStore.getItemAsync(TURNED_OFF_KEY)) !== null;
+}
+
+/**
+ * Takes this phone off the list in the database, when it was ever on it. The app keeps the address and
+ * does this on every return, because a very late registration can put the phone back (D-18).
+ */
+async function removeAddress(): Promise<void> {
+  const token = await SecureStore.getItemAsync(ADDRESS_KEY);
+  if (token === null) return;
+  const { error } = await supabase.rpc('remove_push_device', { device_token: token });
   if (error !== null) throw toUserError(error);
-  return true;
+}
+
+/**
+ * Stops the notifications on this phone, for after logging out (Story_025, ADR011 §2). Needs no login.
+ *
+ * @throws When there is no connection. The address is kept, so it can be tried again later.
+ */
+export async function removePushDevice(): Promise<void> {
+  if (loadNotifications() === null) return;
+  await inOrder(removeAddress);
+}
+
+/**
+ * Whether this phone shows notifications: Android allows them, and the user didn't turn them off in
+ * the app (Story_030, BR-SETTINGS-003).
+ *
+ * Known limit (R-72): it doesn't notice when only the category "Voting" is off in Android's settings.
+ *
+ * @returns `null` where notifications aren't supported.
+ */
+export async function areNotificationsOn(): Promise<boolean | null> {
+  const Notifications = loadNotifications();
+  if (Notifications === null) return null;
+  return (await Notifications.getPermissionsAsync()).granted && !(await isTurnedOff());
+}
+
+/**
+ * Turns notifications off on this phone (Story_030, BR-SETTINGS-004).
+ *
+ * @throws When the phone can't be taken off the list. Notifications then stay on, so the app never says
+ *   "off" while they can still arrive.
+ */
+export async function turnOffNotifications(): Promise<void> {
+  await rememberAsked();
+  await SecureStore.setItemAsync(TURNED_OFF_KEY, 'yes');
+  try {
+    await removePushDevice();
+  } catch (error) {
+    await SecureStore.deleteItemAsync(TURNED_OFF_KEY);
+    throw error;
+  }
+}
+
+/**
+ * Turns notifications on (Story_030, BR-SETTINGS-006). Opens Android's settings when Android no longer
+ * shows its question; the phone is then registered when the user returns to the app.
+ *
+ * @throws When the phone can't be registered. Notifications then stay off.
+ */
+export async function turnOnNotifications(): Promise<void> {
+  const Notifications = loadNotifications();
+  if (Notifications === null) return;
+  await rememberAsked();
+  await SecureStore.deleteItemAsync(TURNED_OFF_KEY);
+  const { granted, canAskAgain } = await Notifications.getPermissionsAsync();
+  if (!granted && !canAskAgain) {
+    await Linking.openSettings();
+    return;
+  }
+  try {
+    await askForNotifications();
+  } catch (error) {
+    await SecureStore.setItemAsync(TURNED_OFF_KEY, 'yes');
+    throw error;
+  }
 }
 
 /**

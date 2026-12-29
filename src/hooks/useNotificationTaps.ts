@@ -16,7 +16,7 @@ export function useNotificationTaps() {
     if (!isReady) return undefined;
     return watchNotificationTaps((groupId) => {
       // First back to the groups, so that is where the back button goes, whatever was open:
-      // `dismissTo` closes the open pages, `navigate` leaves the profile tab
+      // `dismissTo` closes the open pages, `navigate` leaves the settings tab
       router.dismissTo('/');
       router.navigate('/');
       router.push({ pathname: '/group/[id]', params: { id: groupId } });

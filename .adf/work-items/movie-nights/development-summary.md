@@ -874,7 +874,7 @@ M-85 (TalkBack on the explanation) and M-86 (airplane mode) from `test-results.m
 
 ## Story_024 — Open the group from the notification
 
-- **Status:** implementation complete, R-68 and R-69 fixed; M-87 to M-89, and M-83 of Story_023, passed (reported by the developer, 2026-12-29). M-90 goes with the next Android build.
+- **Status:** implementation complete, R-68 and R-69 fixed; M-87 to M-89, and M-83 of Story_023, passed (reported by the developer, 2026-12-29). M-90 passed with the Android build of Story_030.
 - **Date:** 2026-12-29
 
 ### What changed
@@ -924,7 +924,7 @@ Verification: `npx tsc --noEmit` and `npm test` (37 suites, 290 tests) pass. Fou
 
 | ID | Step | Expected |
 | --- | --- | --- |
-| M-90 | With the next Android build: open the "+" sheet on the groups page, tap a notification, go back and tap "+" | The group opens without the sheet; after going back, "+" opens the sheet again |
+| M-90 | With the next Android build: open the "+" sheet on the groups page, tap a notification, go back and tap "+" | The group opens without the sheet; after going back, "+" opens the sheet again — **Passed** (reported by the developer, 2026-12-29) |
 
 ### Story_024 — Test resolutions
 

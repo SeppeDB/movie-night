@@ -7,7 +7,6 @@ import { watchNotificationTaps } from '../../src/services/pushService';
 import { useAuthStore } from '../../src/state/useAuthStore';
 
 jest.mock('../../src/services/api', () => ({ supabase: {} }));
-jest.mock('../../src/hooks/usePushRegistration', () => ({ usePushRegistration: jest.fn() }));
 jest.mock('../../src/services/pushService', () => ({ watchNotificationTaps: jest.fn() }));
 
 const watch = jest.mocked(watchNotificationTaps);
@@ -20,7 +19,7 @@ const openApp = (initialUrl: string) =>
       '(app)/_layout': AppLayout,
       '(app)/(tabs)/_layout': TabsLayout,
       '(app)/(tabs)/index': page('groups'),
-      '(app)/(tabs)/profile': page('profile'),
+      '(app)/(tabs)/settings': page('settings'),
       '(app)/group/[id]': page('group'),
       '(app)/group/[id]/suggest': page('suggest'),
       login: page('login'),
@@ -38,7 +37,7 @@ describe('Tapping a notification (Story_024)', () => {
     await setAuth(true, true);
   });
 
-  it.each(['/', '/profile', '/group/g1', '/group/g2', '/group/g1/suggest'])(
+  it.each(['/', '/settings', '/group/g1', '/group/g2', '/group/g1/suggest'])(
     'opens the group from %s, and back goes to the groups (AC1, AC4)',
     async (start) => {
       await openApp('/');

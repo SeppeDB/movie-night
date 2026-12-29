@@ -5,7 +5,7 @@ import { TabButton } from '../../../src/components/TabButton';
 import { colors } from '../../../src/theme';
 
 /**
- * Bottom tab navigation (Groups, Profile).
+ * Bottom tab navigation (Groups, Settings).
  *
  * The tab bar adds the bottom safe-area inset so it stays above Android's
  * navigation bar in edge-to-edge mode (Story_001, AC5).
@@ -20,8 +20,8 @@ export default function TabsLayout() {
         <TabTrigger name="index" href="/" asChild>
           <TabButton icon="people-outline" activeIcon="people" label="Groups" testID="tab-groups" />
         </TabTrigger>
-        <TabTrigger name="profile" href="/profile" asChild>
-          <TabButton icon="person-outline" activeIcon="person" label="Profile" testID="tab-profile" />
+        <TabTrigger name="settings" href="/settings" asChild>
+          <TabButton icon="settings-outline" activeIcon="settings" label="Settings" testID="tab-settings" />
         </TabTrigger>
       </TabList>
     </Tabs>

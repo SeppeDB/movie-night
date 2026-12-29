@@ -15,7 +15,7 @@ describe('Logging in and out', () => {
     cy.reload();
     cy.getByTestId('fab').should('be.visible');
 
-    cy.getByTestId('tab-profile').click();
+    cy.getByTestId('tab-settings').click();
     cy.getByTestId('logout-button').click();
     cy.getByTestId('login-button').should('be.visible');
 

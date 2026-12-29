@@ -37,9 +37,9 @@ describe('Finding a film', () => {
     cy.contains('No films found.').should('be.visible');
   });
 
-  it('names TMDB on the Profile tab, with a link that opens in a new tab (D-7)', () => {
+  it('names TMDB on the Settings tab, with a link that opens in a new tab (D-7)', () => {
     cy.login('owner');
-    cy.getByTestId('tab-profile').click();
+    cy.getByTestId('tab-settings').click();
 
     cy.getByTestId('film-source-notice')
       .should('have.prop', 'tagName', 'A')

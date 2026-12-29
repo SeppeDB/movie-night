@@ -36,7 +36,7 @@ Owner: start_voting() in the database
 ### 3. In the app
 
 - `src/services/pushService.ts` (Android) and `pushService.web.ts` (does nothing) share one interface (ADR008 §2). In Expo Go the Android version reports "not supported" and does not load `expo-notifications`, so daily development keeps working there.
-- **Permission:** the first time a member opens a group, the existing `Dialog` explains in one sentence what it is for. Only after "Allow" does Android's own dialog follow. The app asks once; after that it is changed in Android's settings.
+- **Permission:** the first time a member opens a group, the existing `Dialog` explains in one sentence what it is for. Only after "Allow" does Android's own dialog follow. The app asks once; after that it is changed with the switch in Settings (Story_030) or in Android's settings.
 - The `voting` channel is created before asking, because Android 13+ requires it.
 - **Tapping** opens `/group/<id>`. This is handled in the logged-in layout, `app/(app)/_layout.tsx`, both when the app was closed and when it was running. The id is only used to open the group; the database still checks membership.
 - With the app open, the notification is shown as a banner too.

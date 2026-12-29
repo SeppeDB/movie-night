@@ -9,6 +9,7 @@ import { InputField } from '../../../src/components/primitives/InputField';
 import { Toast } from '../../../src/components/primitives/Toast';
 import { StyledButton } from '../../../src/components/StyledButton';
 import { AppBar } from '../../../src/components/AppBar';
+import { NotificationSetting } from '../../../src/components/NotificationSetting';
 import { FilmSourceNotice } from '../../../src/components/FilmSourceNotice';
 import { PageContent } from '../../../src/components/PageContent';
 import { colors, spacing } from '../../../src/theme';
@@ -16,10 +17,10 @@ import { colors, spacing } from '../../../src/theme';
 const MAX_NAME_LENGTH = 40;
 
 /**
- * Profile tab: shows the user's name and email, lets them change their display name, and
- * log out. Uses the shared toast hook (REF-001).
+ * Settings tab: the user's profile, where they can change their display name, notifications on this
+ * phone, and logging out (Story_030). Uses the shared toast hook (REF-001).
  */
-export default function ProfileScreen() {
+export default function SettingsScreen() {
   const { user, logout, updateName } = useAuthStore();
   const [name, setName] = useState(user?.name ?? '');
   const [error, setError] = useState('');
@@ -79,6 +80,8 @@ export default function ProfileScreen() {
             <StyledButton label="Save name" onPress={handleSave} isLoading={isSaving} testID="save-name-button" />
           )}
         </Stack>
+
+        <NotificationSetting />
 
         <StyledButton label="Log out" variant="secondary" onPress={logout} testID="logout-button" />
 

@@ -40,13 +40,12 @@ Implemented today:
 - **Groups:** list your groups; create a group (gets a 6-character invite code); join a group with an invite code; view members.
 - **Group management:** each group has one owner (crown icon). The owner can rename the group, make a new invite code, transfer ownership, remove members and delete the group. Any member can invite friends (share sheet) and leave. When the owner leaves, ownership moves to the member who joined earliest; when the last member leaves, the group is deleted.
 - **Movie night:** every group has one night open for suggestions. Members search TMDB by title and add up to 3 films each, every film once; the group page lists them with who suggested them, and members can remove their own films (the owner any film) (Story_015, Story_016, Story_026). From 2 films the owner can start the voting, which closes the list and is shown to every member (Story_017). Members then vote yes or no on one film at a time, by swiping right or left or with the buttons (Story_022), and can continue later; the group page shows how many members are done, never how they voted (Story_018). The last missing vote ends the voting: everyone sees the same winner and the other films ranked by yes votes; a tie is decided at random, once (Story_019). The owner can also end the voting early; then only the votes given so far count (Story_020). The result stays until the owner starts a new, empty night; the old films and votes are deleted (Story_021).
-- **Profile:** change display name, see email, log out.
+- **Settings:** change display name, see email, turn notifications on this phone on or off (Android only), log out (Story_030). Logging out takes the phone off the list for notifications (Story_025).
 - **Web/PWA:** installable PWA (manifest, icons, service worker) on GitHub Pages; same features except native-only ones. See "Platform-specific code" below.
 
 Planned (see README roadmap and `TODO.md`):
 
 - **Notifications (the chosen native feature, requirement 4; decided 2026-12-23):** group members get a notification on their phone when the group owner starts the voting, also when the app is closed. Depends on movie nights. Replaces joining by QR code as the native feature.
-- Settings screen for profile and app settings (requirement 6).
 - User management: real emails (custom SMTP), forgot password, 2FA, change email/password, delete account.
 
 Domain terms in use: **group** (the people, with members, an owner and an invite code), **night** (reserved for one future movie evening inside a group), **member**, **owner**, **invite code**, **display name**.
@@ -75,7 +74,7 @@ app/                     Expo Router screens
   login.tsx              Login / sign-up
   +html.tsx              Web-only HTML template (legacy PWA)
   (app)/_layout.tsx      Auth guard (redirect to /login) + Stack navigator
-  (app)/(tabs)/          Bottom-tab screens: index.tsx (Groups), profile.tsx (Profile)
+  (app)/(tabs)/          Bottom-tab screens: index.tsx (Groups), settings.tsx (Settings)
   (app)/group/[id].tsx   Group detail (members, ⋮ menu, sheets, dialogs)
   (app)/group/[id]/suggest.tsx  Find and suggest a film
   (app)/group/[id]/vote.tsx     Vote yes or no on the films
@@ -88,7 +87,7 @@ src/
   theme.ts               Colours, fonts, spacing, radius, layout sizes
 public/                  PWA files (manifest.json, sw.js, web icons)
 assets/                  Native app icons, splash image, grain texture
-supabase/                SQL scripts, run in order in the Supabase SQL Editor (001_groups.sql, 002_group_management.sql, 003_movie_nights.sql, 004_remove_suggestion.sql, 005_start_voting.sql, 006_votes.sql, 007_winner.sql, 008_end_voting.sql, 009_new_night.sql, 010_notifications.sql)
+supabase/                SQL scripts, run in order in the Supabase SQL Editor (001_groups.sql, 002_group_management.sql, 003_movie_nights.sql, 004_remove_suggestion.sql, 005_start_voting.sql, 006_votes.sql, 007_winner.sql, 008_end_voting.sql, 009_new_night.sql, 010_notifications.sql, 011_remove_push_device.sql)
 supabase/functions/      Edge Functions (Deno), deployed by the developer: search-films
 ```
 

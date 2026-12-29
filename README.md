@@ -40,9 +40,9 @@ You can also create your own account with **Create an account** on the login scr
 | Group | `/group/<id>` | See the films for the next movie night and the members; the owner has a crown. Remove a film you suggested with the bin icon; the owner can remove any film. From 2 films, the owner can start the voting; the page then shows how many members are done, and the winner once everyone has voted. The owner can also end the voting early, and starts a new night after the result. Use **⋮** to invite friends or leave. The owner can also rename or delete the group, and tap a member to make them owner or remove them. |
 | Suggest a film | `/group/<id>/suggest` | Search for a film by title and tap it to add it to the group's list (up to 3 per person) |
 | Vote | `/group/<id>/vote` | Say yes or no to one film at a time: swipe right for yes and left for no, or use the buttons. You can stop and continue later. The last missing vote shows the winner. |
-| Profile | `/profile` | Change your display name or log out |
+| Settings | `/settings` | Change your display name, turn notifications on or off (Android app only), or log out |
 
-Switch between *Groups* and *Profile* with the tab bar at the bottom.
+Switch between *Groups* and *Settings* with the tab bar at the bottom.
 
 The data is stored in a hosted [Supabase](https://supabase.com) database (PostgreSQL). Row Level Security makes sure you only see the groups you are a member of.
 
@@ -61,7 +61,7 @@ When the group's owner starts the voting, the other members get a notification o
 7. In the browser, tap **Start voting** and confirm. The phone shows a notification with the group's name.
 8. Tap the notification. The app opens that group, where you can vote.
 
-The owner, who starts the voting, gets no notification. The app asks only once per phone. If you said no, allow notifications in Android's settings and go back to the app.
+The owner, who starts the voting, gets no notification. The app asks only once per phone. After that, turn notifications on or off with the switch in **Settings**. Logging out also stops them.
 
 **How it works:** Supabase sends the message to Expo's push service, which passes it on to Firebase and the phone.
 
@@ -91,6 +91,7 @@ Typical user: 18–35, watches through several streaming services, and plans the
 - [x] Results: the winner, and the other films ranked by votes
 - [x] Start a new night after the result
 - [x] A notification on your phone when the voting starts
+- [x] Settings: your profile, and notifications on or off
 - [ ] Live updates with Supabase Realtime, e.g. "waiting for 2 others"
 - [ ] Extras: history of past nights, a movie details page, a share link to join a group
 
@@ -125,7 +126,7 @@ Movie Night fills the gap between these: a small, focused tool for the **decisio
    EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
    EXPO_PUBLIC_SUPABASE_ANON_KEY=your-publishable-key
    ```
-3. In the Supabase dashboard, open the **SQL Editor** and run the files in [`supabase/`](supabase/) in order: `001_groups.sql`, `002_group_management.sql`, `003_movie_nights.sql`, `004_remove_suggestion.sql`, `005_start_voting.sql`, `006_votes.sql`, `007_winner.sql`, `008_end_voting.sql`, `009_new_night.sql`, then `010_notifications.sql`. They create the tables, security rules and functions.
+3. In the Supabase dashboard, open the **SQL Editor** and run the files in [`supabase/`](supabase/) in order: `001_groups.sql`, `002_group_management.sql`, `003_movie_nights.sql`, `004_remove_suggestion.sql`, `005_start_voting.sql`, `006_votes.sql`, `007_winner.sql`, `008_end_voting.sql`, `009_new_night.sql`, `010_notifications.sql`, then `011_remove_push_device.sql`. They create the tables, security rules and functions.
 4. Set up the film search:
    - Create a free [TMDB](https://www.themoviedb.org) account and copy the **API Read Access Token** from **Settings → API**.
    - In Supabase, open **Edge Functions → Secrets** and save the token as `TMDB_TOKEN`. Don't put it in `.env`.
@@ -171,7 +172,7 @@ app/                  Screens (Expo Router: every file is a route)
   (app)/              Screens that need a logged-in user
     (tabs)/           Screens with the bottom tab bar
       index.tsx       Groups: list, create and join groups
-      profile.tsx     Profile: display name and log out
+      settings.tsx    Settings: display name, notifications, log out
     group/[id].tsx    One group: members, invite, leave
     group/[id]/suggest.tsx  Find and suggest a film
     group/[id]/vote.tsx     Vote yes or no on the films

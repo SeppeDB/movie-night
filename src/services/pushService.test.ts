@@ -1,23 +1,31 @@
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import * as Expo from 'expo';
 import * as Notifications from 'expo-notifications';
 import type { DevicePushToken } from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import {
+  areNotificationsOn,
   askForNotifications,
   registerPushDevice,
   rememberAsked,
+  removePushDevice,
   shouldAskForNotifications,
+  turnOffNotifications,
+  turnOnNotifications,
   watchNotificationTaps,
   watchPushAddress,
 } from './pushService';
 import * as webVersion from './pushService.web';
 import { supabase } from './api';
 
-jest.mock('./api', () => ({ supabase: { rpc: jest.fn() } }));
+jest.mock('./api', () => ({ REQUEST_TIMEOUT_MS: 15_000, supabase: { rpc: jest.fn() } }));
 jest.mock('expo', () => ({ isRunningInExpoGo: jest.fn() }));
 jest.mock('expo-constants', () => ({ expoConfig: { extra: { eas: { projectId: 'project-1' } } } }));
-jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn(), setItemAsync: jest.fn() }));
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(),
+  setItemAsync: jest.fn(),
+  deleteItemAsync: jest.fn(),
+}));
 jest.mock('expo-notifications', () => ({
   AndroidImportance: { HIGH: 6 },
   setNotificationHandler: jest.fn(),
@@ -94,7 +102,7 @@ describe('pushService (Story_023)', () => {
     library.getPermissionsAsync.mockResolvedValue(permission(false));
 
     await askForNotifications();
-    expect(await registerPushDevice()).toBe(false);
+    await registerPushDevice();
 
     expect(library.getExpoPushTokenAsync).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
@@ -142,7 +150,7 @@ describe('pushService (Story_023)', () => {
     });
     await watchPushAddress(registerPushDevice);
 
-    expect(await registerPushDevice()).toBe(true);
+    await registerPushDevice();
     await new Promise((resolve) => { setTimeout(resolve, 100); });
 
     expect(rpc).toHaveBeenCalledTimes(2);
@@ -162,6 +170,9 @@ describe('pushService (Story_023)', () => {
     await registerPushDevice();
     (await watchPushAddress(jest.fn()))();
     watchNotificationTaps(jest.fn())();
+    await removePushDevice();
+    await turnOnNotifications();
+    expect(await areNotificationsOn()).toBeNull();
 
     for (const name of ['setNotificationHandler', 'getPermissionsAsync', 'requestPermissionsAsync', 'addPushTokenListener', 'getLastNotificationResponse'] as const) {
       expect(library[name]).not.toHaveBeenCalled();
@@ -172,6 +183,7 @@ describe('pushService (Story_023)', () => {
   it('has the same functions in the browser, where it never asks (AC5)', async () => {
     expect(Object.keys(webVersion).sort()).toEqual(Object.keys(jest.requireActual('./pushService')).sort());
     expect(await webVersion.shouldAskForNotifications()).toBe(false);
+    expect(await webVersion.areNotificationsOn()).toBeNull();
   });
 });
 
@@ -261,5 +273,164 @@ describe('watchNotificationTaps (Story_024)', () => {
 
     expect(remove).toHaveBeenCalledTimes(1);
     expect(onTap).not.toHaveBeenCalled();
+  });
+});
+
+describe('Turning notifications off and on (Story_030), and logging out (Story_025)', () => {
+  let phone: Map<string, string>;
+  // The list in the database: is this phone on it?
+  let isListed: boolean;
+  // Only these fields of a permission are used
+  const allow = (granted: boolean, canAskAgain = true) => ({ granted, canAskAgain }) as never;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    isExpoGo.mockReturnValue(false);
+    phone = new Map();
+    isListed = false;
+    stored.mockImplementation(async (key) => phone.get(key) ?? null);
+    jest.mocked(SecureStore.setItemAsync).mockImplementation(async (key, value) => { phone.set(key, value); });
+    jest.mocked(SecureStore.deleteItemAsync).mockImplementation(async (key) => { phone.delete(key); });
+    library.getPermissionsAsync.mockResolvedValue(allow(true));
+    library.requestPermissionsAsync.mockResolvedValue(allow(true));
+    library.getExpoPushTokenAsync.mockResolvedValue({ type: 'expo', data: TOKEN });
+    rpc.mockReset().mockImplementation(async (name: string) => {
+      isListed = name === 'register_push_device';
+      return { error: null };
+    });
+    await registerPushDevice();
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const failOnce = () => rpc.mockResolvedValueOnce({ error: { message: 'Network request failed' } });
+
+  it('stays off, also after opening the app again, until it is turned on (AC2, AC3)', async () => {
+    expect(await areNotificationsOn()).toBe(true);
+
+    await turnOffNotifications();
+    expect(rpc).toHaveBeenLastCalledWith('remove_push_device', { device_token: TOKEN });
+    await registerPushDevice();
+    expect(isListed).toBe(false);
+    expect(await areNotificationsOn()).toBe(false);
+
+    await turnOnNotifications();
+    expect(isListed).toBe(true);
+    expect(await areNotificationsOn()).toBe(true);
+  });
+
+  it('stays as it was without a connection (AC6)', async () => {
+    failOnce();
+    await expect(turnOffNotifications()).rejects.toThrow();
+    expect(await areNotificationsOn()).toBe(true);
+
+    await turnOffNotifications();
+    failOnce();
+    await expect(turnOnNotifications()).rejects.toThrow();
+    expect(await areNotificationsOn()).toBe(false);
+  });
+
+  it('takes the phone off the list later, when the answer to turning on got lost', async () => {
+    await turnOffNotifications();
+    rpc.mockImplementationOnce(async () => {
+      isListed = true;
+      return { error: { message: 'Network request failed' } };
+    });
+    await expect(turnOnNotifications()).rejects.toThrow();
+    expect(isListed).toBe(true);
+
+    await registerPushDevice();
+    expect(isListed).toBe(false);
+  });
+
+  it("shows Android's question, or opens its settings when it no longer asks (AC4)", async () => {
+    await turnOffNotifications();
+    library.getPermissionsAsync.mockResolvedValue(allow(false));
+    await turnOnNotifications();
+    expect(library.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(Linking.openSettings).not.toHaveBeenCalled();
+
+    library.getPermissionsAsync.mockResolvedValue(allow(false, false));
+    await turnOnNotifications();
+    expect(library.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(Linking.openSettings).toHaveBeenCalledTimes(1);
+
+    // Allowed there: on without another tap, and no explanation in a group any more
+    library.getPermissionsAsync.mockResolvedValue(allow(true));
+    expect(await areNotificationsOn()).toBe(true);
+    await registerPushDevice();
+    expect(isListed).toBe(true);
+    library.getPermissionsAsync.mockResolvedValue(allow(false));
+    expect(await shouldAskForNotifications()).toBe(false);
+  });
+
+  it('takes the phone off the list after logging out, and again after a failure (Story_025, AC1, AC2)', async () => {
+    failOnce();
+    await expect(removePushDevice()).rejects.toThrow();
+
+    await removePushDevice();
+    expect(isListed).toBe(false);
+    // Not the same as turning them off: the next login registers again
+    await registerPushDevice();
+    expect(isListed).toBe(true);
+  });
+
+  it('takes the phone off the list again when an old registration arrives very late (D-18)', async () => {
+    await removePushDevice();
+    isListed = true;
+
+    await removePushDevice();
+    expect(isListed).toBe(false);
+  });
+
+  it('remembers the address before registering, in case the app is closed halfway', async () => {
+    phone.clear();
+    let addressAtRequest: string[] = [];
+    rpc.mockImplementationOnce(async () => {
+      addressAtRequest = [...phone.values()];
+      return { error: null };
+    });
+    await registerPushDevice();
+
+    expect(addressAtRequest).toEqual([TOKEN]);
+  });
+
+  it('does not wait forever for an address that never comes (R-70)', async () => {
+    jest.useFakeTimers();
+    library.getExpoPushTokenAsync.mockReturnValueOnce(new Promise(() => {}));
+    const registering = expect(registerPushDevice()).rejects.toThrow('No answer in time.');
+    const removing = removePushDevice();
+
+    await jest.advanceTimersByTimeAsync(15_000);
+    await registering;
+    await removing;
+    jest.useRealTimers();
+
+    expect(isListed).toBe(false);
+  });
+
+  it('does not explain notifications in a group after turning them off (R-73)', async () => {
+    await turnOffNotifications();
+    library.getPermissionsAsync.mockResolvedValue(allow(false));
+
+    expect(await shouldAskForNotifications()).toBe(false);
+  });
+
+  it('logging out waits for a slow registration, so that can not undo it (Story_025)', async () => {
+    let answer: () => void = () => {};
+    rpc.mockImplementationOnce(() => new Promise((resolve) => {
+      answer = () => {
+        isListed = true;
+        resolve({ error: null });
+      };
+    }));
+    const registering = registerPushDevice();
+    const removing = removePushDevice();
+    await new Promise((resolve) => { setTimeout(resolve, 10); });
+    answer();
+    await Promise.all([registering, removing]);
+
+    expect(isListed).toBe(false);
   });
 });
