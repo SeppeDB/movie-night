@@ -1,4 +1,4 @@
-import { joinAsMember, openGroup, pickFilm } from '../support/groupPage';
+import { joinAsMember, openGroup, openMembers, pickFilm } from '../support/groupPage';
 import { TEST_GROUP_PREFIX } from '../support/testData';
 
 /** Every control needs a name that a screen reader can read (Story_029, AC1). */
@@ -76,10 +76,12 @@ describe('Screen reader labels', () => {
     cy.login('owner');
     openGroup(group);
 
+    openMembers();
     cy.get('[role="button"][data-testid^="member-"], button[data-testid^="member-"]').click();
     cy.getByTestId('make-owner-option').should('be.visible');
     checkNames();
     closeSheet();
+    cy.getByTestId('back-button').filter(':visible').click();
 
     pickFilm('Alien', 1979);
     cy.getByTestId('suggest-film-button').filter(':visible').click();

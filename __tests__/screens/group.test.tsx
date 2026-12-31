@@ -1,8 +1,8 @@
 import { Share } from 'react-native';
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react-native';
 import GroupScreen from '../../app/(app)/group/[id]';
 import { router } from 'expo-router';
-import { deleteGroup, getGroup, leaveGroup, newInviteCode, removeMember, transferOwnership } from '../../src/services/groupService';
+import { deleteGroup, getGroup, leaveGroup, newInviteCode } from '../../src/services/groupService';
 import { endVoting, getMovieNight, removeSuggestion, startNewNight, startVoting } from '../../src/services/movieNightService';
 import { shouldAskForNotifications } from '../../src/services/pushService';
 import { useAuthStore } from '../../src/state/useAuthStore';
@@ -15,8 +15,6 @@ jest.mock('../../src/services/groupService', () => ({
   getGroup: jest.fn(),
   leaveGroup: jest.fn(),
   deleteGroup: jest.fn(),
-  transferOwnership: jest.fn(),
-  removeMember: jest.fn(),
   newInviteCode: jest.fn(),
 }));
 jest.mock('../../src/services/movieNightService', () => ({
@@ -109,7 +107,7 @@ describe('Group page (Story_016)', () => {
     expect(screen.getByText('Alien')).toBeTruthy();
   });
 
-  it('keeps the films and members when a refresh fails, until it works again (R-38)', async () => {
+  it('keeps the films and the group when a refresh fails, until it works again (R-38)', async () => {
     await render(<GroupScreen />);
     expect(await screen.findByText('Heat')).toBeTruthy();
     loadGroup.mockRejectedValueOnce(new Error('No connection.'));
@@ -119,7 +117,7 @@ describe('Group page (Story_016)', () => {
 
     expect(screen.getAllByText('No connection.')).toHaveLength(1);
     expect(screen.getByText('Heat')).toBeTruthy();
-    expect(screen.getByText('Anna')).toBeTruthy();
+    expect(screen.getByText('2 members')).toBeTruthy();
 
     await pullDown();
     expect(screen.queryByText('No connection.')).toBeNull();
@@ -510,12 +508,20 @@ describe('Group page (Story_016)', () => {
     expect(screen.queryByTestId('suggest-film-button')).toBeNull();
   });
 
+  it('opens the member list from the number of members (REF-002)', async () => {
+    await render(<GroupScreen />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: /2 members/ }));
+
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/group/[id]/members', params: { id: 'g1' } });
+  });
+
   describe('managing the group', () => {
     beforeEach(async () => {
       jest.mocked(router.replace).mockClear();
       useAuthStore.setState({ user: { id: 'u1', email: 'anna@example.test', name: 'Anna' } });
       await render(<GroupScreen />);
-      expect(await screen.findByText('you')).toBeTruthy();
+      expect(await screen.findByText('2 members')).toBeTruthy();
     });
 
     it.each([
@@ -531,23 +537,6 @@ describe('Group page (Story_016)', () => {
       expect(action).toHaveBeenCalledWith('g1');
       expect(router.replace).toHaveBeenCalledWith('/');
     });
-
-    it.each([
-      ['make-owner-option', transferOwnership, 'Ben is now the owner'],
-      ['remove-member-option', removeMember, 'Ben was removed'],
-    ])('confirms %s, and keeps other dialogs usable while the group reloads (D-10)', async (option, action, message) => {
-      await fireEvent.press(screen.getByTestId('member-u2'));
-      await fireEvent.press(await screen.findByTestId(option));
-      loadGroup.mockReturnValue(new Promise(() => {}));
-
-      await act(async () => { screen.getByTestId('dialog-confirm').props.onClick(); });
-      expect(action).toHaveBeenCalledWith('g1', 'u2');
-      expect(screen.getByText(message)).toBeTruthy();
-
-      await fireEvent.press(screen.getByLabelText('Remove Heat'));
-      await fireEvent.press(screen.getByTestId('dialog-cancel'));
-      expect(screen.queryByTestId('dialog')).toBeNull();
-    });
   });
 
   it('offers to try again when the group could not be loaded at all (R-38)', async () => {
@@ -557,7 +546,7 @@ describe('Group page (Story_016)', () => {
 
     await fireEvent.press(screen.getByTestId('retry-button'));
 
-    expect(await screen.findByText('Anna')).toBeTruthy();
+    expect(await screen.findByText('2 members')).toBeTruthy();
   });
 });
 
@@ -571,7 +560,9 @@ describe('Group page without a connection (Story_006, AC3)', () => {
     useAuthStore.setState({ user: owner });
     loadGroup.mockReset().mockResolvedValue(group);
   });
-  afterEach(() => {
+  afterEach(async () => {
+    // Closes the page first; otherwise it still reacts to these changes
+    await cleanup();
     useAuthStore.setState({ user: null });
     useConnectivityStore.setState({ isOnline: true });
   });
@@ -583,7 +574,6 @@ describe('Group page without a connection (Story_006, AC3)', () => {
     ['vote-button', { ...unvoted, phase: 'VOTING' }],
     ['end-voting-button', { ...unvoted, phase: 'VOTING' }],
     ['new-night-button', { ...unvoted, phase: 'FINISHED', winnerId: 's1' }],
-    ['member-u2', unvoted],
   ])('%s says that it needs a connection', async (button, current) => {
     loadNight.mockReset().mockResolvedValue(current);
     await render(<GroupScreen />);
@@ -622,7 +612,11 @@ describe('Sharing the invite (Story_005)', () => {
     await fireEvent.press(await screen.findByTestId('group-menu-button'));
     await fireEvent.press(screen.getByTestId('menu-invite'));
   });
-  afterEach(() => useAuthStore.setState({ user: null }));
+  afterEach(async () => {
+    // Closes the page first; otherwise it still reacts to these changes
+    await cleanup();
+    useAuthStore.setState({ user: null });
+  });
 
   it('shares only a text and keeps the sheet open (AC1, AC2)', async () => {
     await fireEvent.press(screen.getByTestId('share-button'));

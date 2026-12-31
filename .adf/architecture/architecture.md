@@ -123,6 +123,7 @@ Rules:
 | `src/components/` (new parts) | `MovieNightSection`, `FilmRow`, `FilmPoster`, `SwipeCard`, `WinnerCard` | ADR012 |
 | `app/(app)/group/[id].tsx` | Shows `MovieNightSection`; asks for notification permission the first time | ADR011, ADR012 |
 | `app/(app)/group/[id]/suggest.tsx`, `vote.tsx` (new) | Search and voting screens | ADR012 |
+| `app/(app)/group/[id]/members.tsx` (new) | Member list, moved from the group page; same saved data (`group:<id>`) | REF-002 |
 | `app/_layout.tsx` | Registers the phone, and takes it off the list while nobody is logged in (`usePushRegistration`) | ADR011 |
 | `app/(app)/_layout.tsx` | Opens the group when a notification is tapped | ADR011 |
 | `app/(app)/(tabs)/settings.tsx` | "About" block that names TMDB | ADR010 |

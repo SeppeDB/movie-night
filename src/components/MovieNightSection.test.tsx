@@ -57,6 +57,18 @@ describe('MovieNightSection (Story_016)', () => {
     expect(screen.getByText('1995 · suggested by a former member')).toBeTruthy();
   });
 
+  it.each<[MovieNight['phase'], string]>([
+    ['SUGGESTING', 'start-voting-button'],
+    ['VOTING', 'end-voting-button'],
+    ['FINISHED', 'new-night-button'],
+  ])('keeps the buttons above the films while %s (REF-002)', async (phase, button) => {
+    await show({ isOwner: true, night: { ...open, phase, films: [film(1, 'Heat', null), film(2, 'Alien', null)] } });
+
+    const page = JSON.stringify(screen.toJSON());
+    expect(page.indexOf(button)).toBeGreaterThan(-1);
+    expect(page.indexOf(button)).toBeLessThan(page.indexOf('film-1'));
+  });
+
   it('offers no suggesting once the night is closed for films', async () => {
     await show({ night: { ...open, phase: 'VOTING', films: [film(1, 'Heat', null)] } });
 

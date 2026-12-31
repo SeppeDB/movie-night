@@ -1,3 +1,4 @@
+import { openMembers } from '../support/groupPage';
 import { getAccount, TEST_GROUP_PREFIX } from '../support/testData';
 
 /** Changing the display name on the Settings tab (Story_012, NFR-TEST-001). */
@@ -50,6 +51,7 @@ describe('Settings', () => {
     // A group page shows the name that is stored for the other members
     cy.getByTestId('tab-groups').click();
     cy.startGroup(`${TEST_GROUP_PREFIX}Name`);
+    openMembers();
     cy.get('[data-testid^="member-"]').should('contain.text', newName);
   });
 

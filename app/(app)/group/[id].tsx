@@ -2,28 +2,22 @@ import { useCallback, useEffect, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
   deleteGroup,
   getGroup,
   leaveGroup,
   newInviteCode,
-  removeMember,
   renameGroup,
-  transferOwnership,
 } from '../../../src/services/groupService';
 import { endVoting, removeSuggestion, startNewNight, startVoting } from '../../../src/services/movieNightService';
 import { useAuthStore } from '../../../src/state/useAuthStore';
 import { useCachedData } from '../../../src/hooks/useCachedData';
 import { useMovieNight } from '../../../src/hooks/useMovieNight';
 import { useToast } from '../../../src/hooks/useToast';
-import type { GroupMember } from '../../../src/types/Group';
 import type { Suggestion } from '../../../src/types/MovieNight';
 import { Stack } from '../../../src/components/primitives/Stack';
 import { AnnouncedText } from '../../../src/components/primitives/AnnouncedText';
 import { Text } from '../../../src/components/primitives/Text';
-import { Icon } from '../../../src/components/primitives/Icon';
-import { Avatar } from '../../../src/components/primitives/Avatar';
 import { InputField } from '../../../src/components/primitives/InputField';
 import { Menu } from '../../../src/components/primitives/Menu';
 import { Toast } from '../../../src/components/primitives/Toast';
@@ -31,29 +25,28 @@ import { AppBar } from '../../../src/components/AppBar';
 import { IconButton } from '../../../src/components/IconButton';
 import { Dialog } from '../../../src/components/Dialog';
 import { BottomSheet } from '../../../src/components/BottomSheet';
-import { SheetOption } from '../../../src/components/SheetOption';
 import { StyledButton } from '../../../src/components/StyledButton';
 import { PosterTitle } from '../../../src/components/PosterTitle';
+import { MembersButton } from '../../../src/components/MembersButton';
 import { MovieNightSection } from '../../../src/components/MovieNightSection';
 import { NotificationPrompt } from '../../../src/components/NotificationPrompt';
 import { PageContent } from '../../../src/components/PageContent';
-import { inviteMessage, memberCountLabel, unfinishedVotersLabel } from '../../../src/utils/format';
+import { inviteMessage, unfinishedVotersLabel } from '../../../src/utils/format';
 import { whenOnline } from '../../../src/utils/whenOnline';
 import { LoadingState } from '../../../src/components/LoadingState';
 import { ErrorState } from '../../../src/components/ErrorState';
-import { List } from '../../../src/components/List';
-import { ListRow } from '../../../src/components/ListRow';
 import { colors, spacing } from '../../../src/theme';
 
-type Sheet = 'none' | 'invite' | 'rename' | 'member';
-type Confirm = 'none' | 'leave' | 'delete' | 'transfer' | 'remove' | 'removeFilm' | 'startVoting' | 'endVoting' | 'newNight';
+type Sheet = 'none' | 'invite' | 'rename';
+type Confirm = 'none' | 'leave' | 'delete' | 'removeFilm' | 'startVoting' | 'endVoting' | 'newNight';
 
 const NIGHT_DIALOGS: Confirm[] = ['removeFilm', 'startVoting', 'endVoting', 'newNight'];
 
 /**
  * Group page: the group's movie night (Story_016), where the owner starts the voting (Story_017)
- * and can end it early (Story_020), and a new night after the result (Story_021), members with the
- * owner's crown, the ⋮ menu (invite, rename, leave, delete), member management sheets, confirmation dialogs and toasts.
+ * and can end it early (Story_020), and a new night after the result (Story_021), the ⋮ menu (invite,
+ * rename, leave, delete), confirmation dialogs and toasts. The number of members opens the member list,
+ * which has its own page, so the films stay within reach (REF-002).
  * The first time a member opens a group, the app asks for notifications (Story_023). Offline it shows what
  * was loaded last (Story_007), and changing something says that it needs a connection (Story_006).
  *
@@ -69,7 +62,6 @@ export default function GroupScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [sheet, setSheet] = useState<Sheet>('none');
   const [confirm, setConfirm] = useState<Confirm>('none');
-  const [selectedMember, setSelectedMember] = useState<GroupMember | null>(null);
   const [selectedFilm, setSelectedFilm] = useState<Suggestion | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [newName, setNewName] = useState('');
@@ -109,11 +101,6 @@ export default function GroupScreen() {
     setSheet('rename');
   };
 
-  const openMember = (member: GroupMember) => {
-    setSelectedMember(member);
-    setSheet('member');
-  };
-
   const openRemoveFilm = (film: Suggestion) => {
     setSelectedFilm(film);
     setConfirm('removeFilm');
@@ -123,11 +110,6 @@ export default function GroupScreen() {
     setConfirm('endVoting');
     // The dialog says how many members haven't finished, which may have changed meanwhile
     reloadNight();
-  };
-
-  const askConfirm = (next: Confirm) => {
-    setSheet('none');
-    setConfirm(next);
   };
 
   /**
@@ -194,17 +176,6 @@ export default function GroupScreen() {
         await deleteGroup(group.id);
         setConfirm('none');
         router.replace('/');
-      } else if (confirm === 'transfer' && selectedMember !== null) {
-        await transferOwnership(group.id, selectedMember.id);
-        setConfirm('none');
-        showToast(`${selectedMember.name} is now the owner`);
-        // Not awaited: a dialog opened meanwhile would stay locked until the group is loaded (D-10)
-        reloadGroup();
-      } else if (confirm === 'remove' && selectedMember !== null) {
-        await removeMember(group.id, selectedMember.id);
-        setConfirm('none');
-        showToast(`${selectedMember.name} was removed`);
-        reloadGroup();
       } else if (confirm === 'removeFilm' && selectedFilm !== null) {
         await removeSuggestion(selectedFilm.id);
         // First the list, so the message doesn't appear while the film is still there (R-41)
@@ -259,18 +230,6 @@ export default function GroupScreen() {
   const dialogs: Record<Exclude<Confirm, 'none'>, { title: string; message?: string; label: string; danger: boolean }> = {
     leave: { title: `Leave ${group?.name ?? 'group'}?`, message: leaveMessage, label: 'Leave', danger: true },
     delete: { title: `Delete ${group?.name ?? 'group'}?`, message: "This can't be undone.", label: 'Delete', danger: true },
-    transfer: {
-      title: `Make ${selectedMember?.name ?? 'them'} the owner?`,
-      message: "You won't be able to manage this group anymore.",
-      label: 'Make owner',
-      danger: false,
-    },
-    remove: {
-      title: `Remove ${selectedMember?.name ?? 'member'}?`,
-      message: 'They can rejoin with the invite code.',
-      label: 'Remove',
-      danger: true,
-    },
     removeFilm: {
       title: `Remove ${selectedFilm?.title ?? 'film'}?`,
       message: selectedFilm?.suggestedBy?.id === currentUserId ? 'You can suggest another film instead.' : undefined,
@@ -320,7 +279,13 @@ export default function GroupScreen() {
           error !== '' ? <ErrorState message={error} onRetry={refresh} /> : <LoadingState />
         ) : (
           <>
-            <PosterTitle lines={[group.name]} size="title" testID="group-title" />
+            <Stack gap="sm">
+              <PosterTitle lines={[group.name]} size="title" testID="group-title" />
+              <MembersButton
+                count={group.memberCount}
+                onPress={() => router.push({ pathname: '/group/[id]/members', params: { id } })}
+              />
+            </Stack>
 
             {refreshError !== '' && <AnnouncedText color={colors.danger} testID="refresh-error">{refreshError}</AnnouncedText>}
 
@@ -337,44 +302,6 @@ export default function GroupScreen() {
               onEndVoting={() => ifOnline(openEndVoting)}
               onNewNight={() => ifOnline(() => setConfirm('newNight'))}
             />
-
-            <Stack gap="sm">
-              <Text size="sm" weight="medium" color={colors.textMuted}>
-                {memberCountLabel(group.memberCount)}
-              </Text>
-              <List>
-                {group.members.map((member) => {
-                  const canManage = isOwner && member.id !== currentUserId;
-                  return (
-                    <ListRow
-                      key={member.id}
-                      title={member.name}
-                      leading={<Avatar name={member.name} size="sm" />}
-                      titleAccessory={
-                        <>
-                          {member.id === group.ownerId && (
-                            <MaterialCommunityIcons
-                              name="crown"
-                              size={18}
-                              color={colors.primary}
-                              accessibilityRole="image"
-                              accessibilityLabel="Owner"
-                              testID="owner-crown"
-                            />
-                          )}
-                          {member.id === currentUserId && (
-                            <Text size="sm" color={colors.textMuted} style={styles.you}>you</Text>
-                          )}
-                        </>
-                      }
-                      trailing={canManage ? <Icon name="chevron-forward" size={20} color={colors.textMuted} /> : undefined}
-                      onPress={canManage ? () => ifOnline(() => openMember(member)) : undefined}
-                      testID={`member-${member.id}`}
-                    />
-                  );
-                })}
-              </List>
-            </Stack>
           </>
         )}
       </PageContent>
@@ -419,24 +346,6 @@ export default function GroupScreen() {
         <StyledButton label="Save" onPress={handleRename} isLoading={isBusy} testID="rename-save-button" />
       </BottomSheet>
 
-      <BottomSheet visible={sheet === 'member'} onClose={() => setSheet('none')} title={selectedMember?.name}>
-        <List>
-          <SheetOption
-            icon={<MaterialCommunityIcons name="crown-outline" size={26} color={colors.primary} />}
-            title="Make owner"
-            onPress={() => askConfirm('transfer')}
-            testID="make-owner-option"
-          />
-          <SheetOption
-            icon={<Icon name="person-remove-outline" size={26} color={colors.danger} />}
-            title="Remove from group"
-            variant="danger"
-            onPress={() => askConfirm('remove')}
-            testID="remove-member-option"
-          />
-        </List>
-      </BottomSheet>
-
       <Dialog
         visible={dialog !== null}
         title={dialog?.title ?? ''}
@@ -457,6 +366,5 @@ export default function GroupScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  you: { marginLeft: 'auto' },
   code: { fontSize: 44, lineHeight: 54, letterSpacing: 6, color: colors.primary, paddingVertical: spacing.sm },
 });

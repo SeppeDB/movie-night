@@ -730,6 +730,7 @@ In the final version, text has a contrast of at least 4.5:1 (3:1 for large text)
 | DEC-016 | What do web users get for native-only features? | RESOLVED | A simple alternative (e.g. typing an invite code instead of scanning it). | Developer |
 | DEC-028 | Does accessibility apply to the existing screens too? | RESOLVED | Yes, to everything in the final version, checked at the end across all work items (2026-12-23). Narrowed by DEC-030. | Developer |
 | DEC-030 | How far does the accessibility check go? | RESOLVED | Labels for screen readers and enough contrast. The largest font size and using only the keyboard are not checked (2026-12-29). | Developer |
+| DEC-031 | What still goes into the final version? | RESOLVED | The app is feature complete. Story_013, Story_014, Story_027 and Story_028 are not built. The APK is sent to the evaluator instead of linked in the README (2026-12-31). | Developer |
 | OQ-001 | Does QR-code scanning satisfy the course's "Camera/photo upload" native-feature option? | DEFERRED | To confirm with the teacher before the QR work item. | Developer / Teacher |
 
 ---

@@ -14,7 +14,7 @@
 | 10 | Story_024 | Open the group from the notification | E9 — Know when it's time to vote | Done |
 | 11 | Story_025 | No notifications after logging out | E9 — Know when it's time to vote | Done |
 | 12 | Story_026 | Remove a suggested film | E7 — Suggest films | Done |
-| 13 | Story_027 | Undo my last vote | E8 — Vote and pick a winner | ToDo |
-| 14 | Story_028 | Keep the voting fair when members join or leave | E8 — Vote and pick a winner | ToDo |
+| 13 | Story_027 | Undo my last vote | E8 — Vote and pick a winner | Not planned (DEC-031) |
+| 14 | Story_028 | Keep the voting fair when members join or leave | E8 — Vote and pick a winner | Not planned (DEC-031) |
 
 Some native-foundation stories run before and in between; the combined order is in `stories.md`.

@@ -52,6 +52,8 @@ function suggesterName({ suggestedBy }: Suggestion, currentUserId?: string): str
  * AC2). The films already arrive in that order. This stays until the owner starts a new night
  * (Story_021, BR-NEW-001).
  *
+ * The buttons are always above the films, so a long list doesn't push them away (REF-002).
+ *
  * When the night can't be loaded, only this part shows an error, so the rest of the group page
  * keeps working. A night that was loaded before stays visible (code review R-38).
  */
@@ -98,6 +100,19 @@ export function MovieNightSection({
       )}
       {isFinished && <WinnerCard night={night} />}
       {isFinished && isOwner && <StyledButton label="New night" onPress={onNewNight} testID="new-night-button" />}
+      {isOpen && (
+        <Stack gap="sm">
+          <StyledButton label="Suggest a film" onPress={onSuggest} testID="suggest-film-button" />
+          {isOwner && night.films.length >= MIN_FILMS_TO_VOTE && (
+            <StyledButton label="Start voting" variant="secondary" onPress={onStartVoting} testID="start-voting-button" />
+          )}
+          {isOwner && night.films.length < MIN_FILMS_TO_VOTE && (
+            <Text size="sm" color={colors.textMuted}>
+              {`You need at least ${MIN_FILMS_TO_VOTE} films to start voting.`}
+            </Text>
+          )}
+        </Stack>
+      )}
       {night.films.length === 0 ? (
         <EmptyState title="No films yet." description="What do you want to watch?" />
       ) : (
@@ -126,19 +141,6 @@ export function MovieNightSection({
               />
             ))}
           </List>
-        </Stack>
-      )}
-      {isOpen && (
-        <Stack gap="sm">
-          <StyledButton label="Suggest a film" onPress={onSuggest} testID="suggest-film-button" />
-          {isOwner && night.films.length >= MIN_FILMS_TO_VOTE && (
-            <StyledButton label="Start voting" variant="secondary" onPress={onStartVoting} testID="start-voting-button" />
-          )}
-          {isOwner && night.films.length < MIN_FILMS_TO_VOTE && (
-            <Text size="sm" color={colors.textMuted}>
-              {`You need at least ${MIN_FILMS_TO_VOTE} films to start voting.`}
-            </Text>
-          )}
         </Stack>
       )}
     </Stack>

@@ -1,3 +1,4 @@
+import { openMembers } from '../support/groupPage';
 import { TEST_GROUP_PREFIX } from '../support/testData';
 
 /** Starting and joining a group on the Groups tab (Story_012, NFR-TEST-001). */
@@ -15,8 +16,12 @@ describe('Groups', () => {
     cy.login('owner');
 
     cy.startGroup(name);
+    openMembers();
     cy.get('[data-testid^="member-"]').should('have.length', 1);
     cy.getByTestId('owner-crown').should('be.visible');
+
+    cy.getByTestId('back-button').filter(':visible').click();
+    cy.getByTestId('members-button').should('be.visible');
 
     cy.getByTestId('back-button').click();
     cy.getByTestId('group-title').should('not.exist');
@@ -39,6 +44,8 @@ describe('Groups', () => {
       });
 
     cy.getByTestId('group-title').should('contain.text', name);
+    cy.getByTestId('members-button').should('contain.text', '2 members');
+    openMembers();
     cy.get('[data-testid^="member-"]').should('have.length', 2);
   });
 

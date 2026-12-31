@@ -5,6 +5,11 @@ export function openGroup(name: string) {
   cy.contains('[data-testid^="group-"]', name).click();
 }
 
+/** Opens the member list from the group page (REF-002). */
+export function openMembers() {
+  cy.getByTestId('members-button').filter(':visible').click();
+}
+
 /** Searches for a film from the open group page and picks the one from that year. */
 export function pickFilm(title: string, year: number) {
   cy.getByTestId('suggest-film-button').filter(':visible').click();

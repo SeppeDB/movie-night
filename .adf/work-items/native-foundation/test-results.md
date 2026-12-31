@@ -12,7 +12,7 @@
 | Story | Result | Still open |
 | --- | --- | --- |
 | Story_001 | Pass | — |
-| Story_002 | Pass with open checks | M-12: still logged in after several days |
+| Story_002 | Pass | M-12 passed later (reported by the developer, 2026-12-31) |
 | Story_003 | Pass | — |
 | Story_004 | Pass | — |
 | REF-001 | Pass | — |
@@ -67,7 +67,7 @@ Limits of this browser:
 | AC | Result | Evidence |
 | --- | --- | --- |
 | 1 — Still logged in after closing and reopening | Pass | Reported: M-11 (S24, release APK) |
-| 2 — Still logged in after several days | **Open** | M-12 not done yet. Automated tests only show that renewal starts and stops with the app |
+| 2 — Still logged in after several days | Pass | M-12: passed (reported by the developer, 2026-12-31). Automated tests only show that renewal starts and stops with the app |
 | 3 — Only in secure storage, also when large | Pass | Automated: 10 storage tests, with secure storage imitated. Observed in the code: the Android client only uses this storage |
 | 4 — Rejected login leads to the login screen | Pass | Automated: rejected login is removed at start and on return; no internet keeps it. Observed in the browser: both cases after a refresh. Reported: M-13, M-13b |
 | 5 — Sign-in only through `authService` / `useAuthStore` | Pass | Observed in the code: only `authService` uses Supabase Auth |
@@ -378,3 +378,20 @@ Not checked: a real browser's share dialog (Cypress can't operate it), and `npm 
 | 7 Contrast | Met: calculated, at least 4.7:1 |
 
 Not checked: TalkBack, a screen reader in a browser. Out of scope (DEC-030): the largest font size and using only the keyboard.
+
+## REF-002 — Calmer group page
+
+- **Date:** 2026-12-31
+- **Depth:** light round in the development session, without a separate tester: one screen split in two, no database change.
+- **Result:** pass
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Pass |
+| `npm test` | 47 suites, 436 tests pass |
+| Browser tests, imitated Supabase | 47 pass |
+| Mistakes made on purpose | 7 of 7 noticed |
+| Look at 360 px wide | Buttons above the films; members page and owner options as before |
+| M-114 | Passed (reported by the developer) |
+
+Not checked: the new layout on a real phone, and `npm run e2e` with the real accounts (M-115).

@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import GroupsScreen from '../../app/(app)/(tabs)/index';
 import type { BottomSheet } from '../../src/components/BottomSheet';
 import { createGroup, getMyGroups } from '../../src/services/groupService';
@@ -91,7 +91,11 @@ describe('Groups screen: "+" sheet', () => {
 });
 
 describe('Groups screen without a connection', () => {
-  afterEach(() => useConnectivityStore.setState({ isOnline: true }));
+  afterEach(async () => {
+    // Closes the page first; otherwise it still reacts to these changes
+    await cleanup();
+    useConnectivityStore.setState({ isOnline: true });
+  });
 
   it('says that "+" needs a connection, and opens no sheet (Story_006, AC3)', async () => {
     useConnectivityStore.setState({ isOnline: false });

@@ -376,3 +376,45 @@ Not checked: a real phone, TalkBack, a screen reader in a browser, and `npm run 
 **Recommendation: pass-with-notes** (0 blocking, 4 non-blocking)
 
 **Next action:** fix R-88 and R-89, accept R-90, and let M-112 decide about R-87.
+
+## REF-002 — Calmer group page
+
+Reviewed on 2026-12-31 against the uncommitted working tree on top of `05a49f9` (`git diff HEAD`). Scope: the code of REF-002. DEC-031, Story_010 and the trackers are not reviewed.
+
+**Files reviewed:** `app/(app)/group/[id].tsx`, `app/(app)/group/[id]/members.tsx`, `MembersButton.tsx`, `MovieNightSection.tsx`, their tests, the changed Cypress files, and `README.md`, `project-context.md` and `architecture.md`; for context `useCachedData`, `useNotificationTaps`, `AppBar`, `BottomSheet`, `Dialog`, `ListRow`, `groupService` and `002_group_management.sql`
+
+**Positive signals**
+- **The group page got simpler:** everything about managing members is gone from it, with no unused code left.
+- **D-4 and D-10 are kept:** the sheet and dialog keep their texts while closing, and the page doesn't wait for the reload.
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+| # | Severity | File:line | Finding | Suggested action |
+| --- | --- | --- | --- | --- |
+| R-91 | Non-blocking (small) | `__tests__/screens/members.test.tsx:68-89`, for `app/(app)/group/[id]/members.tsx:83-86` | No test notices when Cancel works again while a member is being removed (R-42). The members page has its own copy of this check, and the existing test only covers the one on the group page. Scenario: someone later removes `if (!isBusy)`; an owner on a slow connection taps Remove and then Cancel, the dialog closes, and the member is removed anyway. The code itself is right. **New. Confirmed by running:** without the check, all 7 tests still pass (in a temporary copy). | One test: let `removeMember` stay pending, press Cancel and expect the dialog to still be there. |
+| R-92 | Non-blocking (small) | `app/(app)/group/[id]/members.tsx:75-76` | After a refusal, the old list stays. Scenario: Ben leaves the group while Anna has the members open. She makes him owner and reads "That person is not a member of this group.", but Ben is still in the list until she refreshes. The same happens when someone else has become the owner. For films, the group page does reload then (D-11). **Already there before the move. Confirmed by running** a temporary test: the group is loaded once, and Ben is still listed. | Also call `reload()` in the `catch`, with a check in the existing test for a failure. |
+
+**Checks run in this review:** `npx tsc --noEmit` and `npx tsc --noEmit -p cypress` pass. `npx jest screens/members screens/group MovieNightSection`: all 104 tests pass.
+
+Judged by reading and right:
+- **Two pages with `group:<id>`:** each has its own state, and only the page in front reloads on focus or when the app returns. Going back loads the group again, so the number of members and the owner's options are updated. Until then, or if loading fails, the old ones stay; the database refuses what is no longer allowed.
+- **Removed from the group while on the members page:** the next load shows the message and removes the saved data; the list stays, as on the group page.
+- **Tapped notification:** `dismissTo('/')` also closes the members page, because it is in the same stack as the search and voting pages.
+- **Back button:** goes to the group. After opening the address directly in a browser it goes to the groups, like the other two pages.
+- **Offline:** the members can be read, and managing says that it needs a connection.
+- **Accessibility:** the button has a role, its text as the name and a height of 48; the rows are 56. Insets are the same as on the other pages.
+
+Worth knowing, no action needed:
+- On a slow connection the members page can show a spinner for up to 2 seconds before the saved list appears (R-81). Before, the list was already on the page.
+- A very fast double tap on the number of members may open the page twice, so going back takes two taps. **Suspected**; "Suggest a film" and "Vote" open their page in the same way.
+- The three documents match the code. ADR012 §2 still says that the members are below the night; that was the decision at the time.
+
+Not checked: a real phone, and `npm run e2e` (M-115 is open). M-114 is taken from the developer's report. `.env` and `cypress.env.json` were not opened.
+
+**Recommendation: pass-with-notes** (0 blocking, 2 non-blocking)
+
+**Next action:** fix R-91 and R-92 together (one line and two small tests), or accept them. Then run M-115.

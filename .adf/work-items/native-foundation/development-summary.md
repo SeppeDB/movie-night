@@ -100,7 +100,7 @@ Run `npx expo start`, scan the QR code with Expo Go.
 
 ## Story_002 — Stay logged in after closing the app
 
-- **Status:** implementation complete; device checks M-11, M-13 and M-13b passed on the phone (Galaxy S24, release APK, 2026-12-23); M-12 (a few days unused) pending.
+- **Status:** implementation complete; device checks M-11, M-13 and M-13b passed on the phone (Galaxy S24, release APK, 2026-12-23); M-12 (a few days unused) passed (reported by the developer, 2026-12-31).
 - **Date:** 2026-11-29
 - **ADRs followed:** ADR002 (session in secure storage, foreground refresh)
 
@@ -155,7 +155,7 @@ Run `npx expo start`, scan the QR code with Expo Go.
 | ID | Step | Expected |
 | --- | --- | --- |
 | M-11 | Log in, swipe the app away from recent apps (fully close), open it again | Groups tab, no login screen |
-| M-12 | Leave the app unused for a few days, then open it | Still logged in |
+| M-12 | Leave the app unused for a few days, then open it | Still logged in — **Passed** (reported by the developer, 2026-12-31) |
 | M-13 | While logged in on the phone, end the session elsewhere (Supabase dashboard → Authentication → Users → the user → sign out / or log out the same account via the API), then bring the app to the foreground | The app returns to the login screen |
 
 In Expo Go, "fully close" means swiping Expo Go away. Reopening the project from Expo Go's recent list counts as an app restart.
@@ -742,7 +742,7 @@ Verification: `npx tsc --noEmit` and `npm test` (45 suites, 392 tests) pass. Fou
 
 ## Story_005 — Share a group invite through my phone's apps
 
-- **Status:** implementation complete; M-109 and M-110 passed (reported by the developer, 2026-12-29); review findings fixed; M-111 open.
+- **Status:** implementation complete; M-109 and M-110 passed (reported by the developer, 2026-12-29); review findings fixed; M-111 passed as part of M-113.
 - **Date:** 2026-12-29
 - **ADRs followed:** ADR007 (React Native Share API), ADR008 (browser)
 
@@ -791,7 +791,7 @@ Verification: `npx tsc --noEmit`, `npm test` (45 suites, 400 tests) and all 43 b
 
 ## Story_029 — Use the app with a screen reader
 
-- **Status:** implementation complete; review findings R-88 and R-89 fixed; M-112 and M-113 open.
+- **Status:** implementation complete; review findings R-88 and R-89 fixed; M-113 passed (reported by the developer, 2026-12-29); M-112 goes with the device test run.
 - **Date:** 2026-12-29
 - **Scope:** labels and contrast only (DEC-030).
 
@@ -824,7 +824,7 @@ Not text, so not part of this: the thin lines of input fields and outlined butto
 | ID | Step | Expected |
 | --- | --- | --- |
 | M-112 | Device test run, with TalkBack on: go over the Groups tab, a group, its menu, Invite friends and Settings; log in once without a password | Every button has a clear name, the tabs say which one is selected, the code is read letter by letter, and the error is read by itself. Also tap "+" in airplane mode: the message is read by itself (R-87) |
-| M-113 | Run `npm run e2e` with the real test accounts | All 47 pass (also covers M-111) |
+| M-113 | Run `npm run e2e` with the real test accounts | All 47 pass (also covers M-111) — **Passed** (reported by the developer, 2026-12-29) |
 
 ### Story_029 — Review resolutions
 
@@ -837,3 +837,56 @@ Not text, so not part of this: the thin lines of input fields and outlined butto
 | Screens that the browser test didn't open | **Added**: member sheet, search results, a dialog and the voting screen. |
 
 Verification: `npx tsc --noEmit`, `npm test` (46 suites, 427 tests) and all 47 browser tests (imitated Supabase) pass. A mistake made on purpose in R-88 was noticed. The browser test first closed a sheet with Escape, which React Native Web ignores until the sheet has finished sliding in; it now taps beside the sheet.
+
+## Story_010 — Install the app from the README
+
+- **Status:** README done (2026-12-31); the final APK follows after the device test run.
+
+| README | Change |
+| --- | --- |
+| Try it | Installing the APK comes first, then the web version and the demo login |
+| Screens | Shorter, with a separate list of what only the owner can do |
+| Features | Replaces the roadmap: only what the app does |
+| How it was built | New: where to find the ADF agents and documents |
+| Project structure | Updated |
+
+## REF-002 — Calmer group page
+
+- **Status:** implementation complete; M-114 passed (reported by the developer, 2026-12-31); review findings fixed; M-115 open.
+- **Date:** 2026-12-31
+- **Type:** change of layout, asked for by the developer after trying the final build. Not a user story; no change in the database or the rules.
+
+| Problem | Change |
+| --- | --- |
+| **Suggest a film** and **Start voting** were below all films, so a long list pushed them away | They are above the films, as **Vote**, **End voting** and **New night** already were |
+| The members were below the films as well | They have their own page, `group/[id]/members.tsx`. The number of members under the group's name opens it (new `MembersButton`) |
+
+### Choices
+
+- Not in the ⋮ menu: people don't easily find it there, and the owner manages members from the list.
+- A page instead of a sheet: a long list can scroll, and the sheet with owner options opens on top of it.
+- The member page uses the same saved data as the group page, so it also works offline.
+
+### Verification
+
+`npx tsc --noEmit` and `npm test` (47 suites, 435 tests) pass. All 47 browser tests pass against an imitated Supabase. Five mistakes made on purpose were noticed. Screenshots at 360 px wide checked; after the last browser run only the space around the number of members became 8 px smaller.
+
+### Manual verification
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-114 | Open a group with several films; open the members, manage one as the owner, and go back | Buttons above the films; the number of members is right after going back — **Passed** (reported by the developer, 2026-12-31) |
+| M-115 | Run `npm run e2e` with the real test accounts | All 47 pass |
+
+### REF-002 — Review resolutions
+
+| Finding | Resolution |
+| --- | --- |
+| R-91 no test for Cancel while a member is being removed | **Fixed**: test added. |
+| R-92 the members stay out of date after a refusal | **Fixed**: the list is always loaded again. Test extended. |
+
+Verification: `npx tsc --noEmit`, `npm test` (47 suites, 436 tests) and all 47 browser tests (imitated Supabase) pass. Two mistakes made on purpose were noticed.
+
+Afterwards, the developer saw `act(...)` messages while running `npm test`: 170 in four test files, most of them older than REF-002. Those tests reset the login or connection while the page was still open. They now close the page first. All 436 tests pass without messages; only test files changed.
+
+On the developer's request, the space below the number of members is 24 px smaller (`MembersButton`). The tap area is still 48 px high. All 436 unit tests and 47 browser tests (imitated Supabase) pass again.

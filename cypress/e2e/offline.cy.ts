@@ -1,4 +1,4 @@
-import { openGroup } from '../support/groupPage';
+import { openGroup, openMembers } from '../support/groupPage';
 import { TEST_GROUP_PREFIX } from '../support/testData';
 
 /** Reading groups and logging out without a connection (Story_006 to Story_008, NFR-TEST-001). */
@@ -29,7 +29,9 @@ describe('Offline', () => {
     cy.getByTestId('toast').should('contain.text', "You're offline");
     openGroup(GROUP_NAME);
     cy.getByTestId('group-title').should('contain.text', GROUP_NAME);
+    openMembers();
     cy.get('[data-testid^="member-"]').should('have.length', 1);
+    cy.getByTestId('back-button').filter(':visible').click();
     cy.getByTestId('suggest-film-button').click();
     cy.getByTestId('toast').should('contain.text', "You're offline");
 

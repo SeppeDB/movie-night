@@ -76,7 +76,8 @@ app/                     Expo Router screens
   +html.tsx              Web-only HTML template (legacy PWA)
   (app)/_layout.tsx      Auth guard (redirect to /login) + Stack navigator
   (app)/(tabs)/          Bottom-tab screens: index.tsx (Groups), settings.tsx (Settings)
-  (app)/group/[id].tsx   Group detail (members, ⋮ menu, sheets, dialogs)
+  (app)/group/[id].tsx   Group detail (movie night, ⋮ menu, sheets, dialogs)
+  (app)/group/[id]/members.tsx  Member list; the owner manages members (REF-002)
   (app)/group/[id]/suggest.tsx  Find and suggest a film
   (app)/group/[id]/vote.tsx     Vote yes or no on the films
 src/

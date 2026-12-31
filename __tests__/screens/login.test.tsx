@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import LoginScreen from '../../app/login';
 import { supabase } from '../../src/services/api';
 import { useAuthStore } from '../../src/state/useAuthStore';
@@ -26,6 +26,13 @@ describe('Login screen (Story_001)', () => {
     expect(screen.getByTestId('login-button')).toBeTruthy();
   });
 
+  afterEach(async () => {
+    // Closes the page first; otherwise it still reacts to these changes
+    await cleanup();
+    useConnectivityStore.setState({ isOnline: true });
+    useAuthStore.setState({ isLoading: false });
+  });
+
   it('says that the phone is offline (Story_006, AC1, AC3)', async () => {
     useConnectivityStore.setState({ isOnline: false });
     await render(<LoginScreen />);
@@ -35,7 +42,6 @@ describe('Login screen (Story_001)', () => {
     await fireEvent.changeText(screen.getByTestId('password-input'), 'secret');
     await fireEvent.press(screen.getByTestId('login-button'));
     expect(screen.getByText("You're offline. Connect to the internet and try again.")).toBeTruthy();
-    useConnectivityStore.setState({ isOnline: true });
   });
 
   it('switches to sign-up and back', async () => {
@@ -80,6 +86,5 @@ describe('Login screen (Story_001)', () => {
     await fireEvent(screen.getByTestId('password-input'), 'submitEditing');
 
     expect(signIn).not.toHaveBeenCalled();
-    useAuthStore.setState({ isLoading: false });
   });
 });

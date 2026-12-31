@@ -12,10 +12,10 @@
 | 8 | Story_007 | Read my groups while offline | E3 — Use the app offline | Done |
 | 9 | Story_008 | Log out of the app | E2 — Stay signed in | Done |
 | 10 | Story_005 | Share a group invite through my phone's apps | E4 — Invite friends from the phone | Done |
-| 11 | Story_013 | Test group management in the browser | E6 — Movie Night in the browser | ToDo |
-| 12 | Story_014 | Get a warning when a pushed change breaks something | E6 — Movie Night in the browser | ToDo |
+| 11 | Story_013 | Test group management in the browser | E6 — Movie Night in the browser | Not planned (DEC-031) |
+| 12 | Story_014 | Get a warning when a pushed change breaks something | E6 — Movie Night in the browser | Not planned (DEC-031) |
 | 13 | Story_029 | Use the app with a screen reader | E10 — Usable for everyone | Done |
-| 14 | Story_010 | Install the app from the README | E5 — Deliver the app for evaluation | ToDo |
+| 14 | Story_010 | Install the app from the README | E5 — Deliver the app for evaluation | InProgress |
 
 Story_009 (Retire the website version) is superseded and no longer executed; see `stories.md`.
 The movie-nights stories run in between; the combined order is in `../movie-nights/stories.md`.

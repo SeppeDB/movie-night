@@ -2,8 +2,6 @@
 
 Pick tonight's film together.
 
-**Live app:** https://seppedb.github.io/movie-night/
-
 ## About the project
 
 Choosing a film for a movie night usually means twenty minutes of scrolling and "I don't mind, you pick".
@@ -14,11 +12,13 @@ Choosing a film for a movie night usually means twenty minutes of scrolling and 
 3. Everyone swipes through the suggestions: right for yes, left for no.
 4. The app ranks the films by votes, and the winner is tonight's movie.
 
-It is an Android app that also runs in the browser. The web version can be installed on your home screen from Chrome, but only the Android app has notifications.
+It is an Android app that also runs in the browser. Only the Android app has notifications.
 
-## Live app and demo login
+## Try it
 
-**Public link:** https://seppedb.github.io/movie-night/
+**Android app:** open the APK you received on your phone. If Android asks for it, allow installing apps from this source, then tap **Install**.
+
+**In the browser:** https://seppedb.github.io/movie-night/ (in Chrome on Android, you can also install it with ⋮ → **Install app**)
 
 Log in with this demo account. It is already a member of a group, so there is something to see:
 
@@ -29,41 +29,36 @@ Log in with this demo account. It is already a member of a group, so there is so
 
 You can also create your own account with **Create an account** on the login screen.
 
-**Install it as an app (Android, Chrome):** open the link, tap the menu ⋮ → **Install app**.
-
 ### Screens
 
-| Screen | URL | What you can do |
-|---|---|---|
-| Login | `/login` | Log in or create an account |
-| Groups | `/` | See your groups. Tap **+** to start a group or join one with an invite code. |
-| Group | `/group/<id>` | See the films for the next movie night and the members; the owner has a crown. Remove a film you suggested with the bin icon; the owner can remove any film. From 2 films, the owner can start the voting; the page then shows how many members are done, and the winner once everyone has voted. The owner can also end the voting early, and starts a new night after the result. Use **⋮** to invite friends or leave. The owner can also rename or delete the group, and tap a member to make them owner or remove them. |
-| Suggest a film | `/group/<id>/suggest` | Search for a film by title and tap it to add it to the group's list (up to 3 per person) |
-| Vote | `/group/<id>/vote` | Say yes or no to one film at a time: swipe right for yes and left for no, or use the buttons. You can stop and continue later. The last missing vote shows the winner. |
-| Settings | `/settings` | Change your display name, turn notifications on or off (Android app only), or log out |
+| Screen | What you can do |
+|---|---|
+| Login | Log in or create an account |
+| Groups | See your groups. Tap **+** to start a group or join one with an invite code. |
+| Group | See the suggested films, how far the voting is, and the winner. Tap the number of members to see who they are. Use **⋮** to invite friends or leave. |
+| Suggest a film | Search for a film by title and tap it to suggest it (up to 3 per person) |
+| Vote | Swipe right for yes and left for no, or use the buttons. You can stop and continue later. |
+| Settings | Change your display name, turn notifications on or off (Android app only), or log out |
 
-Switch between *Groups* and *Settings* with the tab bar at the bottom.
+Whoever starts a group is its owner and has a crown. Only the owner can:
 
-The data is stored in a hosted [Supabase](https://supabase.com) database (PostgreSQL). Row Level Security makes sure you only see the groups you are a member of.
+- start the voting (from 2 films), end it early, and start a new night after the result;
+- rename or delete the group, and make a new invite code;
+- remove any film (other members only their own), and tap a member to make them owner or remove them.
 
 ## Native feature: notifications
 
-When the group's owner starts the voting, the other members get a notification on their phone, also when the app is closed. This only works in the Android app, not in the browser or Expo Go.
+When the owner starts the voting, the other members get a notification on their phone, also when the app is closed. This only works in the Android app.
 
 **Test it with one phone and a browser:**
 
-1. Install the APK you received on the phone and log in with the demo account.
-2. Open the [web app](https://seppedb.github.io/movie-night/) on a computer and create a second account.
-3. In the browser, start a group and open **⋮ → Invite friends** to see its code. On the phone, tap **+** and join with that code.
-4. The phone asks to turn on notifications. Tap **Turn on** and allow them.
-5. In the browser, suggest two films.
-6. Close the app on the phone by swiping it away, and lock the phone.
-7. In the browser, tap **Start voting** and confirm. The phone shows a notification with the group's name.
-8. Tap the notification. The app opens that group, where you can vote.
+1. On the phone, log in with the demo account.
+2. In the [web app](https://seppedb.github.io/movie-night/), create a second account, start a group and suggest two films. **⋮ → Invite friends** shows the invite code.
+3. On the phone, tap **+**, join with that code, and turn on notifications when the app asks.
+4. Close the app on the phone.
+5. In the web app, tap **Start voting**. The phone shows a notification; tap it to open the group and vote.
 
-The owner, who starts the voting, gets no notification. The app asks only once per phone. After that, turn notifications on or off with the switch in **Settings**. Logging out also stops them.
-
-**How it works:** Supabase sends the message to Expo's push service, which passes it on to Firebase and the phone.
+You can turn notifications on or off in **Settings**.
 
 ## The idea
 
@@ -75,26 +70,16 @@ The owner, who starts the voting, gets no notification. The app asks only once p
 
 Typical user: 18–35, watches through several streaming services, and plans the evening in a group chat. They want the decision to take two minutes, not twenty.
 
-### Roadmap
+### Features
 
-- [x] Login and sign-up (Supabase Auth)
-- [x] Installable PWA: manifest, icons, service worker with offline fallback
-- [x] Automatic deployment to GitHub Pages
-- [x] Groups: create a group, join it with an invite code, see the members, leave
-- [x] Group management: owner role, rename, delete, new invite code, transfer ownership, remove members
-- [x] Profile: change your display name
-- [x] Android-style layout: bottom tab bar, floating + button, menus and the share sheet for invites
-- [x] Movie search through the TMDB API, via a Supabase Edge Function so the API key stays secret
-- [x] Movie nights: each group runs one night at a time (suggesting → voting → results)
-- [x] Suggest films for the current night, with poster and year, and remove them again
-- [x] Swipe voting: one card per film, swipe right for yes and left for no
-- [x] Results: the winner, and the other films ranked by votes
-- [x] Start a new night after the result
-- [x] A notification on your phone when the voting starts
-- [x] Settings: your profile, and notifications on or off
-- [x] Offline: a banner, your groups stay readable, and logging out still works
-- [ ] Live updates with Supabase Realtime, e.g. "waiting for 2 others"
-- [ ] Extras: history of past nights, a movie details page, a share link to join a group
+- Accounts: sign up, log in and stay logged in
+- Groups with an invite code that you can share through other apps, such as WhatsApp
+- Film search with posters, using the TMDB API
+- Swipe voting that ends by itself after the last vote, with a winner and a ranking
+- A notification on your phone when the voting starts
+- Settings for your profile and notifications
+- Offline: a banner tells you, and the groups you opened before stay readable
+- Labels for screen readers and enough contrast
 
 ### Competitors
 
@@ -106,6 +91,17 @@ Typical user: 18–35, watches through several streaming services, and plans the
 | Teleparty | Watch Netflix and others in sync with friends | Helps you watch together *after* you've picked; Movie Night is about the picking |
 
 Movie Night fills the gap between these: a small, focused tool for the **decision** itself, made fair by letting everyone suggest and vote.
+
+## How it was built
+
+The app was made with the Augmented Delivery Framework (ADF): AI agents that each do one step, with a check by the developer in between.
+
+- [`.github/agents/`](.github/agents/): the agents, for context, analysis, architecture, stories, development, code review, testing and documentation.
+- [`.adf/project-context.md`](.adf/project-context.md): what the app does, and the rules for the code.
+- [`.adf/architecture/`](.adf/architecture/): the design, with the reasons behind each decision.
+- [`.adf/work-items/`](.adf/work-items/): the analysis, stories, development, review, test results and documentation of each part of the app.
+
+The data is stored in a hosted [Supabase](https://supabase.com) database (PostgreSQL). Row Level Security makes sure you only see the groups you are a member of. The film search runs in a Supabase Edge Function, so the TMDB key stays secret.
 
 ## Getting started
 
@@ -168,24 +164,26 @@ The two Supabase values are stored as repository variables under **Settings → 
 ## Project structure
 
 ```
+.adf/                 Analysis, architecture, stories and test results (ADF)
+.github/agents/       The ADF agents
 app/                  Screens (Expo Router: every file is a route)
   login.tsx           Login and sign-up
   (app)/              Screens that need a logged-in user
-    (tabs)/           Screens with the bottom tab bar
-      index.tsx       Groups: list, create and join groups
-      settings.tsx    Settings: display name, notifications, log out
-    group/[id].tsx    One group: members, invite, leave
-    group/[id]/suggest.tsx  Find and suggest a film
-    group/[id]/vote.tsx     Vote yes or no on the films
-  +html.tsx           HTML template: PWA manifest, icons, service worker
+    (tabs)/index.tsx         Groups
+    (tabs)/settings.tsx      Settings
+    group/[id].tsx           One group: films, voting, winner
+    group/[id]/members.tsx   The members of a group
+    group/[id]/suggest.tsx   Find and suggest a film
+    group/[id]/vote.tsx      Vote yes or no on the films
 src/
   components/         Reusable UI (buttons, inputs, text, …)
-  services/           Supabase calls (auth, groups, films), saved data for offline use
+  hooks/              Logic that screens share
+  services/           Everything that talks to Supabase, notifications and storage
   state/              Zustand stores for the logged-in user and the connection
+  types/, utils/      Types and small helpers
   theme.ts            Colours, fonts and spacing
+__tests__/            Tests of the screens and the setup; other tests are next to the code
 cypress/              Browser tests (end-to-end)
-public/
-  manifest.json       PWA manifest
-  sw.js               Service worker (offline caching)
-supabase/             SQL to set up the database
+public/               Files for the web version only
+supabase/             SQL to set up the database, and the film search function
 ```

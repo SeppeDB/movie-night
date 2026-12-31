@@ -359,19 +359,19 @@ So that friends can join my group quickly.
 
 **Description**
 As the evaluator (teacher)
-I want to download and install Movie Night from a link in the README and log in with a demo account
+I want to install the APK I received by following the README and log in with a demo account
 So that I can test the app on my own Android phone.
 
 **Deliverables**
-- EAS `preview` build profile producing an APK; Supabase public values configured as EAS environment variables (ADR004).
-- An APK with the final version, for both phones and emulators, published as a GitHub Release.
-- README: what the app is, APK link, install steps (including allowing installs from unknown sources), web link, demo login, and how to run the tests. It describes the app first and the web version second.
+- **Changed (2026-12-31, DEC-031):** the developer builds the APK locally and sends it to the evaluator, so the README has no download link.
+- An APK with the final version.
+- README: what the app is, install steps (including allowing installs from unknown sources), web link, demo login, and how to run the tests. It describes the app first and the web version second.
 
 **Business rules**
 - BR-APP-003 The README states how to install the app and the demo login credentials.
 
 **Acceptance criteria**
-1. Given the README, when the evaluator follows the download link, then an APK of the latest version downloads without needing an Expo login.
+1. Given the APK that is sent to the evaluator, then it is built from the latest version.
 2. Given the APK on an Android phone, when it is installed following the README steps, then Movie Night opens.
 3. Given the demo login from the README, when the evaluator logs in, then they see at least one group.
 4. Given the installed APK, when it is used, then it connects to the same Supabase project (data from the demo account is visible).
@@ -379,8 +379,7 @@ So that I can test the app on my own Android phone.
 6. Given the README, when it is checked against the course requirements, then the demo login, the native feature with its test steps, and the `.adf` folder can all be found.
 
 **Test scenarios**
-- Manual: download from the README link on a phone that never had the app; install; log in with the demo account.
-- Manual: install the APK on an `x86_64` emulator.
+- Manual: install the final APK and log in with the demo account.
 - Manual: open the deployed web version, log in, and refresh a group page (R-12).
 - Negative: the APK works without the developer's computer running.
 
