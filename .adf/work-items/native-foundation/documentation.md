@@ -35,7 +35,6 @@ The base of Movie Night: the Android app and the web app, logging in, groups, in
 
 ## Still to check
 
-- On a phone: the device test run at the top of `TODO.md`, which includes TalkBack (M-112). Until then it isn't known whether TalkBack reads new errors by itself (R-87).
-- `npm run e2e` with the new group page (M-115).
+- On a phone: the device test run at the top of `TODO.md`. TalkBack reads new errors and messages by itself (R-87); the names of all controls are still part of M-112.
 
 Not planned: Story_013 and Story_014 (DEC-031).

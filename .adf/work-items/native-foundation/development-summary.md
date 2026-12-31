@@ -830,7 +830,7 @@ Not text, so not part of this: the thin lines of input fields and outlined butto
 
 | Finding | Resolution |
 | --- | --- |
-| R-87 Android may not read a new error by itself | **Open** until M-112. If it stays silent, the outer view of `AnnouncedText` and the toast must always be there. |
+| R-87 Android may not read a new error by itself | **Closed**: on the phone, TalkBack reads the login error and the offline message by itself (reported by the developer, 2026-12-31). |
 | R-88 the row of a film that is being added doesn't say it is busy | **Fixed** with `isBusy` on `FilmRow` and `ListRow`. Test added. |
 | R-89 the group menu has no name in the browser | **Fixed**: "Menu". Checked in `accessibility.cy.ts`. |
 | R-90 letter-by-letter label of the invite code in the browser | **Accepted** by the developer; the text above now says so. |
@@ -852,7 +852,7 @@ Verification: `npx tsc --noEmit`, `npm test` (46 suites, 427 tests) and all 47 b
 
 ## REF-002 — Calmer group page
 
-- **Status:** implementation complete; M-114 passed (reported by the developer, 2026-12-31); review findings fixed; M-115 open.
+- **Status:** implementation complete; M-114 passed (reported by the developer, 2026-12-31); review findings fixed; M-115 passed (reported by the developer, 2026-12-31).
 - **Date:** 2026-12-31
 - **Type:** change of layout, asked for by the developer after trying the final build. Not a user story; no change in the database or the rules.
 
@@ -876,7 +876,7 @@ Verification: `npx tsc --noEmit`, `npm test` (46 suites, 427 tests) and all 47 b
 | ID | Step | Expected |
 | --- | --- | --- |
 | M-114 | Open a group with several films; open the members, manage one as the owner, and go back | Buttons above the films; the number of members is right after going back — **Passed** (reported by the developer, 2026-12-31) |
-| M-115 | Run `npm run e2e` with the real test accounts | All 47 pass |
+| M-115 | Run `npm run e2e` with the real test accounts | All 47 pass — **Passed** (reported by the developer, 2026-12-31) |
 
 ### REF-002 — Review resolutions
 
@@ -890,3 +890,11 @@ Verification: `npx tsc --noEmit`, `npm test` (47 suites, 436 tests) and all 47 b
 Afterwards, the developer saw `act(...)` messages while running `npm test`: 170 in four test files, most of them older than REF-002. Those tests reset the login or connection while the page was still open. They now close the page first. All 436 tests pass without messages; only test files changed.
 
 On the developer's request, the space below the number of members is 24 px smaller (`MembersButton`). The tap area is still 48 px high. All 436 unit tests and 47 browser tests (imitated Supabase) pass again.
+
+### D-21 — Poster hidden from screen readers
+
+`FilmPoster` has `aria-hidden`, so TalkBack no longer says "unlabeled" at a poster; see `test-results.md`.
+
+| ID | Step | Expected |
+| --- | --- | --- |
+| M-116 | With TalkBack on, go over the winner, the other films and a film on the voting page | The titles are read, and nothing is called "unlabeled" — **Passed** (reported by the developer, 2026-12-31) |

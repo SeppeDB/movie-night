@@ -373,7 +373,7 @@ Not checked: a real browser's share dialog (Cypress can't operate it), and `npm 
 | AC | Result |
 | --- | --- |
 | 1 Label and role | Met: tests |
-| 3 Errors passed on by themselves | Met in the browser, by reading; on Android open until M-112 (R-87) |
+| 3 Errors passed on by themselves | Met; on Android confirmed by the developer with TalkBack (R-87, 2026-12-31) |
 | 5 States | Met: tests |
 | 7 Contrast | Met: calculated, at least 4.7:1 |
 
@@ -394,4 +394,13 @@ Not checked: TalkBack, a screen reader in a browser. Out of scope (DEC-030): the
 | Look at 360 px wide | Buttons above the films; members page and owner options as before |
 | M-114 | Passed (reported by the developer) |
 
-Not checked: the new layout on a real phone, and `npm run e2e` with the real accounts (M-115).
+Checked afterwards by the developer: the new layout on a real phone, and `npm run e2e` with the real accounts (M-115), all 47 pass (2026-12-31).
+
+**Try-out by someone else (2026-12-31):** a friend of the developer downloaded the APK and was given a run-through of the app. Everything worked, and the notifications arrived (reported by the developer). Which other separate phone checks this covered wasn't reported, so they stay open in `TODO.md`.
+
+### D-21 — TalkBack reads the poster of the winner as "unlabeled"
+
+- **Found by:** the developer, on the phone with TalkBack (2026-12-31). **Severity:** low.
+- **Cause:** `FilmPoster` was meant to be skipped by screen readers, but the image wasn't hidden (missed in Story_029).
+- **Fix:** `aria-hidden` on the image. This also covers the film lists and the voting page. Test added, which fails without the fix.
+- **Checks:** 437 unit tests and 47 browser tests (imitated Supabase) pass. M-116 on the phone passed (reported by the developer, 2026-12-31).

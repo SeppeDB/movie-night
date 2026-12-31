@@ -44,7 +44,7 @@ describe('WinnerCard (Story_019)', () => {
     const alien = { ...film(2, 'Alien', 3), posterPath: '/alien.jpg' };
     await render(<WinnerCard night={finished('s2', [alien, heat])} />);
 
-    expect(screen.getByTestId('poster').props.source.uri).toContain('/w500/alien.jpg');
+    expect(screen.getByTestId('poster', { includeHiddenElements: true }).props.source.uri).toContain('/w500/alien.jpg');
   });
 
   it('shows a winner without a year', async () => {

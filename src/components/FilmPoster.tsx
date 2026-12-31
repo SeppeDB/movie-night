@@ -30,6 +30,7 @@ export function FilmPoster({ posterPath, size = 'small' }: FilmPosterProps) {
       source={{ uri: posterUrl(posterPath, size === 'large' ? 500 : 185) }}
       style={[styles.poster, styles[size]]}
       onError={() => setHasFailed(true)}
+      aria-hidden
       testID="poster"
     />
   );

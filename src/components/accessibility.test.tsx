@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react-native';
 import { BottomSheet } from './BottomSheet';
 import { Dialog } from './Dialog';
 import { ErrorState } from './ErrorState';
+import { FilmPoster } from './FilmPoster';
 import { LoadingState } from './LoadingState';
 import { PosterTitle } from './PosterTitle';
 import { SheetOption } from './SheetOption';
@@ -12,6 +13,8 @@ import { Icon } from './primitives/Icon';
 import { InputField } from './primitives/InputField';
 import { Menu } from './primitives/Menu';
 import { Text } from './primitives/Text';
+
+jest.mock('../services/api', () => ({ supabase: {} }));
 
 const doNothing = () => {};
 
@@ -26,6 +29,13 @@ describe('Labels, roles and states for screen readers (Story_029)', () => {
     await render(<TabButton icon="people-outline" activeIcon="people" label="Groups" isFocused={isFocused} />);
 
     expect(screen.getByRole('tab', { name: /Groups/, selected: isFocused })).toBeTruthy();
+  });
+
+  it('skips a poster, because the title is next to it (D-21)', async () => {
+    await render(<FilmPoster posterPath="/heat.jpg" />);
+
+    expect(screen.getByTestId('poster', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId('poster')).toBeNull();
   });
 
   it('reads the lines of a title as one heading', async () => {

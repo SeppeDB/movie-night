@@ -154,12 +154,12 @@ describe('Voting screen (Story_018)', () => {
     ]));
     await render(<VoteScreen />);
     await screen.findByText('Heat');
-    await fireEvent(screen.getByTestId('poster'), 'error');
+    await fireEvent(screen.getByTestId('poster', { includeHiddenElements: true }), 'error');
     expect(screen.getByTestId('poster-placeholder')).toBeTruthy();
 
     await yes();
 
-    expect(screen.getByTestId('poster').props.source.uri).toContain('/alien.jpg');
+    expect(screen.getByTestId('poster', { includeHiddenElements: true }).props.source.uri).toContain('/alien.jpg');
   });
 
   it('saves one vote at a time, also with quick taps', async () => {
